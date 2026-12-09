@@ -1,0 +1,4 @@
+const CACHE='__CACHE__',ASSETS=__ASSETS__;
+self.addEventListener('install',e=>e.waitUntil(caches.open(CACHE).then(c=>c.addAll(ASSETS))));
+self.addEventListener('activate',e=>e.waitUntil((async()=>{for(const k of await caches.keys())if(k.startsWith('amalona-universal-')&&k!==CACHE)await caches.delete(k);await self.clients.claim()})()));
+self.addEventListener('fetch',e=>{if(e.request.method!=='GET')return;const u=new URL(e.request.url);if(u.origin!==self.location.origin||!u.href.startsWith(self.registration.scope))return;if(e.request.mode==='navigate'){e.respondWith(caches.open(CACHE).then(c=>c.match('./index.html')).then(r=>r||fetch(e.request)));return}const rel='./'+u.href.slice(self.registration.scope.length);if(ASSETS.includes(rel))e.respondWith(caches.open(CACHE).then(c=>c.match(rel)).then(r=>r||fetch(e.request)))});
