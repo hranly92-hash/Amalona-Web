@@ -14,7 +14,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   build:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,6 +38,12 @@ jobs:
           node --check /tmp/amalona.js
           node --check dist-universal/browser.js
           node --check dist-universal/sw.js
+      - name: Test startup on WebKit and Chromium
+        run: |
+          npm install --no-save --no-package-lock --ignore-scripts playwright@1.55.1
+          npx playwright install --with-deps webkit chromium
+          python -m http.server 8765 --bind 127.0.0.1 --directory dist-universal >/tmp/amalona-http.log 2>&1 &
+          node web/smoke.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: Amalona-Universal-V6-Web

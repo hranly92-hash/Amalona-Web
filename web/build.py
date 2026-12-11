@@ -8,6 +8,7 @@ out.mkdir()
 source=(root/'site/index.html').read_text(encoding='utf-8')
 (out/'index.html').write_text(source,encoding='utf-8')
 shutil.copy(root/'site/browser.js',out/'browser.js')
+shutil.copy(root/'site/startup.js',out/'startup.js')
 vendor=out/'vendor';vendor.mkdir()
 deps=root/'web-deps/node_modules'
 for name in ['pdf.mjs','pdf.worker.mjs']: shutil.copy(deps/'pdfjs-dist/legacy/build'/name,vendor/name)
