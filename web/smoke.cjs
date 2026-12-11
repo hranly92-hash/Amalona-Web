@@ -14,7 +14,20 @@ for(const engine of [webkit,chromium]){
    assert.match(await page.locator('#main h1').innerText(),/لوحة القيادة/);
    assert.equal(await page.evaluate(()=>{const raw=window.AmalonaNative.load();return JSON.parse(raw).version}),1);
    assert.equal(await page.evaluate(()=>window.AmalonaNative.save(window.AmalonaNative.load())),true);
-   console.log(engine.name(),legacy?'legacy fallback':'native lock','startup and save OK');
+   await page.locator('#f31nav [data-page="reports"]').click();
+   await page.locator('.u63categories').waitFor();
+   assert.equal(await page.locator('.u63cat').count(),6);
+   assert.equal(await page.locator('#reportPreview').count(),1);
+   for(const action of ['print','z35xlsx','z35preview','z35layout','exportReport','z35share'])assert.equal(await page.locator('#main [data-act="'+action+'"]').count(),1);
+   await page.locator('.u63cat[data-id="movement"]').click();
+   assert.equal(await page.locator('select[data-filter="report"]').inputValue(),'move');
+   await page.locator('.u63advanced summary').click();
+   assert.equal(await page.locator('.u63advanced').evaluate(e=>e.open),true);
+   await page.locator('[data-filter="orientation"]').selectOption('landscape');
+   assert.equal(await page.locator('[data-filter="orientation"]').inputValue(),'landscape');
+   await page.locator('.u63cat[data-id="cash"]').click();
+   assert.match(await page.locator('#modalTitle').innerText(),/مركز الصرف المالي/);
+   console.log(engine.name(),legacy?'legacy fallback':'native lock','startup, save and report UI OK');
    await context.close();
   }
  }finally{await browser.close()}
