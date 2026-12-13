@@ -14,7 +14,7 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.41'));
+ await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.42'));
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
@@ -32,8 +32,10 @@ async function main(){
  assert.ok(await page.evaluate(()=>{const old=db;try{db=blank();db.exchange32={field:{area:'a',id:'test',base:{}},dispatches:[],receipts:[]};return dashboard().includes('أسر حارتي')&&dashboard().includes('إرسال تحديثاتي')}finally{db=old}}));
  assert.equal(await page.locator('[data-auto688="setup"]:visible').count(),1);
  await page.evaluate(async()=>{
- const who='synthetic-test',key=await auto688local(who,true),again=await auto688local(who,false);
- if(key.pub!==again.pub||again.privateKey.extractable)throw Error('device key not durable or extractable');
+ const who='synthetic-test',key=await auto688local(who,true,'synthetic-recovery-strong-pass'),again=await auto688local(who,false);
+ if(key.pub!==again.pub||again.privateKey.extractable||!key.backup)throw Error('device key not durable or recoverable');
+ const restored=await final692openKey(key.backup,who,key.pub,'synthetic-recovery-strong-pass');if(restored.privateKey.extractable||restored.pub!==key.pub)throw Error('recovery failed');
+ let wrong=false;try{await final692openKey(key.backup,who,key.pub,'wrong-password-test')}catch{wrong=true}if(!wrong)throw Error('recovery accepts wrong password');
  const aad=new TextEncoder().encode('test'),pub=await crypto.subtle.importKey('spki',x32un(key.pub),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
  const secret=x32b64(crypto.getRandomValues(new Uint8Array(32))),wrapped=x32b64(new Uint8Array(await crypto.subtle.encrypt({name:'RSA-OAEP',label:aad},pub,new TextEncoder().encode(secret))));
  const envelope={v:2,to:who,wrapped,body:await parcel672encrypt('synthetic',secret,aad)};
@@ -105,7 +107,7 @@ async function main(){
  await page.evaluate(()=>window.AmalonaWeb.flush());
  await page.evaluate(async()=>{await window.u6offline()});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:60000});
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.41'));
+ await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.42'));
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
  await page.evaluate(async()=>{
