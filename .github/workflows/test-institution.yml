@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'firestore.members.candidate.rules'
+      - 'firestore.sync.candidate.rules'
+      - 'tests/sync-probe.test.cjs'
+      - 'firebase.sync.test.json'
       - 'firestore.institution.candidate.rules'
       - 'tests/institution.test.cjs'
       - 'firebase.institution.test.json'
@@ -29,3 +32,5 @@ jobs:
       - run: npm install --no-save --package-lock=false firebase @firebase/rules-unit-testing firebase-tools
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.members.test.json 'node tests/members.test.cjs'
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.institution.test.json 'node tests/institution.test.cjs'
+
+      - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.sync.test.json 'node tests/sync-probe.test.cjs'
