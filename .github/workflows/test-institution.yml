@@ -7,6 +7,9 @@ on:
       - 'firestore.members.candidate.rules'
       - 'firestore.sync.candidate.rules'
       - 'firestore.mailbox.candidate.rules'
+      - 'firestore.cleanup.candidate.rules'
+      - 'tests/cleanup.test.cjs'
+      - 'firebase.cleanup.test.json'
       - 'tests/mailbox.test.cjs'
       - 'tests/parcel-crypto.test.cjs'
       - 'tests/direct-outbox.test.cjs'
@@ -47,3 +50,4 @@ jobs:
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.mailbox.test.json 'node tests/mailbox.test.cjs'
       - run: node tests/parcel-crypto.test.cjs
       - run: node tests/direct-outbox.test.cjs
+      - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.cleanup.test.json 'node tests/cleanup.test.cjs'
