@@ -88,7 +88,7 @@ service cloud.firestore {
       }
       allow get: if owner() || (verified() && request.auth.uid == uid);
       allow list: if owner();
-      allow create: if owner() && recent() && valid() && request.resource.data.revision == 1;
+      allow create: if owner() && recent() && hasRequest(uid) && valid() && request.resource.data.revision == 1;
       allow update: if owner() && recent() && valid() &&
         request.resource.data.revision == resource.data.revision + 1;
       allow delete: if false;

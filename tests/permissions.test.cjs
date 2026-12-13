@@ -1,6 +1,6 @@
 const fs=require('node:fs');
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require('@firebase/rules-unit-testing');
-const {doc,getDoc,setDoc,writeBatch,serverTimestamp,Timestamp}=require('firebase/firestore');
+const {doc,getDoc,getDocs,collection,setDoc,writeBatch,serverTimestamp,Timestamp}=require('firebase/firestore');
 async function main(){
  const env=await initializeTestEnvironment({projectId:'demo-amalona',firestore:{rules:fs.readFileSync('firestore.permissions.candidate.rules','utf8')}});
  try{
@@ -30,6 +30,34 @@ async function main(){
  await assertSucceeds(getDoc(parcel(alice)));
  await assertFails(setDoc(progress(alice),{...report,revision:2}));
  await assertFails(getDoc(doc(alice,'families/test')));
+ // Verified join-request lifecycle, including direct API bypass attempts.
+ const google=(id,emailVerified=true,provider='google.com',age=0)=>env.authenticatedContext(id,{email:id+'@example.test',email_verified:emailVerified,firebase:{sign_in_provider:provider},auth_time:Math.floor(t/1000)-age}).firestore();
+ const bob=google('bob'),eve=google('eve'),unverified=google('bob',false),passwordAuth=google('bob',true,'password'),staleOwner=google('owner',true,'google.com',600);
+ const req=(db,id)=>doc(db,'institution/governance/requests',id);
+ const request={name:'Synthetic Bob',email:'bob@example.test',createdAt:serverTimestamp()};
+ const newMember={...base,permissions:{exchange:true,progress:true,probe:true}};
+ await assertFails(setDoc(member(owner,'bob'),newMember));
+ await assertFails(setDoc(req(unverified,'bob'),request));
+ await assertFails(setDoc(req(passwordAuth,'bob'),request));
+ await assertFails(setDoc(req(bob,'eve'),request));
+ await assertFails(setDoc(req(bob,'bob'),{...request,email:'fake@example.test'}));
+ await assertSucceeds(setDoc(req(bob,'bob'),request));
+ await assertFails(setDoc(req(bob,'bob'),{...request,name:'Changed'}));
+ await assertSucceeds(getDoc(req(bob,'bob')));
+ await assertFails(getDoc(req(eve,'bob')));
+ await assertFails(getDocs(collection(bob,'institution/governance/requests')));
+ await assertSucceeds(getDocs(collection(owner,'institution/governance/requests')));
+ await assertFails(setDoc(member(bob,'bob'),{...newMember,updatedBy:'bob'}));
+ await assertFails(setDoc(member(staleOwner,'bob'),newMember));
+ await assertFails(getDoc(probe(bob)));
+ await assertSucceeds(setDoc(member(owner,'bob'),newMember));
+ await assertSucceeds(getDoc(probe(bob)));
+ await assertFails(getDoc(parcel(bob,'alice')));
+ await assertSucceeds(setDoc(member(owner,'bob'),{...newMember,active:false,revision:2}));
+ await assertFails(getDoc(probe(bob)));
+ await assertSucceeds(setDoc(member(owner,'bob'),{...newMember,startsAt:Timestamp.fromMillis(t-172800000),endsAt:Timestamp.fromMillis(t-86400000),revision:3}));
+ await assertFails(getDoc(probe(bob)));
+ console.log('AMALONA VERIFIED JOIN REQUEST AND REVOCATION PASSED');
  console.log('AMALONA GRANULAR CLOUD PERMISSIONS PASSED');
  }finally{await env.cleanup()}
 }
