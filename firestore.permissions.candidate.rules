@@ -137,6 +137,25 @@ service cloud.firestore {
       allow update: if verified() && request.auth.uid == uid && validReport() && request.resource.data.revision == resource.data.revision + 1;
       allow delete: if false;
     }
+
+    // Public encryption key only; never store a private key in Firestore.
+    match /institution/governance/exchangeKeys/{keyId} {
+      function eligible() {
+        let m = get(/databases/$(database)/documents/institution/governance/members/$(request.auth.uid)).data;
+        return scopedMember(m.areaId) && capability(request.auth.uid,'exchange');
+      }
+      function validKey() {
+        let d = request.resource.data;
+        return d.keys().hasAll(['uid','pub','createdAt']) && d.keys().hasOnly(['uid','pub','createdAt']) &&
+          d.uid == request.auth.uid && d.pub is string && d.pub.size() >= 300 && d.pub.size() <= 700 &&
+          d.pub.matches('^[A-Za-z0-9+/=]+$') && d.createdAt == request.time;
+      }
+      allow get: if verified() && (owner() || (eligible() && (keyId == 'owner' || keyId == request.auth.uid)));
+      allow create: if verified() && validKey() &&
+        ((owner() && keyId == 'owner') || (eligible() && keyId == request.auth.uid && keyId != 'owner'));
+      allow update: if owner() && keyId == 'owner' && resource.data.uid != request.auth.uid && validKey();
+      allow list, delete: if false;
+    }
     // Encrypted package mailbox, scoped to a single approved recipient and area.
     match /institution/governance/mailboxes/{uid}/areas/{area}/parcels/{parcel} {
       function recipient() { return verified() && request.auth.uid == uid && scopedMember(area) && capability(uid,'exchange'); }
@@ -165,6 +184,19 @@ service cloud.firestore {
         request.resource.data.purgedAt == request.time &&
         request.resource.data.purgedBy == request.auth.uid;
       allow delete: if false;
+
+      match /receipts/{receipt} {
+        function receiptParcelPath() {
+          return /databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(parcel);
+        }
+        allow get: if receipt == 'merged' && (owner() || recipient());
+        allow create: if receipt == 'merged' && owner() && exists(receiptParcelPath()) &&
+          get(receiptParcelPath()).data.kind == 'return' &&
+          request.resource.data.keys().hasAll(['mergedAt','mergedBy']) &&
+          request.resource.data.keys().hasOnly(['mergedAt','mergedBy']) &&
+          request.resource.data.mergedAt == request.time && request.resource.data.mergedBy == request.auth.uid;
+        allow list, update, delete: if false;
+      }
       match /chunks/{part} {
         function parentPath() {
           return /databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(parcel);
