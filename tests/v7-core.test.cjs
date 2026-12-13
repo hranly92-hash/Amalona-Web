@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {merge,collection,lease,retryable}=require(process.argv[2]||'../v7-core.js');
+const {merge,collection,mergeBundle,lease,retryable}=require(process.argv[2]||'../v7-core.js');
 let x=merge({name:'A',phone:'1'},{name:'B',phone:'1'},{name:'A',phone:'2'});
 assert.equal(x.canApply,true);assert.equal(x.value.name,'B');assert.equal(x.value.phone,'2');
 x=merge({name:'A'},{name:'B'},{name:'C'});assert.equal(x.canApply,false);assert.equal(x.conflicts[0].path[0],'name');
@@ -22,3 +22,13 @@ assert.equal(lease({...member,active:false},context).ok,false);
 const queue=[{sender:'delegate',kind:'return',encrypted:'cipher',area:'a'},{sender:'other',kind:'return',encrypted:'cipher',area:'a'},{sender:'delegate',kind:'return',encrypted:'cipher',area:'b'}];
 assert.equal(retryable(queue,'delegate',q=>q.area==='a').length,1);
 console.log('V7 merge conflicts, duplicate guard, 3000-record merge, lease, and queue scope passed');
+
+const b={family:{id:'a',number:1,area:'a',active:true,name:'Synthetic',housing:'old',health:'old',history:[]},tasks:{},requests:[]};
+const l={...b,family:{...b.family,housing:'new'}},r={...b,family:{...b.family,health:'new'}};
+let merged=mergeBundle(b,l,r);assert.equal(merged.canApply,true);assert.equal(merged.value.family.housing,'new');assert.equal(merged.value.family.health,'new');
+assert.equal(mergeBundle(b,l,{...r,family:{...r.family,area:'other'}}).canApply,false);
+assert.equal(mergeBundle(b,l,{...r,family:{...r.family,name:'changed'}}).canApply,false);
+assert.equal(mergeBundle(b,{...l,requests:[{id:'1'}]},{...r,requests:[{id:'2'}]}).canApply,false);
+assert.equal(lease(member,{...context,now:999,offlineMs:950,lastSeen:998}).ok,true);
+assert.equal(lease(member,{...context,now:1000,offlineMs:950,lastSeen:999}).ok,false);
+console.log('Family domain protection and assigned period expiry passed');
