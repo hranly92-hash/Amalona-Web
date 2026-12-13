@@ -1,0 +1,74 @@
+name: Publish tested Amalona release
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'index.html'
+      - 'browser.js'
+      - 'sw.js'
+      - 'firestore.rules'
+      - 'firebase.json'
+      - 'scripts/build-firebase.sh'
+      - '.github/workflows/deploy-firebase.yml'
+concurrency:
+  group: amalona-production
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.AMALONA_AUTO_DEPLOY == 'true')
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-save --package-lock=false firebase @firebase/rules-unit-testing firebase-tools playwright
+      - run: cmp firestore.rules firestore.permissions.candidate.rules
+      - run: |
+          set -euo pipefail
+          for suite in members institution sync progress mailbox cleanup backup permissions; do
+            case "$suite" in
+              sync) test_file=sync-probe ;;
+              *) test_file="$suite" ;;
+            esac
+            npx firebase emulators:exec --only firestore --project demo-amalona --config "firebase.$suite.test.json" "node tests/$test_file.test.cjs"
+          done
+          node tests/parcel-crypto.test.cjs
+          node tests/direct-outbox.test.cjs
+          node tests/backup-crypto.test.cjs
+      - run: bash scripts/build-firebase.sh
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/browser-smoke.test.cjs
+  publish:
+    needs: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check institutional deployment authorization
+        env:
+          WIF_PROVIDER: ${{ vars.AMALONA_WIF_PROVIDER }}
+          DEPLOY_ACCOUNT: ${{ vars.AMALONA_DEPLOY_SERVICE_ACCOUNT }}
+        run: |
+          test -n "$WIF_PROVIDER" && test -n "$DEPLOY_ACCOUNT" || { echo "Institution owner must configure the federated deployment identity once. No deployment was attempted."; exit 1; }
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.AMALONA_WIF_PROVIDER }}
+          service_account: ${{ vars.AMALONA_DEPLOY_SERVICE_ACCOUNT }}
+          project_id: amalona-3c58f
+      - run: npx --yes --package firebase-tools firebase deploy --non-interactive --only firestore:rules,hosting --project amalona-3c58f
