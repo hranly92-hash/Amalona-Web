@@ -513,7 +513,7 @@ function x32fileForm(title,handler){modal(title,field('اختر ملف الأس�
 function x32admin(){}
 function x32dispatchForm(){if(x32meta().field)throw Error('إرسال حزمة تسليم من قاعدة المؤسسة فقط.');modal('تصدير أسر المندوب',field('الحارة',select('area',[['','اختر الحارة'],...db.areas.map(a=>[a.id,a.name])],'',true),true)+'<p>يتضمن الملف أسر الحارة وأفرادها وبحوثها وحركتها، وأسماء الحارات اللازمة للنقل والتصنيفات. لا يتضمن أسر الحارات الأخرى أو الموظفين أو المخزون.</p><p class="notice">الملف غير مشفر؛ استخدم بيانات تجريبية.</p>',async v=>{let file=await x32dispatch(v.area);download('Amalona_'+areaName(v.area)+'_'+today()+'_'+file.id.slice(0,8)+'.amalona',file.raw,'application/json');render();toast('تم تصدير بيانات الأسر')},'تصدير البيانات')}
 async function x32dispatch(area,p,prepareCloud=null){if(x32meta().field)throw Error("استخدم قاعدة المؤسسة للتصدير");if(!db.areas.some(a=>a.id===area))throw Error('اختر حارة.');if(x32meta().dispatches.some(x=>x.area===area&&x.state==='open'))throw Error('توجد حزمة مفتوحة لهذه الحارة. استورد تحديثاتها أو ألغها أولًا.');let d=clone(db),id=uid(),fs=d.families.filter(f=>f.area===area),bundles=fs.map(f=>x32bundle(d,f.id)),base=Object.fromEntries(await Promise.all(bundles.map(async b=>[b.family.id,await x32hash(b)]))),subset=blank();Object.assign(subset,{year:d.year,seq:d.seq,demo:d.demo,settings:{name:d.settings.name,nameEn660:b660english(d),...(b660validLogo(d.settings.logo660)?{logo660:d.settings.logo660}:{}),sign662:s662defaults(area,d),catalog43:clone(d.settings.catalog43||{})},areas:d.areas.map(a=>({id:a.id,name:a.name})),families:fs,requests:d.requests.filter(r=>fs.some(f=>f.id===r.fid)),cycles:Object.fromEntries(Object.entries(d.cycles).map(([y,c])=>[y,{year:c.year,started:c.started,tasks:Object.fromEntries(Object.entries(c.tasks||{}).filter(([fid])=>Object.hasOwn(base,fid)))}]))});let aidScope={campaigns:[],stock:[]};Object.assign(subset,clone(aidScope));subset.work36=[];let data={kind:'handover',id,area,created:now(),database:subset,base};let raw=await x32seal(data,p),queued=prepareCloud?await prepareCloud(data,raw):null;if(JSON.stringify(db)!==JSON.stringify(d))throw Error('تغيرت البيانات أثناء التصدير، أعد المحاولة.');let next=clone(db);const baseline=JSON.stringify(bundles);x32meta(next).dispatches.unshift({id,area,created:data.created,base,year:d.year,state:'open',count:fs.length,aid33:aidScope,work36:clone(subset.work36),...(baseline.length<=4000000?{v7Baseline:Object.fromEntries(bundles.map(b=>[b.family.id,b]))}:{})});if(queued)cloud673put(next,queued);x32save(next);return {id,raw}}
-async function x32install(data){if(data?.kind!=='handover'||!x32id(data.id)||!validDB(data.database)||!data.base||!data.database.areas.some(a=>a.id===data.area))throw Error('هذه ليست حزمة تسليم صالحة.');let d=clone(data.database);if(Object.hasOwn(d,"work36")&&(!Array.isArray(d.work36)||!d.work36.every(t=>a36validate(t,data.area))||new Set(d.work36.map(t=>t.id)).size!==d.work36.length))throw Error("تكليفات الحزمة غير صالحة");if(d.families.some(f=>f.area!==data.area)||d.staff.length||!a33validateScope(d,data.area)||d.logs.length||d.requests.some(r=>!d.families.some(f=>f.id===r.fid)))throw Error('الحزمة غير محصورة ببيانات الحارة.');if(new Set(d.families.map(f=>f.id)).size!==d.families.length||Object.keys(data.base).length!==d.families.length)throw Error('بنية حزمة غير صالحة.');for(let f of d.families){let b=x32bundle(d,f.id);x32checkBundle(b,d);if(await x32hash(b)!==data.base[f.id])throw Error('بصمة السجل غير مطابقة.')}if(!x32meta().field&&!db.demo&&(db.families.length||db.staff.length||db.stock.length||db.campaigns.length||db.areas.length||db.logs.length))throw Error('لا تستورد حزمة المندوب فوق قاعدة الإدارة. استخدم جهازًا أو ملف تعريف متصفح مستقلًا.');if(!x32meta().field&&x32meta().dispatches.length)throw Error('هذه قاعدة أصدرت حزمًا؛ استخدم جهاز المندوب.');if(x32meta().field&&x32meta().field.id===data.id)throw Error('هذه الحزمة موجودة بالفعل؛ لم تُستبدل تحديثاتك.');if(x32meta().field){let old=x32meta().field; if(!old.exported)throw Error('صدّر تحديثات الحزمة الحالية أولًا.');if(await x32fieldStamp()!==old.exportStamp)throw Error('توجد تعديلات بعد آخر تصدير؛ صدّرها قبل استبدال الحزمة.');}if(!confirm('ستستبدل البيانات المحلية ببيانات الحارة المحددة. استخدم جهاز المندوب فقط. هل تريد المتابعة؟'))return false;x32meta(d).field={id:data.id,area:data.area,base:clone(data.base),created:data.created,exported:false};x32save(d);role='admin';agent='';view='dashboard';filters={};close();render();toast('تم تحميل بيانات الحارة');return true}
+async function x32install(data,v7GrantRecord=null){if(data?.kind!=='handover'||!x32id(data.id)||!validDB(data.database)||!data.base||!data.database.areas.some(a=>a.id===data.area))throw Error('هذه ليست حزمة تسليم صالحة.');let d=clone(data.database);if(Object.hasOwn(d,"work36")&&(!Array.isArray(d.work36)||!d.work36.every(t=>a36validate(t,data.area))||new Set(d.work36.map(t=>t.id)).size!==d.work36.length))throw Error("تكليفات الحزمة غير صالحة");if(d.families.some(f=>f.area!==data.area)||d.staff.length||!a33validateScope(d,data.area)||d.logs.length||d.requests.some(r=>!d.families.some(f=>f.id===r.fid)))throw Error('الحزمة غير محصورة ببيانات الحارة.');if(new Set(d.families.map(f=>f.id)).size!==d.families.length||Object.keys(data.base).length!==d.families.length)throw Error('بنية حزمة غير صالحة.');for(let f of d.families){let b=x32bundle(d,f.id);x32checkBundle(b,d);if(await x32hash(b)!==data.base[f.id])throw Error('بصمة السجل غير مطابقة.')}if(!x32meta().field&&!db.demo&&(db.families.length||db.staff.length||db.stock.length||db.campaigns.length||db.areas.length||db.logs.length))throw Error('لا تستورد حزمة المندوب فوق قاعدة الإدارة. استخدم جهازًا أو ملف تعريف متصفح مستقلًا.');if(!x32meta().field&&x32meta().dispatches.length)throw Error('هذه قاعدة أصدرت حزمًا؛ استخدم جهاز المندوب.');if(x32meta().field&&x32meta().field.id===data.id)throw Error('هذه الحزمة موجودة بالفعل؛ لم تُستبدل تحديثاتك.');if(x32meta().field){let old=x32meta().field; if(!old.exported)throw Error('صدّر تحديثات الحزمة الحالية أولًا.');if(await x32fieldStamp()!==old.exportStamp)throw Error('توجد تعديلات بعد آخر تصدير؛ صدّرها قبل استبدال الحزمة.');}if(!confirm('ستستبدل البيانات المحلية ببيانات الحارة المحددة. استخدم جهاز المندوب فقط. هل تريد المتابعة؟'))return false;x32meta(d).field={id:data.id,area:data.area,base:clone(data.base),created:data.created,exported:false,...(v7GrantRecord?{v7Access:v7GrantRecord}:{})};x32save(d);role='admin';agent='';view='dashboard';filters={};close();render();toast('تم تحميل بيانات الحارة');return true}
 async function x32fieldStamp(){return x32hash({families:db.families.map(f=>x32bundle(db,f.id)).sort((a,b)=>a.family.id.localeCompare(b.family.id)),})}
 async function x32return(p,prepareCloud=null){let info=x32meta().field;if(!info)throw Error('لا توجد حزمة مندوب مستلمة.');let stamp=await x32fieldStamp(),changes=[];for(let f of db.families){let b=x32bundle(db,f.id);x32checkBundle(b,db);if(await x32hash(b)!==info.base[f.id])changes.push(b)}let ids=new Set(db.families.map(f=>f.id));if(Object.keys(info.base).some(id=>!ids.has(id)))throw Error('حذف مادي غير متوقع للسجل.');let id=uid(),data={kind:'return',id,dispatch:info.id,area:info.area,created:now(),changes,aid33:[],work36:[]};let raw=await x32seal(data,p),queued=prepareCloud?await prepareCloud(data,raw,stamp):null;if(stamp!==await x32fieldStamp())throw Error('تغيرت السجلات أثناء التصدير؛ أعد المحاولة.');let next=clone(db);if(queued){cloud673put(next,queued);x32meta(next).field.exported=false}else Object.assign(x32meta(next).field,{exported:true,exportStamp:stamp,lastExport:now()});x32save(next);return {raw,id,count:changes.length}}
 function x32returnForm(){modal('إرسال تحديثات الأسر','<p>تُصدّر الأسر الجديدة والمتغيرة والبحوث وحركة الأسر فقط، دون كلمة مرور. لا تتضمن هذه الحزمة عمليات المخزون والمساعدات والمهام المستقلة.</p>',async()=>{let f=await x32return();download('Amalona_updates_'+today()+'_'+f.id.slice(0,8)+'.amalona',f.raw,'application/json');render();toast('تم تجهيز '+f.count+' سجل متغير')},'تصدير التحديثات')}
@@ -2030,8 +2030,9 @@ async function mem665load(){
    if(cloud663user?.uid!==uid)return;
    if(snap.exists()){mem665self={...snap.data(),uid};mem665message='حسابك: '+mem665state(mem665self)+' — حدّث الصلاحيات المؤسسية من الخادم بعد.'}
    else mem665message='هذا الحساب غير معتمد لدى المؤسسة.';
+   v7AccessRenew(mem665self,uid);
   }
- }catch(e){mem665message=e?.code==='permission-denied'?'سجل الحسابات مغلق حتى اختبار ونشر قواعد الصلاحيات.':'تعذر الاتصال بسجل الحسابات.'}
+ }catch(e){if(e?.code==='permission-denied'&&db.exchange32?.field?.v7Access?.uid===uid)v7AccessRevoke();mem665message=e?.code==='permission-denied'?'سجل الحسابات مغلق حتى اختبار ونشر قواعد الصلاحيات.':'تعذر الاتصال بسجل الحسابات.'}
  finally{mem665busy=false;mem665paint()}
 }
 
@@ -2486,7 +2487,12 @@ function parcel672receive(uid,area,meta){
  const data=await x32open(raw);
  if(data.id!==meta.id||data.kind!==d.kind||data.area!==area||(d.kind==='return'&&data.dispatch!==d.dispatch))throw Error('هوية محتوى الحزمة غير مطابقة');
  if(cloud663user?.uid!==who||!parcel672allowed(uid,area,d.kind,false))throw Error('تغيرت صلاحية الحساب');
- return await (d.kind==='handover'?x32install(data):x32merge(data));
+ if(d.kind==='handover'){
+ const m=parcel672member();if(!m||m.uid!==who||m.areaId!==area)throw Error('الحساب أو الحارة غير مطابق');
+ const grant=v7Grant(m,who,area);if(!grant.active||Date.now()<grant.startsAt||Date.now()>=grant.endsAt)throw Error('صلاحية العمل غير نشطة');
+ const result=await x32install(data,grant);if(result){v7AccessMemorySeen=grant.checkedAt;v7AccessWrite(db.exchange32.field,{lastSeen:grant.checkedAt,suspended:false});render()}return result;
+ }
+ return await x32merge(data);
  }catch(e){toast('تعذر فتح الحزمة: '+String(e.message||e));return false}
  finally{parcel672busy=false;if(save)save.disabled=false}
  },'فك التشفير واستلام الحزمة');
@@ -2781,10 +2787,11 @@ doAction=function(a,id){
  return local677oldAction(a,id);
 };
 const local677oldInstall=x32install;
-x32install=async function(data){
+x32install=async function(data,v7GrantRecord=null){
  if(local677pending())throw Error('لا يمكن استبدال حزمة العمل أثناء وجود إرسال معلق. عالج صندوق الصادر أولًا.');
  if(local677field()&&data?.area!==db.exchange32.field.area)throw Error('حزمة لحارة مختلفة؛ استخدم جهازًا مستقلاً أو راجع الإدارة.');
- return local677oldInstall(data);
+ if(local677field()&&db.exchange32.field.v7Access&&!v7GrantRecord)throw Error('حزمة العمل المؤسسية تتطلب استلامًا موثقًا من الحساب المخصص');
+ return local677oldInstall(data,v7GrantRecord);
 };
 const local677oldRender=render;
 render=function(){
@@ -2871,6 +2878,71 @@ document.addEventListener('change',e=>{if(e.target.id==='v7RetryToggle'){try{loc
 document.addEventListener('click',e=>{if(e.target.closest('button')?.id==='v7RetryNow')v7Retry(true)});
 window.addEventListener('online',()=>v7Retry());
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')v7Retry()});
+
+/* V7 candidate: account-bound UI access for newly received institutional handovers.
+ * Existing manually exchanged workspaces remain unchanged. This is a local UI safeguard,
+ * not an OS security boundary or a guarantee of revocation without network. */
+let v7AccessWasLocked=false,v7AccessMemorySeen=0;
+function v7Device(){
+ try{let k=localStorage.getItem('amalona.v7.device');if(!k){k=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem('amalona.v7.device',k)}return k}catch{return ''}
+}
+function v7AccessKey(f=db.exchange32?.field){return 'amalona.v7.access.'+(f?.id||'')}
+function v7AccessRead(f){try{return JSON.parse(localStorage.getItem(v7AccessKey(f))||'{}')}catch{return {}}}
+function v7AccessWrite(f,record){try{localStorage.setItem(v7AccessKey(f),JSON.stringify(record));return true}catch{return false}}
+function v7Grant(member,uid,area){
+ const t=Date.now(),device=v7Device();
+ if(!device||!member||member.uid!==uid||member.areaId!==area||!['delegate','researcher'].includes(member.role))throw Error('الحساب لا يطابق الحارة المخصصة');
+ const startsAt=member.startsAt?.toMillis?.(),endsAt=member.endsAt?.toMillis?.();
+ if(!Number.isFinite(startsAt)||!Number.isFinite(endsAt)||endsAt<=startsAt)throw Error('فترة الصلاحية غير صالحة');
+ return {uid,areaId:area,role:member.role,active:member.active===true,startsAt,endsAt,checkedAt:t,device,revision:member.revision||0}
+}
+function v7AccessState(){
+ const f=db?.exchange32?.field,g=f?.v7Access;
+ if(!g)return {managed:false,ok:true};
+ const t=Date.now(),device=v7Device(),state=v7AccessRead(f);
+ if(!device||device!==g.device||state.suspended||cloud663user&&cloud663user.uid!==g.uid||cloud663ready&&!cloud663user)return {managed:true,ok:false,reason:'account'};
+ const seen=Math.max(g.checkedAt,Number(state.lastSeen)||0,v7AccessMemorySeen||0);
+ const result=AmalonaV7Core.lease(g,{uid:g.uid,area:f.area,now:t,checkedAt:g.checkedAt,lastSeen:seen,offlineMs:Math.max(1,g.endsAt-g.checkedAt)});
+ return {managed:true,...result};
+}
+function v7AccessTick(){
+ const f=db?.exchange32?.field;if(!f?.v7Access)return;
+ const state=v7AccessState(),t=Date.now();
+ if(state.ok){v7AccessMemorySeen=t;const old=v7AccessRead(f);if(!old.lastSeen||t-old.lastSeen>=60000)v7AccessWrite(f,{...old,lastSeen:t})}
+ const locked=!state.ok;
+ if(locked!==v7AccessWasLocked){v7AccessWasLocked=locked;if(locked)close();view='dashboard';filters={};render()}
+}
+function v7AccessRevoke(){
+ const f=db?.exchange32?.field;if(!f?.v7Access)return;
+ v7AccessWrite(f,{...v7AccessRead(f),suspended:true});
+ v7AccessTick();
+}
+function v7AccessRenew(member,uid){
+ const f=db?.exchange32?.field,g=f?.v7Access;
+ if(!g||uid!==g.uid)return;
+ if(!member||member.areaId!==f.area||!['delegate','researcher'].includes(member.role)||member.active!==true){v7AccessRevoke();return}
+ try{
+  const grant=v7Grant(member,uid,f.area),next=clone(db);
+  next.exchange32.field.v7Access=grant;
+  x32save(next);v7AccessMemorySeen=grant.checkedAt;
+  v7AccessWrite(next.exchange32.field,{lastSeen:grant.checkedAt,suspended:false});
+ }catch(e){v7AccessRevoke();toast('تعذر تجديد الصلاحية المحلية')}
+ v7AccessTick();
+}
+function v7AccessLockedScreen(){
+ const state=v7AccessState();if(!state.managed||state.ok)return false;
+ if($('#dlg').open)close();
+ $('#nav').innerHTML='';
+ $('#main').innerHTML=panel('<h2>توقف الوصول إلى حزمة العمل</h2><p class="notice">انتهت مدة الصلاحية أو تغير الحساب أو تعذر التحقق من التاريخ والجهاز. بيانات الحارة محفوظة ولم تُحذف. اتصل بالإنترنت وسجّل الدخول بالحساب المخصص ثم حدّث الصلاحية.</p><p id="cloud663status" role="status"></p><div class="tools"><button type="button" id="cloud663prepare">تهيئة الاتصال</button><button type="button" id="cloud663login" hidden>الدخول باستخدام Google</button><button type="button" id="cloud663logout" hidden>تبديل الحساب</button><button type="button" id="hub668refresh" hidden>التحقق من الصلاحية</button></div>');
+ cloud663paint();return true
+}
+const v7AccessRender=render;render=function(){if(v7AccessLockedScreen()){v7AccessWasLocked=true;return}v7AccessWasLocked=false;return v7AccessRender()};
+const v7AccessAction=doAction;doAction=function(a,id){if(!v7AccessState().ok){v7AccessTick();throw Error('صلاحية العمل المحلية متوقفة')}return v7AccessAction(a,id)};
+const v7AccessLogout=cloud663logout;cloud663logout=async function(){if(db?.exchange32?.field?.v7Access)v7AccessRevoke();return v7AccessLogout()};
+document.addEventListener('submit',e=>{if(!v7AccessState().ok){e.preventDefault();e.stopImmediatePropagation();v7AccessTick()}},true);
+document.addEventListener('click',e=>{if(!v7AccessState().ok&&!e.target.closest('#main')){e.preventDefault();e.stopImmediatePropagation();v7AccessTick()}},true);
+setInterval(()=>{if(db?.exchange32?.field?.v7Access)v7AccessTick()},15000);
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')v7AccessTick()});
 
 $('#roleBtn').onclick=null;$('#roleBtn').disabled=true;
 (async()=>{try{await window.AmalonaWeb.init();let raw=window.AmalonaNative.load();if(raw){let d=JSON.parse(raw);if(!validDB(d))throw Error('بيانات غير صالحة');db=migrateLegacy(d)}else{db=blank();if(!persist())throw Error('تعذر إنشاء قاعدة محلية')}}catch(e){document.body.innerHTML='<main style="padding:24px;direction:rtl"><h2>تعذر فتح قاعدة البيانات</h2><p>لم يتم استبدال البيانات أو إنشاء قاعدة بديلة. أعد فتح التطبيق أو اطلب دعمًا فنيًا.</p></main>';document.querySelector('main p').textContent+=' '+String(e.message||e);return}
