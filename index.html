@@ -2200,7 +2200,7 @@ function sync669paint(){
  if(id!==sync669account){sync669account=id;sync669message='لم يتم اختبار المزامنة في هذه الجلسة.'}
  const p=document.getElementById('sync669status'),b=document.getElementById('sync669probe'),local=document.getElementById('sync669local');
  if(p)p.textContent=sync669message;
- if(b){b.hidden=!id||(!mem665owner()&&!mem665self);b.disabled=sync669busy||hub668busy}
+ if(b){b.hidden=!id||(!mem665owner()&&!perm676has(mem665self,'probe'));b.disabled=sync669busy||hub668busy}
  if(local){const info=db.exchange32?.field;local.textContent=info?'قاعدة مندوب: '+areaName(info.area)+' — يمكن فحص التغييرات المحلية دون رفعها.':'قاعدة محلية: '+db.families.length+' أسرة؛ الحزم المفتوحة: '+(db.exchange32?.dispatches||[]).filter(d=>d.state==='open').length}
 }
 const sync669oldPaint=hub668paint;hub668paint=function(){sync669oldPaint();sync669paint()};
@@ -2226,7 +2226,7 @@ async function sync669diff(){
 function sync669probeForm(){
  const user=cloud663user;if(!user||sync669busy)return;
  const owner=mem665owner(),m=mem665self;
- if(!owner&&(!m||!['researcher','delegate'].includes(m.role)||mem665state(m)!=='نشط')){toast('يلزم حساب مندوب أو باحث نشط');return}
+ if(!owner&&(!m||!['researcher','delegate'].includes(m.role)||mem665state(m)!=='نشط'||!perm676has(m,'probe'))){toast('يلزم حساب مندوب أو باحث نشط');return}
  const areas=owner?db.areas.map(a=>[a.id,a.name]):[[m.areaId,areaName(m.areaId)]];
  if(!areas.length){toast('أضف الحارات أولًا');return}
  modal('اختبار المزامنة السحابية','<p class="notice">يرسل عدادًا رقميًا تجريبيًا فقط، لا أسماء أو أرقام أو بيانات أسر. يلزم تفعيل قواعد الاختبار على الخادم.</p>'+field('الحارة',select('area',areas,areas[0][0],true),true),async v=>{
