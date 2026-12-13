@@ -1896,7 +1896,7 @@ async function cloud663logout(){
 }
 const cloud663oldSettings=settings;
 settings=function(){
- return (cloud663supported?panel('<h2>الربط المؤسسي — Firebase (تجريبي V6.5.13)</h2><p class="sub">اختبار حساب Google فقط؛ لا تتم مزامنة أو قراءة أو رفع بيانات الأسر. تسجيل الدخول لا يمنح صلاحية إدارة المؤسسة.</p><p id="cloud663status" role="status"></p><div class="tools"><button type="button" id="cloud663prepare" class="primary">تهيئة الاتصال</button><button type="button" id="cloud663login" hidden>الدخول باستخدام Google</button><button type="button" id="cloud663logout" hidden>فصل الحساب السحابي</button></div>'):'')+cloud663oldSettings()
+ return (cloud663supported?panel('<h2>الربط المؤسسي — Firebase (تجريبي V6.5.14)</h2><p class="sub">اختبار حساب Google فقط؛ لا تتم مزامنة أو قراءة أو رفع بيانات الأسر. تسجيل الدخول لا يمنح صلاحية إدارة المؤسسة.</p><p id="cloud663status" role="status"></p><div class="tools"><button type="button" id="cloud663prepare" class="primary">تهيئة الاتصال</button><button type="button" id="cloud663login" hidden>الدخول باستخدام Google</button><button type="button" id="cloud663logout" hidden>فصل الحساب السحابي</button></div>'):'')+cloud663oldSettings()
 };
 const cloud663oldRender=render;
 render=function(){cloud663oldRender();if(cloud663supported&&view==='settings')cloud663paint()};
@@ -1907,7 +1907,84 @@ document.addEventListener('click',e=>{
  else if(id==='cloud663logout')cloud663logout();
 });
 
+
+/* V6.5.14: institutional governance pilot, separate from local roles and cloud IAM. */
+let gov664sdk=null,gov664db=null,gov664record=null,gov664identity='',gov664busy=false,gov664message='اربط حساب Google ثم تحقق من صلاحية الإدارة.';
+function gov664syncIdentity(){
+ const uid=cloud663user?.uid||'';
+ if(uid!==gov664identity){gov664identity=uid;gov664record=null;gov664message=uid?'تحقق من الصلاحيات لدى الخادم.':'اربط حساب Google أولًا.'}
+}
+function gov664paint(){
+ gov664syncIdentity();
+ const user=cloud663user,rec=gov664record,owner=!!user&&rec?.ownerUid===user.uid,pending=!!user&&rec?.pendingUid===user.uid;
+ const status=document.getElementById('gov664status'),id=document.getElementById('gov664uid');
+ if(status)status.textContent=gov664message;
+ if(id)id.textContent=user?.uid||'—';
+ const set=(id,show)=>{const el=document.getElementById(id);if(el){el.hidden=!show;el.disabled=gov664busy}};
+ set('gov664refresh',!!user);set('gov664copy',!!user);
+ set('gov664invite',owner&&!rec?.pendingUid);set('gov664cancel',owner&&!!rec?.pendingUid);set('gov664accept',pending);
+}
+const gov664oldPaint=cloud663paint;cloud663paint=function(){gov664oldPaint();gov664paint()};
+async function gov664connect(){
+ if(!gov664sdk)gov664sdk=await import('https://www.gstatic.com/firebasejs/13.4.0/firebase-firestore.js');
+ if(!gov664db)gov664db=gov664sdk.getFirestore(cloud663auth.app);
+ return gov664sdk.doc(gov664db,'institution','governance');
+}
+async function gov664refresh(){
+ if(!cloud663user||gov664busy)return;
+ const uid=cloud663user.uid;gov664busy=true;gov664record=null;gov664message='جارٍ التحقق من الخادم…';gov664paint();
+ try{
+  const ref=await gov664connect(),snap=await gov664sdk.getDocFromServer(ref);
+  if(cloud663user?.uid!==uid)return;
+  if(!snap.exists())throw Error('not-initialized');
+  const d=snap.data();gov664record=d;
+  gov664message=d.ownerUid===uid?(d.pendingUid?'مدير المؤسسة — يوجد طلب نقل إدارة بانتظار قبول الحساب الجديد.':'مدير المؤسسة — صلاحية الإدارة معتمدة من الخادم.'):d.pendingUid===uid?'مرشح للإدارة — يمكنك قبول النقل.':'لا توجد صلاحية إدارة.';
+ }catch(e){gov664record=null;gov664message=e?.code==='permission-denied'?'لا توجد صلاحية إدارة مثبتة أو لم تفعّل قواعد التجربة بعد.':'تعذر التحقق من الإدارة. تحقق من الاتصال وتهيئة سجل المؤسسة.'}
+ finally{gov664busy=false;gov664paint()}
+}
+async function gov664change(action){
+ const user=cloud663user,record=gov664record;
+ if(!user||!record||gov664busy)return;
+ if((action==='invite'||action==='cancel')&&record.ownerUid!==user.uid)return;
+ if(action==='accept'&&record.pendingUid!==user.uid)return;
+ let target='';
+ if(action==='invite'){
+  if(record.pendingUid)return;
+  target=(prompt('أدخل معرّف UID للحساب الجديد بعد تسجيل دخوله والتحقق منه:')||'').trim();
+  if(!target||target.length>128||target===user.uid)return;
+  if(!confirm('هل تحققت من هوية صاحب المعرّف؟ سيظل المدير الحالي مسؤولًا حتى قبول الحساب الجديد.'))return;
+ }else if(!confirm(action==='accept'?'قبول إدارة المؤسسة ونقل الصلاحية من المدير الحالي؟':'إلغاء طلب نقل الإدارة؟'))return;
+ gov664busy=true;gov664paint();
+ try{
+  const provider=new cloud663sdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+  await cloud663sdk.reauthenticateWithPopup(user,provider);
+  await user.getIdToken(true);
+  if(cloud663auth.currentUser?.uid!==user.uid)throw Error('account-changed');
+  const ref=await gov664connect(),sdk=gov664sdk;
+  await sdk.runTransaction(gov664db,async tx=>{
+   const s=await tx.get(ref);if(!s.exists())throw Error('missing');
+   const d=s.data();if(d.revision!==record.revision||d.ownerUid!==record.ownerUid||d.pendingUid!==record.pendingUid)throw Error('changed');
+   const next={ownerUid:action==='accept'?user.uid:d.ownerUid,pendingUid:action==='invite'?target:'',revision:d.revision+1,updatedAt:sdk.serverTimestamp(),actorUid:user.uid,action};
+   tx.set(ref,next);
+  });
+  gov664message='تم تأكيد العملية على الخادم.';gov664record=null;
+ }catch(e){gov664record=null;gov664message='لم يتم تأكيد العملية. تحقق من صلاحيتك والاتصال ثم حدّث الحالة.'}
+ finally{gov664busy=false;gov664paint()}
+}
+const gov664oldSettings=settings;
+settings=function(){
+ return (cloud663supported?panel('<h2>إدارة المؤسسة — V6.5.14 (تجريبي)</h2><p class="sub">إدارة المؤسسة مستقلة عن إدارة الاستضافة. نقل الإدارة لا ينقل ملكية Firebase ولا يغير البيانات المحلية. لا يوجد وصول سحابي للأسر في هذه المرحلة.</p><p id="gov664status" role="status"></p><p class="sub">معرّف الحساب: <span dir="ltr" id="gov664uid">—</span></p><div class="tools"><button type="button" id="gov664refresh" hidden>التحقق من صلاحية الإدارة</button><button type="button" id="gov664copy" hidden>نسخ معرّف الحساب</button><button type="button" id="gov664invite" hidden>طلب نقل الإدارة</button><button type="button" id="gov664cancel" hidden>إلغاء طلب النقل</button><button type="button" id="gov664accept" hidden>قبول إدارة المؤسسة</button></div>'):'')+gov664oldSettings()
+};
+document.addEventListener('click',e=>{
+ const id=e.target.closest('button')?.id;
+ if(id==='gov664refresh')gov664refresh();
+ else if(id==='gov664copy'&&cloud663user)navigator.clipboard?.writeText(cloud663user.uid).then(()=>toast('تم نسخ المعرّف')).catch(()=>toast('انسخ المعرّف الظاهر يدويًا'));
+ else if(id==='gov664invite')gov664change('invite');
+ else if(id==='gov664cancel')gov664change('cancel');
+ else if(id==='gov664accept')gov664change('accept');
+});
+
 $('#roleBtn').onclick=null;$('#roleBtn').disabled=true;
 (async()=>{try{await window.AmalonaWeb.init();let raw=window.AmalonaNative.load();if(raw){let d=JSON.parse(raw);if(!validDB(d))throw Error('بيانات غير صالحة');db=migrateLegacy(d)}else{db=blank();if(!persist())throw Error('تعذر إنشاء قاعدة محلية')}}catch(e){document.body.innerHTML='<main style="padding:24px;direction:rtl"><h2>تعذر فتح قاعدة البيانات</h2><p>لم يتم استبدال البيانات أو إنشاء قاعدة بديلة. أعد فتح التطبيق أو اطلب دعمًا فنيًا.</p></main>';document.querySelector('main p').textContent+=' '+String(e.message||e);return}
-view='dashboard';role='admin';agent='';document.body.classList.remove('a41waiting');document.querySelector('header').removeAttribute('inert');document.querySelector('.layout').removeAttribute('inert');document.querySelector('.appfoot').textContent='آمالنا • V6.5.13 • Universal PWA';$('#sidebar .notice').textContent='تشغيل محلي مستقل — IndexedDB دون تشفير.';const b=document.createElement('button');b.type='button';b.textContent='تثبيت آمالنا';b.onclick=window.u6install;$('#sidebar').append(b);const status=document.createElement('div');status.id='u6storage';status.className='notice';status.hidden=true;status.style.cssText='position:fixed;bottom:85px;left:8px;right:8px;z-index:100';document.body.append(status);render();window.u6offline().then(ok=>{if(ok)toast('آمالنا جاهز للعمل دون إنترنت');else toast('التشغيل دون إنترنت غير متاح في هذا المتصفح')}).catch(()=>toast('تعذر تجهيز العمل دون إنترنت؛ تحقق من الاتصال وأعد الفتح'));})();
+view='dashboard';role='admin';agent='';document.body.classList.remove('a41waiting');document.querySelector('header').removeAttribute('inert');document.querySelector('.layout').removeAttribute('inert');document.querySelector('.appfoot').textContent='آمالنا • V6.5.14 • Universal PWA';$('#sidebar .notice').textContent='تشغيل محلي مستقل — IndexedDB دون تشفير.';const b=document.createElement('button');b.type='button';b.textContent='تثبيت آمالنا';b.onclick=window.u6install;$('#sidebar').append(b);const status=document.createElement('div');status.id='u6storage';status.className='notice';status.hidden=true;status.style.cssText='position:fixed;bottom:85px;left:8px;right:8px;z-index:100';document.body.append(status);render();window.u6offline().then(ok=>{if(ok)toast('آمالنا جاهز للعمل دون إنترنت');else toast('التشغيل دون إنترنت غير متاح في هذا المتصفح')}).catch(()=>toast('تعذر تجهيز العمل دون إنترنت؛ تحقق من الاتصال وأعد الفتح'));})();
 </script></body></html>
