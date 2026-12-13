@@ -176,6 +176,40 @@ service cloud.firestore {
           getAfter(parentPath()).data.purgedBy == request.auth.uid;
       }
     }
+    // A fixed, bounded encrypted backup slot, institution owner only.
+    match /institution/governance/backups/{slot} {
+      function validBackup() {
+        let d = request.resource.data;
+        return slot == 'latest' && d.keys().hasAll(['generation','parts','updatedAt','updatedBy']) &&
+          d.keys().hasOnly(['generation','parts','updatedAt','updatedBy']) &&
+          d.generation is string && d.generation.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.parts is int && d.parts >= 1 && d.parts <= 12 &&
+          d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+      }
+      allow get: if owner() && slot == 'latest';
+      allow list, delete: if false;
+      allow create: if owner() && recent() && validBackup();
+      allow update: if owner() && recent() && validBackup() &&
+        request.resource.data.generation != resource.data.generation;
+      match /chunks/{part} {
+        function backupPath() {
+          return /databases/$(database)/documents/institution/governance/backups/$(slot);
+        }
+        function validBackupChunk() {
+          let d = request.resource.data;
+          let p = getAfter(backupPath()).data;
+          return slot == 'latest' && p.updatedAt == request.time && p.updatedBy == request.auth.uid &&
+            d.keys().hasAll(['generation','cipher']) && d.keys().hasOnly(['generation','cipher']) &&
+            d.generation == p.generation && part.matches('^(0[0-9]|1[01])$') &&
+            d.cipher is string && d.cipher.size() > 0 && d.cipher.size() <= 450000;
+        }
+        allow get, list: if owner() && slot == 'latest';
+        allow create, update: if owner() && recent() && validBackupChunk();
+        allow delete: if owner() && recent() && slot == 'latest' &&
+          getAfter(backupPath()).data.updatedAt == request.time &&
+          getAfter(backupPath()).data.updatedBy == request.auth.uid;
+      }
+    }
     // No direct access to family, aid or finance collections.
     match /{document=**} { allow read, write: if false; }
   }
