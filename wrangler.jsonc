@@ -1,0 +1,8 @@
+{
+  "name": "amalona-web",
+  "compatibility_date": "2026-12-13",
+  "workers_dev": true,
+  "assets": {
+    "directory": "./dist"
+  }
+}
