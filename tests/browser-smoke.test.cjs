@@ -14,7 +14,7 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.35'));
+ await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.36'));
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
@@ -22,6 +22,22 @@ async function main(){
  assert.equal(await page.locator('#sync683resume').count(),1);
  assert.equal(await page.locator('#guard684audit').count(),1);
  assert.equal(await page.locator('#field685toggle').count(),1);
+ assert.equal(await page.locator('[data-simple686="send"]:visible').count(),1);
+ assert.equal(await page.locator('[data-simple686="receive"]:visible').count(),1);
+ assert.equal(await page.locator('[data-simple686-group]:visible').count(),0);
+ await page.locator('[data-simple686="group:account"]').click();
+ assert.equal(await page.locator('[data-simple686-group="account"]:visible').count(),1);
+ assert.equal(await page.locator('#hub668status:visible').count(),1);
+ await page.locator('[data-simple686="home"]:visible').click();
+ assert.equal(await page.locator('[data-simple686-group]:visible').count(),0);
+ await page.locator('[data-simple686="send"]:visible').click();
+ assert.equal(await page.locator('[data-simple686-group="account"]:visible').count(),1);
+ await page.locator('[data-simple686="home"]:visible').click();
+ await page.evaluate(()=>{view='exchange';render()});
+ assert.equal(await page.locator('[data-simple686="send"]:visible').count(),1);
+ assert.equal(await page.locator('[data-simple686="receive"]:visible').count(),1);
+ assert.equal(await page.locator('details[open]').count(),0);
+ await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.evaluate(()=>field685enabled(blank())),false);
  assert.equal(await page.evaluate(()=>{const d=blank();return field685scope(d,'a').campaigns.length}),0);
  assert.equal(await page.evaluate(()=>field685taskHistory({events:[{id:'old'}],state:'جديدة',progress:''},{events:[],state:'جديدة',progress:''})),false);
@@ -71,7 +87,7 @@ async function main(){
  await page.evaluate(()=>window.AmalonaWeb.flush());
  await page.evaluate(async()=>{await window.u6offline()});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:60000});
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.35'));
+ await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.36'));
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
  await page.evaluate(async()=>{
