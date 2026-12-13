@@ -14,7 +14,7 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.27'));
+ await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.28'));
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
@@ -29,9 +29,38 @@ async function main(){
  assert.equal(await page.locator('[data-act="resetEmpty"]:visible').count(),0);
  await page.evaluate(()=>{db=blank();db.settings.name='Synthetic persistence test';if(!persist())throw Error('save failed')});
  await page.evaluate(()=>window.AmalonaWeb.flush());
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.27'));
+ await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.28'));
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
+
+ await page.evaluate(async()=>{
+  await window.AmalonaWeb.enableEncryption('synthetic-local-password');
+  const dbOpen=await new Promise((resolve,reject)=>{const r=indexedDB.open('amalona-universal-v1',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+  try{
+   const stored=await new Promise((resolve,reject)=>{const r=dbOpen.transaction('state','readonly').objectStore('state').get('database');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+   if(!stored.startsWith('AMALONA-LOCAL-V1:')||stored.includes('Synthetic persistence test'))throw Error('plaintext found in database');
+  }finally{dbOpen.close()}
+  db.settings.name='Synthetic encrypted update';
+  if(!persist())throw Error('encrypted save failed');
+  const journal=localStorage.getItem('amalona-universal-journal-v1');
+  if(!journal?.startsWith('AMALONA-LOCAL-V1:')||journal.includes('Synthetic encrypted update'))throw Error('plaintext found in journal');
+ });
+ await page.waitForFunction(()=>localStorage.getItem('amalona-universal-journal-v1')===null);
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
+ await ctx.setOffline(true);
+ await page.reload();
+ const unlock=page.getByRole('textbox',{name:'كلمة مرور قاعدة البيانات'});
+ const password=page.getByLabel('كلمة مرور قاعدة البيانات',{exact:true});
+ await password.waitFor({state:'visible'});
+ await password.fill('incorrect-password');
+ await page.getByRole('button',{name:'فتح البيانات',exact:true}).click();
+ await page.getByText('كلمة المرور غير صحيحة أو السجل غير قابل للفتح.',{exact:false}).waitFor();
+ await password.fill('synthetic-local-password');
+ await page.getByRole('button',{name:'فتح البيانات',exact:true}).click();
+ await password.waitFor({state:'detached'});
+ await page.waitForFunction(()=>window.AmalonaWeb.encrypted()&&db.settings.name==='Synthetic encrypted update');
+ await ctx.setOffline(false);
  assert.deepEqual(errors,[]);
+ console.log('AMALONA ENCRYPTED JOURNAL AND OFFLINE PASSWORD UNLOCK PASSED');
  console.log('AMALONA BROWSER STARTUP, WORKSPACE AND PERSISTENCE SMOKE PASSED');
  await ctx.close();
  }finally{await browser.close();await new Promise(resolve=>server.close(resolve))}
