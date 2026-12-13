@@ -1838,6 +1838,75 @@ document.addEventListener('change',e=>{if(view==='reports'&&['report','area'].in
 const s662observer=new MutationObserver(()=>s662decorate());s662observer.observe($('#modalBody'),{childList:true,subtree:true});
 
 const freeSettings=settings;settings=function(){return panel(`<h2>التخزين المحلي</h2><p>البيانات محفوظة محليًا في IndexedDB مع سجل استرداد في المتصفح دون تشفير. صدّر نسخة احتياطية خارجية بانتظام؛ حذف بيانات الموقع قد يمحو السجلات.</p><div class="tools">${btn('نسخة احتياطية JSON','backup','','primary')}${btn('استعادة نسخة JSON','restoreBackup')}</div>`)+freeSettings()};
+
+/* Firebase institutional connection pilot: authentication only; no family data access. */
+const cloud663supported=location.protocol==='https:'&&['amalona-3c58f.web.app','amalona-3c58f.firebaseapp.com'].includes(location.hostname);
+let cloud663auth=null,cloud663sdk=null,cloud663busy=false,cloud663ready=false,cloud663message='لم يتم الاتصال. العمل المحلي مستمر.',cloud663user=null;
+function cloud663paint(){
+ const status=document.getElementById('cloud663status'),prepare=document.getElementById('cloud663prepare'),login=document.getElementById('cloud663login'),logout=document.getElementById('cloud663logout');
+ if(status)status.textContent=cloud663message+(cloud663user?' — '+(cloud663user.email||'حساب Google'):'');
+ if(prepare){prepare.hidden=cloud663ready;prepare.disabled=cloud663busy}
+ if(login){login.hidden=!cloud663ready||!!cloud663user;login.disabled=cloud663busy}
+ if(logout){logout.hidden=!cloud663ready||!cloud663user;logout.disabled=cloud663busy}
+}
+async function cloud663prepare(){
+ if(cloud663busy||cloud663ready||!cloud663supported)return;
+ cloud663busy=true;cloud663message='جارٍ تهيئة الاتصال الآمن…';cloud663paint();
+ try{
+  const response=await fetch('/__/firebase/init.json',{cache:'no-store'});
+  if(!response.ok)throw Error('config');
+  const cfg=await response.json();
+  if(cfg.projectId!=='amalona-3c58f'||!cfg.apiKey||!cfg.appId)throw Error('config');
+  const [core,auth]=await Promise.all([import('https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js'),import('https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js')]);
+  cloud663sdk=auth;
+  const name='amalona-cloud-pilot';
+  const app=core.getApps().find(x=>x.name===name)||core.initializeApp({...cfg,authDomain:location.hostname},name);
+  cloud663auth=auth.getAuth(app);
+  await auth.setPersistence(cloud663auth,auth.browserSessionPersistence);
+  await cloud663auth.authStateReady();
+  cloud663user=cloud663auth.currentUser;
+  cloud663ready=true;
+  cloud663message=cloud663user?'تم التعرف على الحساب؛ صلاحيات البيانات غير مفعلة':'الاتصال جاهز. اختر الدخول باستخدام Google.';
+  auth.onAuthStateChanged(cloud663auth,user=>{
+   cloud663user=user;
+   cloud663message=user?'تم تسجيل الدخول؛ صلاحيات البيانات غير مفعلة':'لا يوجد حساب متصل. العمل المحلي مستمر.';
+   cloud663paint()
+  });
+ }catch(e){cloud663message='تعذر تهيئة الاتصال. تحقق من الإنترنت وإعدادات Firebase ثم أعد المحاولة.'}
+ finally{cloud663busy=false;cloud663paint()}
+}
+async function cloud663login(){
+ if(!cloud663ready||cloud663busy||cloud663user)return;
+ cloud663busy=true;cloud663paint();
+ try{
+  const provider=new cloud663sdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+  const result=await cloud663sdk.signInWithPopup(cloud663auth,provider);
+  cloud663user=result.user;cloud663message='تم تسجيل الدخول؛ لا توجد صلاحيات بيانات في هذه المرحلة.';
+ }catch(e){
+  const errors={'auth/popup-blocked':'المتصفح منع نافذة الدخول. افتح التطبيق في Safari أو Chrome واسمح بالنوافذ المنبثقة.','auth/popup-closed-by-user':'تم إغلاق نافذة الدخول. يمكنك المحاولة مجددًا.','auth/unauthorized-domain':'هذا النطاق غير معتمد في إعدادات Authentication.','auth/operation-not-allowed':'لم يتم تفعيل Google في إعدادات Authentication.'};
+  cloud663message=errors[e?.code]||'تعذر تسجيل الدخول. تحقق من الاتصال وأعد المحاولة.';
+ }finally{cloud663busy=false;cloud663paint()}
+}
+async function cloud663logout(){
+ if(!cloud663ready||cloud663busy)return;
+ cloud663busy=true;cloud663paint();
+ try{await cloud663sdk.signOut(cloud663auth);cloud663user=null;cloud663message='تم فصل الحساب السحابي. البيانات المحلية لم تتغير.'}
+ catch(e){cloud663message='تعذر فصل الحساب، أعد المحاولة.'}
+ finally{cloud663busy=false;cloud663paint()}
+}
+const cloud663oldSettings=settings;
+settings=function(){
+ return (cloud663supported?panel('<h2>الربط المؤسسي — Firebase (تجريبي)</h2><p class="sub">اختبار حساب Google فقط؛ لا تتم مزامنة أو قراءة أو رفع بيانات الأسر. تسجيل الدخول لا يمنح صلاحية إدارة المؤسسة.</p><p id="cloud663status" role="status"></p><div class="tools"><button type="button" id="cloud663prepare" class="primary">تهيئة الاتصال</button><button type="button" id="cloud663login" hidden>الدخول باستخدام Google</button><button type="button" id="cloud663logout" hidden>فصل الحساب السحابي</button></div>'):'')+cloud663oldSettings()
+};
+const cloud663oldRender=render;
+render=function(){cloud663oldRender();if(cloud663supported&&view==='settings')cloud663paint()};
+document.addEventListener('click',e=>{
+ const id=e.target.closest('button')?.id;
+ if(id==='cloud663prepare')cloud663prepare();
+ else if(id==='cloud663login')cloud663login();
+ else if(id==='cloud663logout')cloud663logout();
+});
+
 $('#roleBtn').onclick=null;$('#roleBtn').disabled=true;
 (async()=>{try{await window.AmalonaWeb.init();let raw=window.AmalonaNative.load();if(raw){let d=JSON.parse(raw);if(!validDB(d))throw Error('بيانات غير صالحة');db=migrateLegacy(d)}else{db=blank();if(!persist())throw Error('تعذر إنشاء قاعدة محلية')}}catch(e){document.body.innerHTML='<main style="padding:24px;direction:rtl"><h2>تعذر فتح قاعدة البيانات</h2><p>لم يتم استبدال البيانات أو إنشاء قاعدة بديلة. أعد فتح التطبيق أو اطلب دعمًا فنيًا.</p></main>';document.querySelector('main p').textContent+=' '+String(e.message||e);return}
 view='dashboard';role='admin';agent='';document.body.classList.remove('a41waiting');document.querySelector('header').removeAttribute('inert');document.querySelector('.layout').removeAttribute('inert');document.querySelector('.appfoot').textContent='آمالنا • V6.5.12 • Universal PWA';$('#sidebar .notice').textContent='تشغيل محلي مستقل — IndexedDB دون تشفير.';const b=document.createElement('button');b.type='button';b.textContent='تثبيت آمالنا';b.onclick=window.u6install;$('#sidebar').append(b);const status=document.createElement('div');status.id='u6storage';status.className='notice';status.hidden=true;status.style.cssText='position:fixed;bottom:85px;left:8px;right:8px;z-index:100';document.body.append(status);render();window.u6offline().then(ok=>{if(ok)toast('آمالنا جاهز للعمل دون إنترنت');else toast('التشغيل دون إنترنت غير متاح في هذا المتصفح')}).catch(()=>toast('تعذر تجهيز العمل دون إنترنت؛ تحقق من الاتصال وأعد الفتح'));})();
