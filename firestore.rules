@@ -79,6 +79,30 @@ service cloud.firestore {
         request.resource.data.revision == resource.data.revision + 1;
       allow delete: if false;
     }
+    // Synthetic sync probe. No family fields or arbitrary text are permitted.
+    function scopedMember(area) {
+      let m = get(/databases/$(database)/documents/institution/governance/members/$(request.auth.uid)).data;
+      return m.active == true && m.role in ['researcher','delegate'] &&
+        m.areaId == area && request.time >= m.startsAt && request.time < m.endsAt;
+    }
+    match /institution/governance/syncProbes/{area} {
+      function canProbe() { return verified() && (owner() || scopedMember(area)); }
+      function validProbe() {
+        let d = request.resource.data;
+        return area.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.keys().hasAll(['revision','counter','updatedAt','updatedBy']) &&
+          d.keys().hasOnly(['revision','counter','updatedAt','updatedBy']) &&
+          d.revision is int && d.counter is int && d.counter >= 0 && d.counter <= 1000000 &&
+          d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+      }
+      allow get: if canProbe();
+      allow list: if false;
+      allow create: if owner() && validProbe() && request.resource.data.revision == 1 && request.resource.data.counter == 0;
+      allow update: if canProbe() && validProbe() &&
+        request.resource.data.revision == resource.data.revision + 1 &&
+        request.resource.data.counter == resource.data.counter + 1;
+      allow delete: if false;
+    }
     // Registry only; no access to family, aid or finance data.
     match /{document=**} { allow read, write: if false; }
   }
