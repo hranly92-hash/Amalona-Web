@@ -14,13 +14,32 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.34'));
+ await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.35'));
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
  assert.equal(await page.locator('#ent682period').count(),1);
  assert.equal(await page.locator('#sync683resume').count(),1);
  assert.equal(await page.locator('#guard684audit').count(),1);
+ assert.equal(await page.locator('#field685toggle').count(),1);
+ assert.equal(await page.evaluate(()=>field685enabled(blank())),false);
+ assert.equal(await page.evaluate(()=>{const d=blank();return field685scope(d,'a').campaigns.length}),0);
+ assert.equal(await page.evaluate(()=>field685taskHistory({events:[{id:'old'}],state:'جديدة',progress:''},{events:[],state:'جديدة',progress:''})),false);
+ assert.equal(await page.evaluate(()=>field685taskHistory({events:[{id:'old'}],state:'جديدة',progress:''},{events:[{id:'new',state:'مكتملة',note:'done'},{id:'old'}],state:'مكتملة',progress:'done'})),true);
+ await page.evaluate(()=>{
+  const d=blank();d.settings.field685exchange=true;d.areas=[{id:'a',name:'A'},{id:'b',name:'B'}];
+  d.stock=[{id:'s',name:'Synthetic',qty:20}];
+  d.campaigns=[{id:'c',name:'Synthetic',stock:'s',qty:10,area:'',deliveries:[],aid33:{quotas:{a:4,b:6},plans:{},type:''}}];
+  d.families=[{id:'f',number:1,area:'a'}];
+  const sc=field685scope(d,'a');if(sc.campaigns.length!==1||sc.campaigns[0].qty!==4||sc.stock[0].qty!==4||Object.hasOwn(sc.campaigns[0].aid33.quotas,'b'))throw Error('scope leak');
+  const dispatch={area:'a',base:{f:'hash'},aid33:{campaigns:sc.campaigns,stock:sc.stock},work36:[]};
+  const delivery={id:'d1',fid:'f',qty:2,original33:2,returned33:0,returns33:[],date:'2026-12-13',receiver:'Synthetic',area:'a'};
+  const incoming={aid33:[{campaign:'c',delivery}]};const next=clone(d);
+  a33mergeAid(incoming,dispatch,d,next);if(next.stock[0].qty!==18||next.campaigns[0].deliveries.length!==1)throw Error('invalid stock result');
+  let rejected=false;try{a33mergeAid({aid33:[{campaign:'c',delivery:{...delivery,qty:5,original33:5}}]},dispatch,d,clone(d))}catch{rejected=true}if(!rejected)throw Error('quota exceeded');
+  rejected=false;try{a33mergeAid({aid33:[{campaign:'c',delivery:{...delivery,area:'b'}}]},dispatch,d,clone(d))}catch{rejected=true}if(!rejected)throw Error('cross area');
+  rejected=false;try{a33mergeAid({aid33:[...incoming.aid33,...incoming.aid33]},dispatch,d,clone(d))}catch{rejected=true}if(!rejected)throw Error('duplicate delivery');
+ });
  assert.equal(await page.evaluate(()=>guard684action('f61new','')),false);
  assert.equal(await page.evaluate(()=>guard684action('a33quotas','')),false);
  assert.equal(await page.evaluate(()=>guard684action('addFamily','')),true);
@@ -50,7 +69,9 @@ async function main(){
  assert.equal(await page.locator('[data-act="resetEmpty"]:visible').count(),0);
  await page.evaluate(()=>{db=blank();db.settings.name='Synthetic persistence test';if(!persist())throw Error('save failed')});
  await page.evaluate(()=>window.AmalonaWeb.flush());
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.34'));
+ await page.evaluate(async()=>{await window.u6offline()});
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:60000});
+ await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.35'));
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
  await page.evaluate(async()=>{
