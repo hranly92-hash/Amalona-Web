@@ -1786,10 +1786,11 @@ function b661layout(){
 function b661footer(){
  const side=$('#sidebar'),nav=$('#nav');let foot=side.querySelector('.b661footer');
  if(!foot){foot=document.createElement('div');foot.className='b661footer';side.append(foot)}
+ const install=foot.querySelector('button:not([data-page])')||[...side.children].find(x=>x.tagName==='BUTTON'&&x.textContent==='تثبيت آمالنا');
  foot.replaceChildren();
  for(let key of ['settings','support']){let b=nav.querySelector('[data-page="'+key+'"]');if(b)foot.append(b)}
  let group=[...nav.querySelectorAll('.b660group')].find(x=>x.textContent==='الإعدادات والدعم');if(group)group.remove();
- let install=[...side.children].find(x=>x.tagName==='BUTTON'&&x.textContent==='تثبيت آمالنا');if(install){install.style.gridColumn='1/-1';foot.append(install)}
+ if(install){install.style.gridColumn='1/-1';foot.append(install)}
 }
 const b661render=render;render=function(){b661render();b661footer();b661layout()};
 const b661menu=$('#menu').onclick;$('#menu').onclick=()=>{b661layout();b661menu();if($('#sidebar').classList.contains('open'))requestAnimationFrame(()=>{let nav=$('#nav');nav.scrollTop=0})};
