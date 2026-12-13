@@ -1942,7 +1942,7 @@ async function gov664refresh(){
  }catch(e){gov664record=null;gov664message=e?.code==='permission-denied'?'لا توجد صلاحية إدارة مثبتة أو لم تفعّل قواعد التجربة بعد.':'تعذر التحقق من الإدارة. تحقق من الاتصال وتهيئة سجل المؤسسة.'}
  finally{gov664busy=false;gov664paint()}
 }
-async function gov664change(action){
+async function gov664change(action,selectedTarget=''){
  const user=cloud663user,record=gov664record;
  if(!user||!record||gov664busy)return;
  if((action==='invite'||action==='cancel')&&record.ownerUid!==user.uid)return;
@@ -1950,7 +1950,7 @@ async function gov664change(action){
  let target='';
  if(action==='invite'){
   if(record.pendingUid)return;
-  target=(prompt('أدخل معرّف UID للحساب الجديد بعد تسجيل دخوله والتحقق منه:')||'').trim();
+  target=String(selectedTarget||'').trim();
   if(!target||target.length>128||target===user.uid)return;
   if(!confirm('هل تحققت من هوية صاحب المعرّف؟ سيظل المدير الحالي مسؤولًا حتى قبول الحساب الجديد.'))return;
  }else if(!confirm(action==='accept'?'قبول إدارة المؤسسة ونقل الصلاحية من المدير الحالي؟':'إلغاء طلب نقل الإدارة؟'))return;
@@ -1979,7 +1979,7 @@ document.addEventListener('click',e=>{
  const id=e.target.closest('button')?.id;
  if(id==='gov664refresh')gov664refresh();
  else if(id==='gov664copy'&&cloud663user)navigator.clipboard?.writeText(cloud663user.uid).then(()=>toast('تم نسخ المعرّف')).catch(()=>toast('انسخ المعرّف الظاهر يدويًا'));
- else if(id==='gov664invite')gov664change('invite');
+ else if(id==='gov664invite')req667transfer();
  else if(id==='gov664cancel')gov664change('cancel');
  else if(id==='gov664accept')gov664change('accept');
 });
@@ -2146,6 +2146,16 @@ function req667send(){
   finally{req667busy=false;req667paint()}
   if(ok)await req667load();return ok;
  },'إرسال الطلب');
+}
+
+function req667transfer(){
+ if(!mem665owner()||gov664busy||gov664record?.pendingUid)return;
+ const candidates=req667rows.filter(x=>x.uid!==cloud663user.uid);
+ if(!candidates.length){toast('حدّث طلبات الانضمام أولًا؛ يجب أن يسجل المدير الجديد بحساب Google ويرسل طلبًا.');return}
+ modal('نقل إدارة المؤسسة','<div class="fields"><label>حساب المدير الجديد<select name="target" required><option value="">اختر حسابًا معتمد الهوية</option>'+candidates.map(d=>'<option value="'+esc(d.uid)+'">'+esc(d.name+' — '+d.email)+'</option>').join('')+'</select></label></div><p class="sub">يظل المدير الحالي مسؤولًا حتى موافقة الحساب الجديد. لا تتغير ملكية مشروع Firebase أو البيانات المحلية.</p>',v=>{
+  if(!candidates.some(d=>d.uid===v.target))throw Error('اختر حسابًا من القائمة');
+  close();gov664change('invite',v.target);return false
+ },'طلب نقل الإدارة');
 }
 const req667oldSettings=settings;
 settings=function(){return (cloud663supported?panel('<h2>طلبات الانضمام إلى المؤسسة</h2><p class="sub">يسجّل المندوب بحساب Google ويرسل طلبًا؛ المدير يعتمد الطلب ويحدد الدور والحارة والفترة. لا تُمنح أي صلاحيات للأسر في هذه المرحلة.</p><p id="req667status" role="status"></p><div class="tools"><button type="button" id="req667load" hidden>تحديث الطلبات</button><button type="button" id="req667send" hidden>إرسال طلب الانضمام</button></div><div id="req667body"></div>'):'')+req667oldSettings()};
