@@ -1,0 +1,27 @@
+name: Test institutional permissions
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'firestore.members.candidate.rules'
+      - 'tests/members.test.cjs'
+      - 'firebase.members.test.json'
+      - '.github/workflows/test-institution.yml'
+permissions:
+  contents: read
+jobs:
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-save --package-lock=false firebase @firebase/rules-unit-testing firebase-tools
+      - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.members.test.json 'node tests/members.test.cjs'
