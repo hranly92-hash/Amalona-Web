@@ -1,0 +1,24 @@
+name: V7 web candidate tests (no production release)
+on:
+  push:
+    branches: [development/v7-unified]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/v7-core.test.cjs
+      - run: node tests/parcel-crypto.test.cjs
+      - run: node tests/direct-outbox.test.cjs
+      - run: node tests/backup-crypto.test.cjs
+      - run: bash scripts/build-firebase.sh
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/browser-smoke.test.cjs
