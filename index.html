@@ -1896,7 +1896,7 @@ async function cloud663logout(){
 }
 const cloud663oldSettings=settings;
 settings=function(){
- return (cloud663supported?panel('<h2>الربط المؤسسي — Firebase (تجريبي V6.5.14)</h2><p class="sub">اختبار حساب Google فقط؛ لا تتم مزامنة أو قراءة أو رفع بيانات الأسر. تسجيل الدخول لا يمنح صلاحية إدارة المؤسسة.</p><p id="cloud663status" role="status"></p><div class="tools"><button type="button" id="cloud663prepare" class="primary">تهيئة الاتصال</button><button type="button" id="cloud663login" hidden>الدخول باستخدام Google</button><button type="button" id="cloud663logout" hidden>فصل الحساب السحابي</button></div>'):'')+cloud663oldSettings()
+ return (cloud663supported?panel('<h2>الربط المؤسسي — Firebase (تجريبي V6.5.15)</h2><p class="sub">اختبار حساب Google فقط؛ لا تتم مزامنة أو قراءة أو رفع بيانات الأسر. تسجيل الدخول لا يمنح صلاحية إدارة المؤسسة.</p><p id="cloud663status" role="status"></p><div class="tools"><button type="button" id="cloud663prepare" class="primary">تهيئة الاتصال</button><button type="button" id="cloud663login" hidden>الدخول باستخدام Google</button><button type="button" id="cloud663logout" hidden>فصل الحساب السحابي</button></div>'):'')+cloud663oldSettings()
 };
 const cloud663oldRender=render;
 render=function(){cloud663oldRender();if(cloud663supported&&view==='settings')cloud663paint()};
@@ -1922,7 +1922,7 @@ function gov664paint(){
  if(id)id.textContent=user?.uid||'—';
  const set=(id,show)=>{const el=document.getElementById(id);if(el){el.hidden=!show;el.disabled=gov664busy}};
  set('gov664refresh',!!user);set('gov664copy',!!user);
- set('gov664invite',owner&&!rec?.pendingUid);set('gov664cancel',owner&&!!rec?.pendingUid);set('gov664accept',pending);
+ set('gov664invite',false);set('gov664cancel',false);set('gov664accept',false);
 }
 const gov664oldPaint=cloud663paint;cloud663paint=function(){gov664oldPaint();gov664paint()};
 async function gov664connect(){
@@ -1984,7 +1984,101 @@ document.addEventListener('click',e=>{
  else if(id==='gov664accept')gov664change('accept');
 });
 
+
+/* V6.5.15 — institutional member registry; no cloud family synchronization. */
+let mem665rows=[],mem665self=null,mem665identity='',mem665busy=false,mem665message='سجّل الدخول ثم تحقق من صلاحيات الحساب.';
+const mem665roles={assistant:'مدير مساعد',accountant:'محاسب',researcher:'باحث',delegate:'مندوب'};
+function mem665reset(){
+ const uid=cloud663user?.uid||'';
+ if(mem665identity!==uid){mem665identity=uid;mem665rows=[];mem665self=null;mem665message=uid?'حدّث سجل الحسابات من الخادم.':'سجّل الدخول أولًا.'}
+}
+function mem665owner(){return !!cloud663user&&gov664record?.ownerUid===cloud663user.uid}
+function mem665day(ts,end=false){if(!ts?.toMillis)return '—';return new Date(ts.toMillis()+10800000-(end?86400000:0)).toISOString().slice(0,10)}
+function mem665state(d){const t=Date.now();return !d.active?'موقوف':t<d.startsAt.toMillis()?'لم يبدأ':t>=d.endsAt.toMillis()?'منتهي':'نشط'}
+function mem665paint(){
+ mem665reset();
+ const host=document.getElementById('mem665body'),status=document.getElementById('mem665status'),load=document.getElementById('mem665load'),add=document.getElementById('mem665add');
+ if(status)status.textContent=mem665message;
+ if(load){load.hidden=!cloud663user;load.disabled=mem665busy}
+ if(add){add.hidden=!mem665owner();add.disabled=mem665busy}
+ if(!host)return;
+ host.replaceChildren();
+ const rows=mem665owner()?mem665rows:mem665self?[mem665self]:[];
+ for(const d of rows){
+  const item=document.createElement('div');item.className='panel';
+  const h=document.createElement('b');h.textContent=d.name+' — '+(mem665roles[d.role]||d.role);item.append(h);
+  const p=document.createElement('p');p.className='sub';p.textContent=(db.areas.find(a=>a.id===d.areaId)?.name||d.areaId||'جميع الحارات — نطاق إداري مقترح')+' | '+mem665state(d)+' | '+mem665day(d.startsAt)+' إلى '+mem665day(d.endsAt,true);item.append(p);
+  if(mem665owner()){const b=document.createElement('button');b.type='button';b.textContent='تعديل الحساب / إيقافه';b.disabled=mem665busy;b.onclick=()=>mem665edit(d);item.append(b)}
+  host.append(item)
+ }
+}
+const mem665oldPaint=gov664paint;gov664paint=function(){mem665oldPaint();mem665paint()};
+async function mem665load(){
+ if(!cloud663user||mem665busy)return;
+ const uid=cloud663user.uid;mem665busy=true;mem665rows=[];mem665self=null;mem665message='جارٍ جلب سجل الحسابات…';mem665paint();
+ try{
+  const ref=await gov664connect(),sdk=gov664sdk;
+  if(mem665owner()){
+   const snap=await sdk.getDocsFromServer(sdk.collection(ref,'members'));
+   if(cloud663user?.uid!==uid)return;
+   mem665rows=snap.docs.map(x=>({...x.data(),uid:x.id}));mem665message='عدد الحسابات المعتمدة: '+mem665rows.length;
+  }else{
+   const snap=await sdk.getDocFromServer(sdk.doc(ref,'members',uid));
+   if(cloud663user?.uid!==uid)return;
+   if(snap.exists()){mem665self={...snap.data(),uid};mem665message='حسابك: '+mem665state(mem665self)+' — صلاحيات البيانات غير مفعلة بعد.'}
+   else mem665message='هذا الحساب غير معتمد لدى المؤسسة.';
+  }
+ }catch(e){mem665message=e?.code==='permission-denied'?'سجل الحسابات مغلق حتى اختبار ونشر قواعد الصلاحيات.':'تعذر الاتصال بسجل الحسابات.'}
+ finally{mem665busy=false;mem665paint()}
+}
+function mem665edit(old=null){
+ if(!mem665owner()||mem665busy)return;
+ const uid=old?.uid||(prompt('معرّف UID للحساب بعد تسجيل الدخول بحساب Google:')||'').trim();
+ if(!uid||uid.length>128||uid.includes('/')||uid===cloud663user.uid)return;
+ const existing=old||mem665rows.find(x=>x.uid===uid);
+ const name=prompt('اسم الموظف أو المندوب:',existing?.name||'');if(name===null||!name.trim()||name.trim().length>120)return;
+ const roleInput=prompt('اختر الدور بالرقم: 1 مدير مساعد، 2 محاسب، 3 باحث، 4 مندوب',String(Math.max(1,Object.keys(mem665roles).indexOf(existing?.role)+1)));
+ if(roleInput===null)return;
+ const role=Object.keys(mem665roles)[Number(roleInput)-1];if(!role)return;
+ let areaId='';
+ if(['researcher','delegate'].includes(role)){
+  const areas=db.areas.slice();
+  const pos=areas.findIndex(a=>a.id===existing?.areaId);
+  if(!areas.length){toast('أضف الحارات في قاعدة المؤسسة المحلية أولًا');return}
+  const selected=prompt('اختر رقم الحارة:\n'+areas.map((a,i)=>(i+1)+' — '+a.name).join('\n'),pos>=0?String(pos+1):'');
+  if(selected===null)return;areaId=areas[Number(selected)-1]?.id||'';if(!areaId)return;
+ }
+ const start=prompt('بداية الصلاحية (YYYY-MM-DD) بتوقيت اليمن:',existing?mem665day(existing.startsAt):today());if(start===null)return;
+ const end=prompt('آخر يوم للصلاحية (YYYY-MM-DD) بتوقيت اليمن:',existing?mem665day(existing.endsAt,true):start);if(end===null)return;
+ const dateOK=v=>/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(v+'T00:00:00Z').toISOString().slice(0,10)===v;
+ if(!dateOK(start)||!dateOK(end)||end<start){toast('تاريخ غير صالح');return}
+ const active=confirm('هل تريد أن يكون الحساب مفعّلًا؟ موافق: تفعيل، إلغاء: إيقاف.');
+ if(!confirm('حفظ إعدادات الحساب '+name.trim()+' — '+mem665roles[role]+'؟'))return;
+ mem665save(uid,existing,{name:name.trim(),role,areaId,active,start,end});
+}
+async function mem665save(uid,old,v){
+ if(!mem665owner()||mem665busy)return;
+ const user=cloud663user;mem665busy=true;mem665paint();
+ try{
+  const provider=new cloud663sdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+  await cloud663sdk.reauthenticateWithPopup(user,provider);await user.getIdToken(true);
+  if(cloud663auth.currentUser?.uid!==user.uid)throw Error('identity');
+  const ref=await gov664connect(),sdk=gov664sdk,member=sdk.doc(ref,'members',uid);
+  await sdk.runTransaction(gov664db,async tx=>{
+   const current=await tx.get(member);
+   if(current.exists()!==!!old||(old&&current.data().revision!==old.revision))throw Error('changed');
+   tx.set(member,{name:v.name,role:v.role,areaId:v.areaId,active:v.active,startsAt:sdk.Timestamp.fromMillis(Date.parse(v.start+'T00:00:00+03:00')),endsAt:sdk.Timestamp.fromMillis(Date.parse(v.end+'T00:00:00+03:00')+86400000),revision:(old?.revision||0)+1,updatedAt:sdk.serverTimestamp(),updatedBy:user.uid});
+  });
+  mem665message='تم حفظ الحساب على الخادم.';
+ }catch(e){mem665message='لم يتم تأكيد الحفظ؛ تحقق من الصلاحيات وحدّث القائمة.'}
+ finally{mem665busy=false;mem665paint()}
+ await mem665load();
+}
+const mem665oldSettings=settings;
+settings=function(){return (cloud663supported?panel('<h2>حسابات المؤسسة والمندوبين — V6.5.15</h2><p class="sub">سجل الصلاحيات التجريبي فقط. لا يمنح وصولًا للأسر أو المال، ولا يقيد النسخة المحلية المستقلة. تحقق من صلاحية المدير قبل الإدارة.</p><p id="mem665status" role="status"></p><div class="tools"><button type="button" id="mem665load" hidden>تحديث سجل الحسابات</button><button type="button" id="mem665add" hidden>إضافة حساب / مندوب</button></div><div id="mem665body"></div>'):'')+mem665oldSettings()};
+document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='mem665load')mem665load();else if(id==='mem665add')mem665edit()});
+
 $('#roleBtn').onclick=null;$('#roleBtn').disabled=true;
 (async()=>{try{await window.AmalonaWeb.init();let raw=window.AmalonaNative.load();if(raw){let d=JSON.parse(raw);if(!validDB(d))throw Error('بيانات غير صالحة');db=migrateLegacy(d)}else{db=blank();if(!persist())throw Error('تعذر إنشاء قاعدة محلية')}}catch(e){document.body.innerHTML='<main style="padding:24px;direction:rtl"><h2>تعذر فتح قاعدة البيانات</h2><p>لم يتم استبدال البيانات أو إنشاء قاعدة بديلة. أعد فتح التطبيق أو اطلب دعمًا فنيًا.</p></main>';document.querySelector('main p').textContent+=' '+String(e.message||e);return}
-view='dashboard';role='admin';agent='';document.body.classList.remove('a41waiting');document.querySelector('header').removeAttribute('inert');document.querySelector('.layout').removeAttribute('inert');document.querySelector('.appfoot').textContent='آمالنا • V6.5.14 • Universal PWA';$('#sidebar .notice').textContent='تشغيل محلي مستقل — IndexedDB دون تشفير.';const b=document.createElement('button');b.type='button';b.textContent='تثبيت آمالنا';b.onclick=window.u6install;$('#sidebar').append(b);const status=document.createElement('div');status.id='u6storage';status.className='notice';status.hidden=true;status.style.cssText='position:fixed;bottom:85px;left:8px;right:8px;z-index:100';document.body.append(status);render();window.u6offline().then(ok=>{if(ok)toast('آمالنا جاهز للعمل دون إنترنت');else toast('التشغيل دون إنترنت غير متاح في هذا المتصفح')}).catch(()=>toast('تعذر تجهيز العمل دون إنترنت؛ تحقق من الاتصال وأعد الفتح'));})();
+view='dashboard';role='admin';agent='';document.body.classList.remove('a41waiting');document.querySelector('header').removeAttribute('inert');document.querySelector('.layout').removeAttribute('inert');document.querySelector('.appfoot').textContent='آمالنا • V6.5.15 • Universal PWA';$('#sidebar .notice').textContent='تشغيل محلي مستقل — IndexedDB دون تشفير.';const b=document.createElement('button');b.type='button';b.textContent='تثبيت آمالنا';b.onclick=window.u6install;$('#sidebar').append(b);const status=document.createElement('div');status.id='u6storage';status.className='notice';status.hidden=true;status.style.cssText='position:fixed;bottom:85px;left:8px;right:8px;z-index:100';document.body.append(status);render();window.u6offline().then(ok=>{if(ok)toast('آمالنا جاهز للعمل دون إنترنت');else toast('التشغيل دون إنترنت غير متاح في هذا المتصفح')}).catch(()=>toast('تعذر تجهيز العمل دون إنترنت؛ تحقق من الاتصال وأعد الفتح'));})();
 </script></body></html>
