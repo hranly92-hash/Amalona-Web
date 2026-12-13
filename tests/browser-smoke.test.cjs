@@ -14,7 +14,7 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.37'));
+ await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.38'));
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
@@ -26,6 +26,17 @@ async function main(){
  assert.equal(await page.locator('[data-simple686="receive"]:visible').count(),1);
  assert.equal(await page.locator('[data-simple686-group]:visible').count(),0);
  assert.equal(await page.locator('.simple686links [data-simple686]').count(),4);
+ assert.equal(await page.locator('[data-auto688="setup"]:visible').count(),1);
+ await page.evaluate(async()=>{
+ const who='synthetic-test',key=await auto688local(who,true),again=await auto688local(who,false);
+ if(key.pub!==again.pub||again.privateKey.extractable)throw Error('device key not durable or extractable');
+ const aad=new TextEncoder().encode('test'),pub=await crypto.subtle.importKey('spki',x32un(key.pub),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt']);
+ const secret=x32b64(crypto.getRandomValues(new Uint8Array(32))),wrapped=x32b64(new Uint8Array(await crypto.subtle.encrypt({name:'RSA-OAEP',label:aad},pub,new TextEncoder().encode(secret))));
+ const envelope={v:2,to:who,wrapped,body:await parcel672encrypt('synthetic',secret,aad)};
+ if(await auto688decrypt(envelope,who,aad)!=='synthetic')throw Error('automatic decrypt failed');
+ let rejected=false;try{await auto688decrypt(envelope,'other',aad)}catch{rejected=true}if(!rejected)throw Error('wrong recipient');
+ rejected=false;try{await auto688decrypt(envelope,who,new TextEncoder().encode('other'))}catch{rejected=true}if(!rejected)throw Error('wrong context');
+ });
  await page.locator('[data-simple686="group:account"]').click();
  assert.equal(await page.locator('[data-simple686-group="account"]:visible').count(),1);
  assert.equal(await page.locator('#hub668status:visible').count(),1);
@@ -90,7 +101,7 @@ async function main(){
  await page.evaluate(()=>window.AmalonaWeb.flush());
  await page.evaluate(async()=>{await window.u6offline()});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:60000});
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.37'));
+ await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.38'));
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
  await page.evaluate(async()=>{

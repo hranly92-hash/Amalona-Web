@@ -150,7 +150,7 @@ service cloud.firestore {
           d.uid == request.auth.uid && d.pub is string && d.pub.size() >= 300 && d.pub.size() <= 700 &&
           d.pub.matches('^[A-Za-z0-9+/=]+$') && d.createdAt == request.time;
       }
-      allow get: if verified() && (owner() || (eligible() && (keyId == 'owner' || keyId == request.auth.uid)));
+      allow get: if verified() && (owner() || (eligible() && (keyId == request.auth.uid || (keyId == 'owner' && resource.data.uid == get(/databases/$(database)/documents/institution/governance).data.ownerUid))));
       allow create: if verified() && validKey() &&
         ((owner() && keyId == 'owner') || (eligible() && keyId == request.auth.uid && keyId != 'owner'));
       allow update: if owner() && keyId == 'owner' && resource.data.uid != request.auth.uid && validKey();
