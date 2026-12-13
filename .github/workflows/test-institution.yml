@@ -9,6 +9,9 @@ on:
       - 'firestore.mailbox.candidate.rules'
       - 'firestore.cleanup.candidate.rules'
       - 'firestore.backup.candidate.rules'
+      - 'firestore.permissions.candidate.rules'
+      - 'tests/permissions.test.cjs'
+      - 'firebase.permissions.test.json'
       - 'tests/backup.test.cjs'
       - 'tests/backup-crypto.test.cjs'
       - 'firebase.backup.test.json'
@@ -57,3 +60,4 @@ jobs:
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.cleanup.test.json 'node tests/cleanup.test.cjs'
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.backup.test.json 'node tests/backup.test.cjs'
       - run: node tests/backup-crypto.test.cjs
+      - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.permissions.test.json 'node tests/permissions.test.cjs'
