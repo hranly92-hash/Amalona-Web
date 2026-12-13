@@ -189,12 +189,121 @@ service cloud.firestore {
         function receiptParcelPath() {
           return /databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(parcel);
         }
-        allow get: if receipt == 'merged' && (owner() || recipient());
+        allow get: if receipt in ['merged','next'] && (owner() || recipient());
         allow create: if receipt == 'merged' && owner() && exists(receiptParcelPath()) &&
           get(receiptParcelPath()).data.kind == 'return' &&
           request.resource.data.keys().hasAll(['mergedAt','mergedBy']) &&
           request.resource.data.keys().hasOnly(['mergedAt','mergedBy']) &&
           request.resource.data.mergedAt == request.time && request.resource.data.mergedBy == request.auth.uid;
+        allow create: if receipt == 'next' && owner() &&
+          exists(/databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(parcel)/receipts/merged) &&
+          request.resource.data.keys().hasAll(['handover','createdAt','createdBy']) &&
+          request.resource.data.keys().hasOnly(['handover','createdAt','createdBy']) &&
+          request.resource.data.handover is string && request.resource.data.handover.matches('^[A-Za-z0-9_-]{1,100} {
+        function parentPath() {
+          return /databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(parcel);
+        }
+        function parentNew() { return getAfter(parentPath()).data; }
+        function validChunk() {
+          let d = request.resource.data;
+          return !exists(parentPath()) && existsAfter(parentPath()) &&
+            parentNew().sender == request.auth.uid &&
+            d.keys().hasAll(['index','cipher']) && d.keys().hasOnly(['index','cipher']) &&
+            d.index is int && d.index >= 0 && d.index < parentNew().parts &&
+            part.matches('^[0-9]{1,2}$') && d.cipher is string &&
+            d.cipher.size() > 0 && d.cipher.size() <= 450000;
+        }
+        allow get, list: if owner() || recipient();
+        allow create: if verified() && validChunk() &&
+          ((owner() && assigned() && parentNew().kind == 'handover') ||
+           (recipient() && parentNew().kind == 'return'));
+        allow update: if false;
+        allow delete: if owner() && recent() &&
+          !('purgedAt' in get(parentPath()).data) &&
+          getAfter(parentPath()).data.purgedAt == request.time &&
+          getAfter(parentPath()).data.purgedBy == request.auth.uid;
+      }
+    }
+    // A fixed, bounded encrypted backup slot, institution owner only.
+    match /institution/governance/backups/{slot} {
+      function validBackup() {
+        let d = request.resource.data;
+        return slot == 'latest' && d.keys().hasAll(['generation','parts','updatedAt','updatedBy']) &&
+          d.keys().hasOnly(['generation','parts','updatedAt','updatedBy']) &&
+          d.generation is string && d.generation.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.parts is int && d.parts >= 1 && d.parts <= 12 &&
+          d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+      }
+      allow get: if owner() && slot == 'latest';
+      allow list, delete: if false;
+      allow create: if owner() && recent() && validBackup();
+      allow update: if owner() && recent() && validBackup() &&
+        request.resource.data.generation != resource.data.generation;
+      match /chunks/{part} {
+        function backupPath() {
+          return /databases/$(database)/documents/institution/governance/backups/$(slot);
+        }
+        function validBackupChunk() {
+          let d = request.resource.data;
+          let p = getAfter(backupPath()).data;
+          return slot == 'latest' && p.updatedAt == request.time && p.updatedBy == request.auth.uid &&
+            d.keys().hasAll(['generation','cipher']) && d.keys().hasOnly(['generation','cipher']) &&
+            d.generation == p.generation && part.matches('^(0[0-9]|1[01])$') &&
+            d.cipher is string && d.cipher.size() > 0 && d.cipher.size() <= 450000;
+        }
+        allow get, list: if owner() && slot == 'latest';
+        allow create, update: if owner() && recent() && validBackupChunk();
+        allow delete: if owner() && recent() && slot == 'latest' &&
+          getAfter(backupPath()).data.updatedAt == request.time &&
+          getAfter(backupPath()).data.updatedBy == request.auth.uid;
+      }
+    }
+
+    // Single bounded bulletin; only active verified institutional members can read.
+    function activeMember() {
+      let m = get(/databases/$(database)/documents/institution/governance/members/$(request.auth.uid)).data;
+      return m.active == true && request.time >= m.startsAt && request.time < m.endsAt;
+    }
+    match /institution/governance/bulletins/{id} {
+      function validBulletin() {
+        let d = request.resource.data;
+        return id == 'current' && d.keys().hasAll(['kind','title','body','active','revision','updatedAt','updatedBy']) &&
+          d.keys().hasOnly(['kind','title','body','active','revision','updatedAt','updatedBy']) &&
+          d.kind in ['notice','update'] && d.title is string && d.title.size() > 0 && d.title.size() <= 100 &&
+          d.body is string && d.body.size() > 0 && d.body.size() <= 500 && d.active is bool &&
+          d.revision is int && d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+      }
+      allow get: if id == 'current' && verified() && (owner() || activeMember());
+      allow list, delete: if false;
+      allow create: if owner() && recent() && validBulletin() && request.resource.data.revision == 1;
+      allow update: if owner() && recent() && validBulletin() && request.resource.data.revision == resource.data.revision + 1;
+    }
+    // Account audit entries are coupled to the same atomic member write; legacy clients can still edit accounts.
+    match /institution/governance/accountAudit/{event} {
+      function memberPath() { return /databases/$(database)/documents/institution/governance/members/$(request.resource.data.memberUid); }
+      function validAudit() {
+        let d = request.resource.data;
+        let m = getAfter(memberPath()).data;
+        return d.keys().hasAll(['memberUid','revision','action','actor','at']) &&
+          d.keys().hasOnly(['memberUid','revision','action','actor','at']) &&
+          d.memberUid is string && d.memberUid.size() > 0 && d.memberUid.size() <= 128 &&
+          d.revision is int && d.revision == m.revision && m.updatedAt == request.time &&
+          m.updatedBy == request.auth.uid && d.actor == request.auth.uid && d.at == request.time &&
+          ((!exists(memberPath()) && d.action == 'create' && d.revision == 1) ||
+           (exists(memberPath()) && d.action == 'update' && d.revision == get(memberPath()).data.revision + 1));
+      }
+      allow get, list: if owner();
+      allow create: if owner() && recent() && validAudit();
+      allow update, delete: if false;
+    }
+    // No direct access to family, aid or finance collections.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
+) &&
+          get(/databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(request.resource.data.handover)).data.kind == 'handover' &&
+          get(/databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(request.resource.data.handover)).data.sender == request.auth.uid &&
+          request.resource.data.createdAt == request.time && request.resource.data.createdBy == request.auth.uid;
         allow list, update, delete: if false;
       }
       match /chunks/{part} {

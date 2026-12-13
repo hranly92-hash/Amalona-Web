@@ -96,6 +96,13 @@ async function main(){
  await assertSucceeds(getDoc(receipt(alice)));
  await assertFails(getDoc(receipt(legacy)));
  await assertFails(setDoc(receipt(owner),ack));
+ const nextLink=db=>doc(returned(db),'receipts','next'),linkData={handover:'p1',createdAt:serverTimestamp(),createdBy:'owner'};
+ await assertFails(setDoc(nextLink(alice),linkData));
+ await assertFails(setDoc(nextLink(owner),{...linkData,handover:'missing'}));
+ await assertSucceeds(setDoc(nextLink(owner),linkData));
+ await assertSucceeds(getDoc(nextLink(alice)));
+ await assertFails(getDoc(nextLink(legacy)));
+ await assertFails(setDoc(nextLink(owner),linkData));
  console.log('AMALONA ACCOUNT KEY AND MERGE RECEIPT RULES PASSED');
  console.log('AMALONA BULLETIN AND ATOMIC ACCOUNT AUDIT PASSED');
  console.log('AMALONA VERIFIED JOIN REQUEST AND REVOCATION PASSED');
