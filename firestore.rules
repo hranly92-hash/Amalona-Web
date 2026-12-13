@@ -123,7 +123,51 @@ service cloud.firestore {
       allow update: if verified() && request.auth.uid == uid && validReport() && request.resource.data.revision == resource.data.revision + 1;
       allow delete: if false;
     }
-    // Registry only; no access to family, aid or finance data.
+    // Encrypted package mailbox, scoped to a single approved recipient and area.
+    match /institution/governance/mailboxes/{uid}/areas/{area}/parcels/{parcel} {
+      function recipient() { return verified() && request.auth.uid == uid && scopedMember(area); }
+      function validParcel() {
+        let d = request.resource.data;
+        return area.matches('^[A-Za-z0-9_-]{1,100}$') && parcel.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.keys().hasAll(['kind','dispatch','parts','createdAt','sender']) &&
+          d.keys().hasOnly(['kind','dispatch','parts','createdAt','sender']) &&
+          d.kind in ['handover','return'] && d.dispatch is string &&
+          d.dispatch.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.parts is int && d.parts >= 1 && d.parts <= 12 &&
+          d.createdAt == request.time && d.sender == request.auth.uid;
+      }
+      function assigned() {
+        let m = get(/databases/$(database)/documents/institution/governance/members/$(uid)).data;
+        return m.active == true && m.role in ['delegate','researcher'] &&
+          m.areaId == area && request.time >= m.startsAt && request.time < m.endsAt;
+      }
+      allow get, list: if owner() || recipient();
+      allow create: if verified() && validParcel() &&
+        ((owner() && assigned() && request.resource.data.kind == 'handover' && request.resource.data.dispatch == parcel) ||
+         (recipient() && request.resource.data.kind == 'return'));
+      allow update, delete: if false;
+      match /chunks/{part} {
+        function parentPath() {
+          return /databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(parcel);
+        }
+        function parentNew() { return getAfter(parentPath()).data; }
+        function validChunk() {
+          let d = request.resource.data;
+          return !exists(parentPath()) && existsAfter(parentPath()) &&
+            parentNew().sender == request.auth.uid &&
+            d.keys().hasAll(['index','cipher']) && d.keys().hasOnly(['index','cipher']) &&
+            d.index is int && d.index >= 0 && d.index < parentNew().parts &&
+            part.matches('^[0-9]{1,2}$') && d.cipher is string &&
+            d.cipher.size() > 0 && d.cipher.size() <= 450000;
+        }
+        allow get, list: if owner() || recipient();
+        allow create: if verified() && validChunk() &&
+          ((owner() && assigned() && parentNew().kind == 'handover') ||
+           (recipient() && parentNew().kind == 'return'));
+        allow update, delete: if false;
+      }
+    }
+    // No direct access to family, aid or finance collections.
     match /{document=**} { allow read, write: if false; }
   }
 }
