@@ -1,0 +1,43 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function googleUser() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function recentGoogle() {
+      return googleUser() && request.auth.token.auth_time is int &&
+        request.auth.token.auth_time * 1000 >= request.time.toMillis() - 300000 &&
+        request.auth.token.auth_time * 1000 <= request.time.toMillis();
+    }
+    match /institution/governance {
+      function owner() { return request.auth.uid == resource.data.ownerUid; }
+      function pending() { return resource.data.pendingUid != '' && request.auth.uid == resource.data.pendingUid; }
+      function nextData() { return request.resource.data; }
+      function validChange() {
+        return nextData().keys().hasAll(['ownerUid','pendingUid','revision','updatedAt','actorUid','action']) &&
+          nextData().keys().hasOnly(['ownerUid','pendingUid','revision','updatedAt','actorUid','action']) &&
+          nextData().ownerUid is string && nextData().ownerUid.size() > 0 && nextData().ownerUid.size() <= 128 &&
+          nextData().pendingUid is string && nextData().pendingUid.size() <= 128 &&
+          nextData().revision is int && nextData().revision == resource.data.revision + 1 &&
+          nextData().updatedAt == request.time && nextData().actorUid == request.auth.uid;
+      }
+      allow get: if googleUser() && (owner() || pending());
+      allow list, create, delete: if false;
+      allow update: if recentGoogle() && validChange() && (
+        (owner() && resource.data.pendingUid == '' &&
+          nextData().ownerUid == resource.data.ownerUid &&
+          nextData().pendingUid != '' && nextData().pendingUid != resource.data.ownerUid &&
+          nextData().action == 'invite') ||
+        (owner() && resource.data.pendingUid != '' &&
+          nextData().ownerUid == resource.data.ownerUid &&
+          nextData().pendingUid == '' && nextData().action == 'cancel') ||
+        (pending() && nextData().ownerUid == request.auth.uid &&
+          nextData().pendingUid == '' && nextData().action == 'accept')
+      );
+    }
+    // All family, finance, personnel and other data remain inaccessible to clients.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
