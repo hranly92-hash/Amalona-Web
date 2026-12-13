@@ -1,0 +1,230 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verified() {
+      return request.auth != null &&
+        request.auth.token.email_verified == true &&
+        request.auth.token.firebase.sign_in_provider == 'google.com';
+    }
+    function owner() {
+      return verified() && get(/databases/$(database)/documents/institution/governance).data.ownerUid == request.auth.uid;
+    }
+    function recent() {
+      return verified() && request.auth.token.auth_time is int &&
+        request.auth.token.auth_time * 1000 >= request.time.toMillis() - 300000 &&
+        request.auth.token.auth_time * 1000 <= request.time.toMillis();
+    }
+    function hasRequest(uid) {
+      return exists(/databases/$(database)/documents/institution/governance/requests/$(uid));
+    }
+    match /institution/governance {
+      function isOwner() { return request.auth.uid == resource.data.ownerUid; }
+      function pending() { return resource.data.pendingUid != '' && request.auth.uid == resource.data.pendingUid; }
+      function validChange() {
+        let d = request.resource.data;
+        return d.keys().hasAll(['ownerUid','pendingUid','revision','updatedAt','actorUid','action']) &&
+          d.keys().hasOnly(['ownerUid','pendingUid','revision','updatedAt','actorUid','action']) &&
+          d.ownerUid is string && d.ownerUid.size() > 0 && d.ownerUid.size() <= 128 &&
+          d.pendingUid is string && d.pendingUid.size() <= 128 &&
+          d.revision is int && d.revision == resource.data.revision + 1 &&
+          d.updatedAt == request.time && d.actorUid == request.auth.uid;
+      }
+      allow get: if verified() && (isOwner() || pending());
+      allow list, create, delete: if false;
+      allow update: if recent() && validChange() && (
+        (isOwner() && resource.data.pendingUid == '' &&
+          request.resource.data.ownerUid == resource.data.ownerUid &&
+          request.resource.data.pendingUid != '' && request.resource.data.pendingUid != resource.data.ownerUid &&
+          hasRequest(request.resource.data.pendingUid) && request.resource.data.action == 'invite') ||
+        (isOwner() && resource.data.pendingUid != '' &&
+          request.resource.data.ownerUid == resource.data.ownerUid &&
+          request.resource.data.pendingUid == '' && request.resource.data.action == 'cancel') ||
+        (pending() && request.resource.data.ownerUid == request.auth.uid &&
+          request.resource.data.pendingUid == '' && request.resource.data.action == 'accept')
+      );
+    }
+    match /institution/governance/requests/{uid} {
+      function validRequest() {
+        let d = request.resource.data;
+        return d.keys().hasAll(['name','email','createdAt']) && d.keys().hasOnly(['name','email','createdAt']) &&
+          d.name is string && d.name.size() > 0 && d.name.size() <= 120 &&
+          d.email is string && d.email == request.auth.token.email &&
+          d.email.size() <= 254 && d.createdAt == request.time;
+      }
+      allow get: if owner() || (verified() && request.auth.uid == uid);
+      allow list: if owner();
+      allow create: if verified() && request.auth.uid == uid && !owner() && validRequest();
+      allow update, delete: if false;
+    }
+    function validPermissions(d) {
+      return !('permissions' in d) ||
+        (d.permissions is map &&
+         d.permissions.keys().hasAll(['exchange','progress','probe']) &&
+         d.permissions.keys().hasOnly(['exchange','progress','probe']) &&
+         d.permissions.exchange is bool && d.permissions.progress is bool && d.permissions.probe is bool &&
+         (d.role in ['delegate','researcher'] ||
+          (!d.permissions.exchange && !d.permissions.progress && !d.permissions.probe)));
+    }
+    function capability(uid, key) {
+      let m = get(/databases/$(database)/documents/institution/governance/members/$(uid)).data;
+      return !('permissions' in m) || m.permissions[key] == true;
+    }
+    match /institution/governance/members/{uid} {
+      function valid() {
+        let d = request.resource.data;
+        return uid.size() > 0 && uid.size() <= 128 &&
+          d.keys().hasAll(['name','role','areaId','active','startsAt','endsAt','revision','updatedAt','updatedBy']) &&
+          d.keys().hasOnly(['name','role','areaId','active','startsAt','endsAt','revision','updatedAt','updatedBy','permissions']) &&
+          validPermissions(d) &&
+          d.name is string && d.name.size() > 0 && d.name.size() <= 120 &&
+          d.role in ['assistant','accountant','researcher','delegate'] &&
+          d.areaId is string && d.areaId.size() <= 128 &&
+          ((d.role in ['delegate','researcher'] && d.areaId.size() > 0) ||
+            (d.role in ['assistant','accountant'] && d.areaId == '')) &&
+          d.active is bool && d.startsAt is timestamp && d.endsAt is timestamp &&
+          d.startsAt < d.endsAt && d.revision is int &&
+          d.updatedAt == request.time && d.updatedBy == request.auth.uid &&
+          uid != get(/databases/$(database)/documents/institution/governance).data.ownerUid;
+      }
+      allow get: if owner() || (verified() && request.auth.uid == uid);
+      allow list: if owner();
+      allow create: if owner() && recent() && valid() && request.resource.data.revision == 1;
+      allow update: if owner() && recent() && valid() &&
+        request.resource.data.revision == resource.data.revision + 1;
+      allow delete: if false;
+    }
+    // Synthetic sync probe. No family fields or arbitrary text are permitted.
+    function scopedMember(area) {
+      let m = get(/databases/$(database)/documents/institution/governance/members/$(request.auth.uid)).data;
+      return m.active == true && m.role in ['researcher','delegate'] &&
+        m.areaId == area && request.time >= m.startsAt && request.time < m.endsAt;
+    }
+    match /institution/governance/syncProbes/{area} {
+      function canProbe() { return verified() && (owner() || (scopedMember(area) && capability(request.auth.uid,'probe'))); }
+      function validProbe() {
+        let d = request.resource.data;
+        return area.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.keys().hasAll(['revision','counter','updatedAt','updatedBy']) &&
+          d.keys().hasOnly(['revision','counter','updatedAt','updatedBy']) &&
+          d.revision is int && d.counter is int && d.counter >= 0 && d.counter <= 1000000 &&
+          d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+      }
+      allow get: if canProbe();
+      allow list: if false;
+      allow create: if owner() && validProbe() && request.resource.data.revision == 1 && request.resource.data.counter == 0;
+      allow update: if canProbe() && validProbe() &&
+        request.resource.data.revision == resource.data.revision + 1 &&
+        request.resource.data.counter == resource.data.counter + 1;
+      allow delete: if false;
+    }
+    // Aggregate research progress only; each active member writes their own report.
+    match /institution/governance/progress/{year}/members/{uid} {
+      function validReport() {
+        let d = request.resource.data;
+        return year.matches('^20[0-9][0-9]$') &&
+          d.keys().hasAll(['areaId','total','done','pending','closed','other','revision','updatedAt']) &&
+          d.keys().hasOnly(['areaId','total','done','pending','closed','other','revision','updatedAt']) &&
+          d.areaId is string && d.areaId.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.total is int && d.done is int && d.pending is int && d.closed is int && d.other is int &&
+          d.total >= 0 && d.total <= 100000 && d.done >= 0 && d.pending >= 0 && d.closed >= 0 && d.other >= 0 &&
+          d.total == d.done + d.pending + d.closed + d.other &&
+          d.revision is int && d.updatedAt == request.time &&
+          scopedMember(d.areaId) && capability(request.auth.uid,'progress');
+      }
+      allow get: if owner() || (verified() && request.auth.uid == uid);
+      allow list: if owner();
+      allow create: if verified() && request.auth.uid == uid && validReport() && request.resource.data.revision == 1;
+      allow update: if verified() && request.auth.uid == uid && validReport() && request.resource.data.revision == resource.data.revision + 1;
+      allow delete: if false;
+    }
+    // Encrypted package mailbox, scoped to a single approved recipient and area.
+    match /institution/governance/mailboxes/{uid}/areas/{area}/parcels/{parcel} {
+      function recipient() { return verified() && request.auth.uid == uid && scopedMember(area) && capability(uid,'exchange'); }
+      function validParcel() {
+        let d = request.resource.data;
+        return area.matches('^[A-Za-z0-9_-]{1,100}$') && parcel.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.keys().hasAll(['kind','dispatch','parts','createdAt','sender']) &&
+          d.keys().hasOnly(['kind','dispatch','parts','createdAt','sender']) &&
+          d.kind in ['handover','return'] && d.dispatch is string &&
+          d.dispatch.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.parts is int && d.parts >= 1 && d.parts <= 12 &&
+          d.createdAt == request.time && d.sender == request.auth.uid;
+      }
+      function assigned() {
+        let m = get(/databases/$(database)/documents/institution/governance/members/$(uid)).data;
+        return m.active == true && m.role in ['delegate','researcher'] &&
+          m.areaId == area && request.time >= m.startsAt && request.time < m.endsAt && capability(uid,'exchange');
+      }
+      allow get, list: if owner() || recipient();
+      allow create: if verified() && validParcel() &&
+        ((owner() && assigned() && request.resource.data.kind == 'handover' && request.resource.data.dispatch == parcel) ||
+         (recipient() && request.resource.data.kind == 'return'));
+      // Retain a tombstone; only the recently authenticated institution owner can purge.
+      allow update: if owner() && recent() && !('purgedAt' in resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['purgedAt','purgedBy']) &&
+        request.resource.data.purgedAt == request.time &&
+        request.resource.data.purgedBy == request.auth.uid;
+      allow delete: if false;
+      match /chunks/{part} {
+        function parentPath() {
+          return /databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(parcel);
+        }
+        function parentNew() { return getAfter(parentPath()).data; }
+        function validChunk() {
+          let d = request.resource.data;
+          return !exists(parentPath()) && existsAfter(parentPath()) &&
+            parentNew().sender == request.auth.uid &&
+            d.keys().hasAll(['index','cipher']) && d.keys().hasOnly(['index','cipher']) &&
+            d.index is int && d.index >= 0 && d.index < parentNew().parts &&
+            part.matches('^[0-9]{1,2}$') && d.cipher is string &&
+            d.cipher.size() > 0 && d.cipher.size() <= 450000;
+        }
+        allow get, list: if owner() || recipient();
+        allow create: if verified() && validChunk() &&
+          ((owner() && assigned() && parentNew().kind == 'handover') ||
+           (recipient() && parentNew().kind == 'return'));
+        allow update: if false;
+        allow delete: if owner() && recent() &&
+          !('purgedAt' in get(parentPath()).data) &&
+          getAfter(parentPath()).data.purgedAt == request.time &&
+          getAfter(parentPath()).data.purgedBy == request.auth.uid;
+      }
+    }
+    // A fixed, bounded encrypted backup slot, institution owner only.
+    match /institution/governance/backups/{slot} {
+      function validBackup() {
+        let d = request.resource.data;
+        return slot == 'latest' && d.keys().hasAll(['generation','parts','updatedAt','updatedBy']) &&
+          d.keys().hasOnly(['generation','parts','updatedAt','updatedBy']) &&
+          d.generation is string && d.generation.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.parts is int && d.parts >= 1 && d.parts <= 12 &&
+          d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+      }
+      allow get: if owner() && slot == 'latest';
+      allow list, delete: if false;
+      allow create: if owner() && recent() && validBackup();
+      allow update: if owner() && recent() && validBackup() &&
+        request.resource.data.generation != resource.data.generation;
+      match /chunks/{part} {
+        function backupPath() {
+          return /databases/$(database)/documents/institution/governance/backups/$(slot);
+        }
+        function validBackupChunk() {
+          let d = request.resource.data;
+          let p = getAfter(backupPath()).data;
+          return slot == 'latest' && p.updatedAt == request.time && p.updatedBy == request.auth.uid &&
+            d.keys().hasAll(['generation','cipher']) && d.keys().hasOnly(['generation','cipher']) &&
+            d.generation == p.generation && part.matches('^(0[0-9]|1[01])$') &&
+            d.cipher is string && d.cipher.size() > 0 && d.cipher.size() <= 450000;
+        }
+        allow get, list: if owner() && slot == 'latest';
+        allow create, update: if owner() && recent() && validBackupChunk();
+        allow delete: if owner() && recent() && slot == 'latest' &&
+          getAfter(backupPath()).data.updatedAt == request.time &&
+          getAfter(backupPath()).data.updatedBy == request.auth.uid;
+      }
+    }
+    // No direct access to family, aid or finance collections.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
