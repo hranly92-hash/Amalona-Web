@@ -145,7 +145,12 @@ service cloud.firestore {
       allow create: if verified() && validParcel() &&
         ((owner() && assigned() && request.resource.data.kind == 'handover' && request.resource.data.dispatch == parcel) ||
          (recipient() && request.resource.data.kind == 'return'));
-      allow update, delete: if false;
+      // Retain a tombstone; only the recently authenticated institution owner can purge.
+      allow update: if owner() && recent() && !('purgedAt' in resource.data) &&
+        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['purgedAt','purgedBy']) &&
+        request.resource.data.purgedAt == request.time &&
+        request.resource.data.purgedBy == request.auth.uid;
+      allow delete: if false;
       match /chunks/{part} {
         function parentPath() {
           return /databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(parcel);
@@ -164,7 +169,11 @@ service cloud.firestore {
         allow create: if verified() && validChunk() &&
           ((owner() && assigned() && parentNew().kind == 'handover') ||
            (recipient() && parentNew().kind == 'return'));
-        allow update, delete: if false;
+        allow update: if false;
+        allow delete: if owner() && recent() &&
+          !('purgedAt' in get(parentPath()).data) &&
+          getAfter(parentPath()).data.purgedAt == request.time &&
+          getAfter(parentPath()).data.purgedBy == request.auth.uid;
       }
     }
     // No direct access to family, aid or finance collections.
