@@ -46,6 +46,17 @@ const AmalonaV7Core=(()=>{
   }
   return {records,conflicts,canApply:conflicts.length===0};
  }
+ function mergeBundle(base,local,remote){
+  if(!base?.family||!local?.family||!remote?.family)return {canApply:false,conflicts:[{path:['family']}]};
+  // Changes of identity, status, area and family membership are domain operations,
+  // never silently reconciled with concurrent edits.
+  for(const k of ['id','number','area','active','name','doc','phone','members','count','orphans','widows']){
+   if(!equal(base.family[k],local.family[k])||!equal(base.family[k],remote.family[k]))return {canApply:false,conflicts:[{path:['family',k]}]};
+  }
+  // Merge only independent edits. Histories and request arrays are atomic;
+  // concurrent changes to them remain explicit conflicts.
+  return merge(base,local,remote);
+ }
  function lease(record,{uid,area,now,checkedAt,lastSeen,offlineMs=86400000}){
   if(!record||record.uid!==uid||!uid||record.areaId!==area||!area)return {ok:false,reason:'scope'};
   if(record.active!==true||!['delegate','researcher'].includes(record.role))return {ok:false,reason:'inactive'};
@@ -59,6 +70,6 @@ const AmalonaV7Core=(()=>{
   if(!uid||!Array.isArray(queue))return [];
   return queue.filter(q=>q&&q.sender===uid&&typeof q.encrypted==='string'&&q.encrypted.length>0&&['handover','return'].includes(q.kind)&&canSend(q));
  }
- return Object.freeze({merge,collection,lease,retryable});
+ return Object.freeze({merge,collection,mergeBundle,lease,retryable});
 })();
 if(typeof module!=='undefined'&&module.exports)module.exports=AmalonaV7Core;
