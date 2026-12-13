@@ -89,11 +89,7 @@ service cloud.firestore {
       function canProbe() { return verified() && (owner() || scopedMember(area)); }
       function validProbe() {
         let d = request.resource.data;
-        return area.matches('^[A-Za-z0-9_-]{1,100}
-    match /{document=**} { allow read, write: if false; }
-  }
-}
-) &&
+        return area.matches('^[A-Za-z0-9_-]{1,100}$') &&
           d.keys().hasAll(['revision','counter','updatedAt','updatedBy']) &&
           d.keys().hasOnly(['revision','counter','updatedAt','updatedBy']) &&
           d.revision is int && d.counter is int && d.counter >= 0 && d.counter <= 1000000 &&
