@@ -78,6 +78,8 @@ async function main(){
  const key=(db,id)=>doc(db,'institution/governance/exchangeKeys',id);
  const pub='A'.repeat(392),k=(id)=>({uid:id,pub,createdAt:serverTimestamp()});
  await assertSucceeds(setDoc(key(owner,'owner'),k('owner')));
+ await assertFails(setDoc(key(alice,'alice'),k('alice')));
+ await assertSucceeds(setDoc(member(owner),{...base,permissions:{exchange:true,progress:false,probe:false},revision:4}));
  await assertSucceeds(setDoc(key(alice,'alice'),k('alice')));
  await assertFails(setDoc(key(alice,'owner'),k('alice')));
  await assertFails(setDoc(key(alice,'legacy'),k('alice')));
