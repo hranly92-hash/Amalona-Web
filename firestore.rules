@@ -56,12 +56,26 @@ service cloud.firestore {
       allow create: if verified() && request.auth.uid == uid && !owner() && validRequest();
       allow update, delete: if false;
     }
+    function validPermissions(d) {
+      return !('permissions' in d) ||
+        (d.permissions is map &&
+         d.permissions.keys().hasAll(['exchange','progress','probe']) &&
+         d.permissions.keys().hasOnly(['exchange','progress','probe']) &&
+         d.permissions.exchange is bool && d.permissions.progress is bool && d.permissions.probe is bool &&
+         (d.role in ['delegate','researcher'] ||
+          (!d.permissions.exchange && !d.permissions.progress && !d.permissions.probe)));
+    }
+    function capability(uid, key) {
+      let m = get(/databases/$(database)/documents/institution/governance/members/$(uid)).data;
+      return !('permissions' in m) || m.permissions[key] == true;
+    }
     match /institution/governance/members/{uid} {
       function valid() {
         let d = request.resource.data;
         return uid.size() > 0 && uid.size() <= 128 &&
           d.keys().hasAll(['name','role','areaId','active','startsAt','endsAt','revision','updatedAt','updatedBy']) &&
-          d.keys().hasOnly(['name','role','areaId','active','startsAt','endsAt','revision','updatedAt','updatedBy']) &&
+          d.keys().hasOnly(['name','role','areaId','active','startsAt','endsAt','revision','updatedAt','updatedBy','permissions']) &&
+          validPermissions(d) &&
           d.name is string && d.name.size() > 0 && d.name.size() <= 120 &&
           d.role in ['assistant','accountant','researcher','delegate'] &&
           d.areaId is string && d.areaId.size() <= 128 &&
@@ -86,7 +100,7 @@ service cloud.firestore {
         m.areaId == area && request.time >= m.startsAt && request.time < m.endsAt;
     }
     match /institution/governance/syncProbes/{area} {
-      function canProbe() { return verified() && (owner() || scopedMember(area)); }
+      function canProbe() { return verified() && (owner() || (scopedMember(area) && capability(request.auth.uid,'probe'))); }
       function validProbe() {
         let d = request.resource.data;
         return area.matches('^[A-Za-z0-9_-]{1,100}$') &&
@@ -115,7 +129,7 @@ service cloud.firestore {
           d.total >= 0 && d.total <= 100000 && d.done >= 0 && d.pending >= 0 && d.closed >= 0 && d.other >= 0 &&
           d.total == d.done + d.pending + d.closed + d.other &&
           d.revision is int && d.updatedAt == request.time &&
-          scopedMember(d.areaId);
+          scopedMember(d.areaId) && capability(request.auth.uid,'progress');
       }
       allow get: if owner() || (verified() && request.auth.uid == uid);
       allow list: if owner();
@@ -125,7 +139,7 @@ service cloud.firestore {
     }
     // Encrypted package mailbox, scoped to a single approved recipient and area.
     match /institution/governance/mailboxes/{uid}/areas/{area}/parcels/{parcel} {
-      function recipient() { return verified() && request.auth.uid == uid && scopedMember(area); }
+      function recipient() { return verified() && request.auth.uid == uid && scopedMember(area) && capability(uid,'exchange'); }
       function validParcel() {
         let d = request.resource.data;
         return area.matches('^[A-Za-z0-9_-]{1,100}$') && parcel.matches('^[A-Za-z0-9_-]{1,100}$') &&
@@ -139,7 +153,7 @@ service cloud.firestore {
       function assigned() {
         let m = get(/databases/$(database)/documents/institution/governance/members/$(uid)).data;
         return m.active == true && m.role in ['delegate','researcher'] &&
-          m.areaId == area && request.time >= m.startsAt && request.time < m.endsAt;
+          m.areaId == area && request.time >= m.startsAt && request.time < m.endsAt && capability(uid,'exchange');
       }
       allow get, list: if owner() || recipient();
       allow create: if verified() && validParcel() &&
