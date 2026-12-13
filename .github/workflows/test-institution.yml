@@ -6,6 +6,9 @@ on:
     paths:
       - 'firestore.members.candidate.rules'
       - 'firestore.sync.candidate.rules'
+      - 'firestore.progress.candidate.rules'
+      - 'tests/progress.test.cjs'
+      - 'firebase.progress.test.json'
       - 'tests/sync-probe.test.cjs'
       - 'firebase.sync.test.json'
       - 'firestore.institution.candidate.rules'
@@ -34,3 +37,4 @@ jobs:
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.institution.test.json 'node tests/institution.test.cjs'
 
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.sync.test.json 'node tests/sync-probe.test.cjs'
+      - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.progress.test.json 'node tests/progress.test.cjs'
