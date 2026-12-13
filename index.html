@@ -1723,7 +1723,7 @@ const h658action=doAction;doAction=function(a,id){if(a==='h658center')return h65
 
 
 /* V6.5.12 — developer identity and user-initiated support. */
-const SUPPORT659={name:'أ/ علي هران',phone:'775254590',intl:'+967775254590',version:'6.5.16',year:'2026',updates:'https://github.com/hranly92-hash/Amalona-Android/actions'};
+const SUPPORT659={name:'أ/ علي هران',phone:'775254590',intl:'+967775254590',version:'6.5.17',year:'2026',updates:'https://github.com/hranly92-hash/Amalona-Android/actions'};
 function s659credit(){return '<section class="panel s659credit no-print"><b>آمالنا</b><small>نظام إدارة المؤسسات الاجتماعية والتنموية</small><span>إعداد وبرمجة '+esc(SUPPORT659.name)+'</span><span dir="ltr">'+esc(SUPPORT659.phone)+'</span><small>حقوق البرمجة والتطوير © '+SUPPORT659.year+' — الإصدار V'+SUPPORT659.version+'</small>'+btn('الدعم الفني والتواصل','s659support','','small')+'</section>'}
 function s659support(){return heading('الدعم الفني','إعداد وبرمجة وتطوير النظام')+panel('<div class="s659profile"><div class="s659avatar" aria-hidden="true">'+u63icon('phone')+'</div><h2>'+esc(SUPPORT659.name)+'</h2><p>إعداد وبرمجة آمالنا</p><b dir="ltr">'+esc(SUPPORT659.phone)+'</b></div><div class="s659actions">'+btn('التواصل عبر واتساب','s659wa','','green')+btn('اتصال بالمبرمج','s659call')+btn('إرسال رسالة نصية SMS','s659sms')+btn('نسخ رقم الجوال','s659copy')+btn('الإبلاغ عن مشكلة','s659bug')+btn('إرسال مقترح تطوير','s659idea')+btn('صفحة التحديثات','s659updates')+btn('حول التطبيق','s659about')+'</div><p class="sub">لا تُرسل أي بيانات تلقائيًا. يفتح التطبيق وسيلة التواصل لتراجع الرسالة وترسلها بنفسك. لا ترفق بيانات الأسر أو أرقامها أو وثائقها.</p><p class="sub">صفحة التحديثات تتطلب الإنترنت وقد تتطلب تسجيل الدخول إلى GitHub؛ يمكنك طلب النسخة من المبرمج عبر واتساب.</p>');
 }
@@ -1896,7 +1896,7 @@ async function cloud663logout(){
 }
 const cloud663oldSettings=settings;
 settings=function(){
- return (cloud663supported?panel('<h2>الربط المؤسسي — Firebase (تجريبي V6.5.16)</h2><p class="sub">اختبار حساب Google فقط؛ لا تتم مزامنة أو قراءة أو رفع بيانات الأسر. تسجيل الدخول لا يمنح صلاحية إدارة المؤسسة.</p><p id="cloud663status" role="status"></p><div class="tools"><button type="button" id="cloud663prepare" class="primary">تهيئة الاتصال</button><button type="button" id="cloud663login" hidden>الدخول باستخدام Google</button><button type="button" id="cloud663logout" hidden>فصل الحساب السحابي</button></div>'):'')+cloud663oldSettings()
+ return (cloud663supported?panel('<h2>الربط المؤسسي — Firebase (تجريبي V6.5.17)</h2><p class="sub">اختبار حساب Google فقط؛ لا تتم مزامنة أو قراءة أو رفع بيانات الأسر. تسجيل الدخول لا يمنح صلاحية إدارة المؤسسة.</p><p id="cloud663status" role="status"></p><div class="tools"><button type="button" id="cloud663prepare" class="primary">تهيئة الاتصال</button><button type="button" id="cloud663login" hidden>الدخول باستخدام Google</button><button type="button" id="cloud663logout" hidden>فصل الحساب السحابي</button></div>'):'')+cloud663oldSettings()
 };
 const cloud663oldRender=render;
 render=function(){cloud663oldRender();if(cloud663supported&&view==='settings')cloud663paint()};
@@ -1985,7 +1985,7 @@ document.addEventListener('click',e=>{
 });
 
 
-/* V6.5.16 — institutional member registry; no cloud family synchronization. */
+/* V6.5.17 — institutional member registry; no cloud family synchronization. */
 let mem666loaded=false,mem666query='';
 let mem665rows=[],mem665self=null,mem665identity='',mem665busy=false,mem665message='سجّل الدخول ثم تحقق من صلاحيات الحساب.';
 const mem665roles={assistant:'مدير مساعد',accountant:'محاسب',researcher:'باحث',delegate:'مندوب'};
@@ -2033,7 +2033,7 @@ async function mem665load(){
  finally{mem665busy=false;mem665paint()}
 }
 
-function mem665edit(old=null){
+function mem665edit(old=null,request=null){
  if(!mem665owner()||mem665busy||!mem666loaded){toast('حدّث سجل الحسابات أولًا');return}
  const roles=Object.entries(mem665roles);
  const areas=db.areas.slice();if(old?.areaId&&!areas.some(a=>a.id===old.areaId))areas.push({id:old.areaId,name:'الحارة المسجلة — '+old.areaId});
@@ -2042,8 +2042,8 @@ function mem665edit(old=null){
  const date=new Date(Date.now()+10800000).toISOString().slice(0,10);
  const last=new Date(Date.parse(date+'T00:00:00Z')+29*86400000).toISOString().slice(0,10);
  modal(old?'تعديل الحساب والصلاحيات':'إضافة حساب مؤسسي',
- '<div class="fields"><label>معرّف حساب Google (UID)<input name="uid" dir="ltr" required maxlength="128" '+(old?'readonly':'')+' value="'+esc(old?.uid||'')+'"></label>'+
- '<label>اسم المستخدم<input name="name" required maxlength="120" value="'+esc(old?.name||'')+'"></label>'+
+ '<div class="fields"><label>معرّف حساب Google (UID)<input name="uid" dir="ltr" required maxlength="128" '+((old||request)?'readonly':'')+' value="'+esc(old?.uid||request?.uid||'')+'"></label>'+
+ '<label>اسم المستخدم<input name="name" required maxlength="120" value="'+esc(old?.name||request?.name||'')+'"></label>'+
  '<label>الدور الوظيفي<select name="role" id="mem666role">'+options(roles,role)+'</select></label>'+
  '<label id="mem666areawrap">الحارة المخصصة<select name="areaId" id="mem666area">'+options([['','اختر الحارة'],...areas.map(a=>[a.id,a.name])],old?.areaId||'')+'</select></label>'+
  '<label>بداية الصلاحية<input type="date" name="start" required value="'+esc(old?mem665day(old.startsAt):date)+'"></label>'+
@@ -2086,11 +2086,72 @@ async function mem665save(uid,old,v){
  if(saved)await mem665load();return saved;
 }
 const mem665oldSettings=settings;
-settings=function(){return (cloud663supported?panel('<h2>حسابات المؤسسة والمندوبين — V6.5.16</h2><p class="sub">سجل الصلاحيات التجريبي فقط. لا يمنح وصولًا للأسر أو المال، ولا يقيد النسخة المحلية المستقلة. تحقق من صلاحية المدير قبل الإدارة.</p><p id="mem665status" role="status"></p><div class="tools"><button type="button" id="mem665load" hidden>تحديث سجل الحسابات</button><button type="button" id="mem665add" hidden>إضافة حساب / مندوب</button></div><input id="mem666search" placeholder="بحث بالاسم أو الحارة أو الدور" aria-label="بحث في الحسابات" hidden><div id="mem665body"></div>'):'')+mem665oldSettings()};
+settings=function(){return (cloud663supported?panel('<h2>حسابات المؤسسة والمندوبين — V6.5.17</h2><p class="sub">سجل الصلاحيات التجريبي فقط. لا يمنح وصولًا للأسر أو المال، ولا يقيد النسخة المحلية المستقلة. تحقق من صلاحية المدير قبل الإدارة.</p><p id="mem665status" role="status"></p><div class="tools"><button type="button" id="mem665load" hidden>تحديث سجل الحسابات</button><button type="button" id="mem665add" hidden>إضافة حساب / مندوب</button></div><input id="mem666search" placeholder="بحث بالاسم أو الحارة أو الدور" aria-label="بحث في الحسابات" hidden><div id="mem665body"></div>'):'')+mem665oldSettings()};
 document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='mem665load')mem665load();else if(id==='mem665add')mem665edit()});
 document.addEventListener('input',e=>{if(e.target.id==='mem666search'){mem666query=e.target.value;mem665paint()}});
 
+
+/* V6.5.17 — self-service membership requests and institution management. */
+let req667rows=[],req667self=null,req667identity='',req667busy=false,req667message='سجّل الدخول بحساب Google أولًا.';
+function req667reset(){
+ const uid=cloud663user?.uid||'';
+ if(uid!==req667identity){req667identity=uid;req667rows=[];req667self=null;req667message=uid?'اضغط تحديث الطلبات للتحقق من الحالة.':'سجّل الدخول بحساب Google أولًا.'}
+}
+function req667paint(){
+ req667reset();
+ const box=document.getElementById('req667body'),status=document.getElementById('req667status'),load=document.getElementById('req667load'),send=document.getElementById('req667send');
+ if(status)status.textContent=req667message;
+ if(load){load.hidden=!cloud663user;load.disabled=req667busy}
+ if(send){send.hidden=!cloud663user||mem665owner()||!!req667self;send.disabled=req667busy}
+ if(!box)return;box.replaceChildren();
+ if(!mem665owner())return;
+ for(const d of req667rows){
+  const item=document.createElement('div');item.className='panel';
+  const title=document.createElement('b');title.textContent=d.name;item.append(title);
+  const email=document.createElement('p');email.dir='ltr';email.textContent=d.email;item.append(email);
+  const b=document.createElement('button');b.type='button';
+  const existing=mem665rows.find(x=>x.uid===d.uid);
+  b.textContent=existing?'تعديل الحساب المعتمد':'اعتماد الحساب وتحديد الصلاحيات';
+  b.disabled=!mem666loaded||mem665busy||req667busy;
+  b.onclick=()=>mem665edit(existing||null,d);item.append(b);
+  box.append(item)
+ }
+}
+const req667oldPaint=mem665paint;mem665paint=function(){req667oldPaint();req667paint()};
+async function req667load(){
+ if(!cloud663user||req667busy)return;
+ const uid=cloud663user.uid;req667busy=true;req667rows=[];req667self=null;req667message='جارٍ تحديث الطلبات…';req667paint();
+ try{
+  const ref=await gov664connect(),sdk=gov664sdk;
+  if(mem665owner()){
+   const snap=await sdk.getDocsFromServer(sdk.collection(ref,'requests'));
+   if(cloud663user?.uid!==uid)return;
+   req667rows=snap.docs.map(x=>({...x.data(),uid:x.id}));req667message='عدد الطلبات المسجلة: '+req667rows.length;
+  }else{
+   const snap=await sdk.getDocFromServer(sdk.doc(ref,'requests',uid));
+   if(cloud663user?.uid!==uid)return;
+   req667self=snap.exists()?snap.data():null;req667message=req667self?'تم تسجيل طلبك. تواصل مع إدارة المؤسسة لتحديد صلاحياتك.':'يمكنك إرسال طلب انضمام للمؤسسة.';
+  }
+ }catch(e){req667message=e?.code==='permission-denied'?'خدمة الطلبات غير مفعّلة على الخادم بعد، أو لا توجد صلاحية وصول.':'تعذر تحديث الطلبات.'}
+ finally{req667busy=false;req667paint()}
+}
+function req667send(){
+ const user=cloud663user;if(!user||!user.emailVerified||!user.email||req667busy||mem665owner())return;
+ modal('طلب الانضمام للمؤسسة','<div class="fields"><label>اسم المستخدم<input name="name" maxlength="120" required value="'+esc(user.displayName||'')+'"></label><label>حساب Google<input dir="ltr" readonly value="'+esc(user.email)+'"></label></div><p class="sub">سيصل الاسم والبريد إلى مدير المؤسسة. لا يمنح الطلب صلاحيات تلقائية.</p>',async v=>{
+  const name=String(v.name||'').trim();if(!name||name.length>120)throw Error('أدخل اسمًا صحيحًا');
+  if(cloud663user?.uid!==user.uid||req667busy)throw Error('أعد تسجيل الدخول');
+  req667busy=true;req667paint();let ok=false;
+  try{const ref=await gov664connect(),sdk=gov664sdk;await sdk.setDoc(sdk.doc(ref,'requests',user.uid),{name,email:user.email,createdAt:sdk.serverTimestamp()});ok=true;req667message='تم إرسال الطلب بنجاح.'}
+  catch(e){req667message='تعذر إرسال الطلب أو سبق تسجيله. حدّث حالة الطلب.'}
+  finally{req667busy=false;req667paint()}
+  if(ok)await req667load();return ok;
+ },'إرسال الطلب');
+}
+const req667oldSettings=settings;
+settings=function(){return (cloud663supported?panel('<h2>طلبات الانضمام إلى المؤسسة</h2><p class="sub">يسجّل المندوب بحساب Google ويرسل طلبًا؛ المدير يعتمد الطلب ويحدد الدور والحارة والفترة. لا تُمنح أي صلاحيات للأسر في هذه المرحلة.</p><p id="req667status" role="status"></p><div class="tools"><button type="button" id="req667load" hidden>تحديث الطلبات</button><button type="button" id="req667send" hidden>إرسال طلب الانضمام</button></div><div id="req667body"></div>'):'')+req667oldSettings()};
+document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='req667load')req667load();else if(id==='req667send')req667send()});
+
 $('#roleBtn').onclick=null;$('#roleBtn').disabled=true;
 (async()=>{try{await window.AmalonaWeb.init();let raw=window.AmalonaNative.load();if(raw){let d=JSON.parse(raw);if(!validDB(d))throw Error('بيانات غير صالحة');db=migrateLegacy(d)}else{db=blank();if(!persist())throw Error('تعذر إنشاء قاعدة محلية')}}catch(e){document.body.innerHTML='<main style="padding:24px;direction:rtl"><h2>تعذر فتح قاعدة البيانات</h2><p>لم يتم استبدال البيانات أو إنشاء قاعدة بديلة. أعد فتح التطبيق أو اطلب دعمًا فنيًا.</p></main>';document.querySelector('main p').textContent+=' '+String(e.message||e);return}
-view='dashboard';role='admin';agent='';document.body.classList.remove('a41waiting');document.querySelector('header').removeAttribute('inert');document.querySelector('.layout').removeAttribute('inert');document.querySelector('.appfoot').textContent='آمالنا • V6.5.16 • Universal PWA';$('#sidebar .notice').textContent='تشغيل محلي مستقل — IndexedDB دون تشفير.';const b=document.createElement('button');b.type='button';b.textContent='تثبيت آمالنا';b.onclick=window.u6install;$('#sidebar').append(b);const status=document.createElement('div');status.id='u6storage';status.className='notice';status.hidden=true;status.style.cssText='position:fixed;bottom:85px;left:8px;right:8px;z-index:100';document.body.append(status);render();window.u6offline().then(ok=>{if(ok)toast('آمالنا جاهز للعمل دون إنترنت');else toast('التشغيل دون إنترنت غير متاح في هذا المتصفح')}).catch(()=>toast('تعذر تجهيز العمل دون إنترنت؛ تحقق من الاتصال وأعد الفتح'));})();
+view='dashboard';role='admin';agent='';document.body.classList.remove('a41waiting');document.querySelector('header').removeAttribute('inert');document.querySelector('.layout').removeAttribute('inert');document.querySelector('.appfoot').textContent='آمالنا • V6.5.17 • Universal PWA';$('#sidebar .notice').textContent='تشغيل محلي مستقل — IndexedDB دون تشفير.';const b=document.createElement('button');b.type='button';b.textContent='تثبيت آمالنا';b.onclick=window.u6install;$('#sidebar').append(b);const status=document.createElement('div');status.id='u6storage';status.className='notice';status.hidden=true;status.style.cssText='position:fixed;bottom:85px;left:8px;right:8px;z-index:100';document.body.append(status);render();window.u6offline().then(ok=>{if(ok)toast('آمالنا جاهز للعمل دون إنترنت');else toast('التشغيل دون إنترنت غير متاح في هذا المتصفح')}).catch(()=>toast('تعذر تجهيز العمل دون إنترنت؛ تحقق من الاتصال وأعد الفتح'));})();
 </script></body></html>
