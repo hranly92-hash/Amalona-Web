@@ -1723,7 +1723,7 @@ const h658action=doAction;doAction=function(a,id){if(a==='h658center')return h65
 
 
 /* V6.5.12 — developer identity and user-initiated support. */
-const SUPPORT659={name:'أ/ علي هران',phone:'775254590',intl:'+967775254590',version:'6.5.24',year:'2026',updates:'https://github.com/hranly92-hash/Amalona-Android/actions'};
+const SUPPORT659={name:'أ/ علي هران',phone:'775254590',intl:'+967775254590',version:'6.5.25',year:'2026',updates:'https://github.com/hranly92-hash/Amalona-Android/actions'};
 function s659credit(){return '<section class="panel s659credit no-print"><b>آمالنا</b><small>نظام إدارة المؤسسات الاجتماعية والتنموية</small><span>إعداد وبرمجة '+esc(SUPPORT659.name)+'</span><span dir="ltr">'+esc(SUPPORT659.phone)+'</span><small>حقوق البرمجة والتطوير © '+SUPPORT659.year+' — الإصدار V'+SUPPORT659.version+'</small>'+btn('الدعم الفني والتواصل','s659support','','small')+'</section>'}
 function s659support(){return heading('الدعم الفني','إعداد وبرمجة وتطوير النظام')+panel('<div class="s659profile"><div class="s659avatar" aria-hidden="true">'+u63icon('phone')+'</div><h2>'+esc(SUPPORT659.name)+'</h2><p>إعداد وبرمجة آمالنا</p><b dir="ltr">'+esc(SUPPORT659.phone)+'</b></div><div class="s659actions">'+btn('التواصل عبر واتساب','s659wa','','green')+btn('اتصال بالمبرمج','s659call')+btn('إرسال رسالة نصية SMS','s659sms')+btn('نسخ رقم الجوال','s659copy')+btn('الإبلاغ عن مشكلة','s659bug')+btn('إرسال مقترح تطوير','s659idea')+btn('صفحة التحديثات','s659updates')+btn('حول التطبيق','s659about')+'</div><p class="sub">لا تُرسل أي بيانات تلقائيًا. يفتح التطبيق وسيلة التواصل لتراجع الرسالة وترسلها بنفسك. لا ترفق بيانات الأسر أو أرقامها أو وثائقها.</p><p class="sub">صفحة التحديثات تتطلب الإنترنت وقد تتطلب تسجيل الدخول إلى GitHub؛ يمكنك طلب النسخة من المبرمج عبر واتساب.</p>');
 }
@@ -1896,7 +1896,7 @@ async function cloud663logout(){
 }
 const cloud663oldSettings=settings;
 settings=function(){
- return (cloud663supported?panel('<h2>الربط المؤسسي — Firebase (تجريبي V6.5.24)</h2><p class="sub">اختبار حساب Google فقط؛ لا تتم مزامنة أو قراءة أو رفع بيانات الأسر. تسجيل الدخول لا يمنح صلاحية إدارة المؤسسة.</p><p id="cloud663status" role="status"></p><div class="tools"><button type="button" id="cloud663prepare" class="primary">تهيئة الاتصال</button><button type="button" id="cloud663login" hidden>الدخول باستخدام Google</button><button type="button" id="cloud663logout" hidden>فصل الحساب السحابي</button></div>'):'')+cloud663oldSettings()
+ return (cloud663supported?panel('<h2>الربط المؤسسي — Firebase (تجريبي V6.5.25)</h2><p class="sub">اختبار حساب Google فقط؛ لا تتم مزامنة أو قراءة أو رفع بيانات الأسر. تسجيل الدخول لا يمنح صلاحية إدارة المؤسسة.</p><p id="cloud663status" role="status"></p><div class="tools"><button type="button" id="cloud663prepare" class="primary">تهيئة الاتصال</button><button type="button" id="cloud663login" hidden>الدخول باستخدام Google</button><button type="button" id="cloud663logout" hidden>فصل الحساب السحابي</button></div>'):'')+cloud663oldSettings()
 };
 const cloud663oldRender=render;
 render=function(){cloud663oldRender();if(cloud663supported&&view==='settings')cloud663paint()};
@@ -1974,7 +1974,7 @@ async function gov664change(action,selectedTarget=''){
 }
 const gov664oldSettings=settings;
 settings=function(){
- return (cloud663supported?panel('<h2>إدارة المؤسسة — V6.5.24</h2><p class="sub">إدارة المؤسسة مستقلة عن إدارة الاستضافة. نقل الإدارة لا ينقل ملكية Firebase ولا يغير البيانات المحلية. لا يوجد وصول سحابي للأسر في هذه المرحلة.</p><p id="gov664status" role="status"></p><p class="sub">معرّف الحساب: <span dir="ltr" id="gov664uid">—</span></p><div class="tools"><button type="button" id="gov664refresh" hidden>التحقق من صلاحية الإدارة</button><button type="button" id="gov664copy" hidden>نسخ معرّف الحساب</button><button type="button" id="gov664invite" hidden>طلب نقل الإدارة</button><button type="button" id="gov664cancel" hidden>إلغاء طلب النقل</button><button type="button" id="gov664accept" hidden>قبول إدارة المؤسسة</button></div>'):'')+gov664oldSettings()
+ return (cloud663supported?panel('<h2>إدارة المؤسسة — V6.5.25</h2><p class="sub">إدارة المؤسسة مستقلة عن إدارة الاستضافة. نقل الإدارة لا ينقل ملكية Firebase ولا يغير البيانات المحلية. لا يوجد وصول سحابي للأسر في هذه المرحلة.</p><p id="gov664status" role="status"></p><p class="sub">معرّف الحساب: <span dir="ltr" id="gov664uid">—</span></p><div class="tools"><button type="button" id="gov664refresh" hidden>التحقق من صلاحية الإدارة</button><button type="button" id="gov664copy" hidden>نسخ معرّف الحساب</button><button type="button" id="gov664invite" hidden>طلب نقل الإدارة</button><button type="button" id="gov664cancel" hidden>إلغاء طلب النقل</button><button type="button" id="gov664accept" hidden>قبول إدارة المؤسسة</button></div>'):'')+gov664oldSettings()
 };
 document.addEventListener('click',e=>{
  const id=e.target.closest('button')?.id;
@@ -1986,7 +1986,7 @@ document.addEventListener('click',e=>{
 });
 
 
-/* V6.5.24 — institutional member registry; no cloud family synchronization. */
+/* V6.5.25 — institutional member registry; no cloud family synchronization. */
 let mem666loaded=false,mem666query='';
 let mem665rows=[],mem665self=null,mem665identity='',mem665busy=false,mem665message='سجّل الدخول ثم تحقق من صلاحيات الحساب.';
 const mem665roles={assistant:'مدير مساعد',accountant:'محاسب',researcher:'باحث',delegate:'مندوب'};
@@ -2087,12 +2087,12 @@ async function mem665save(uid,old,v){
  if(saved)await mem665load();return saved;
 }
 const mem665oldSettings=settings;
-settings=function(){return (cloud663supported?panel('<h2>حسابات المؤسسة والمندوبين — V6.5.24</h2><p class="sub">سجل الصلاحيات المؤسسية. لا يمنح وصولًا للأسر أو المال، ولا يقيد النسخة المحلية المستقلة. تحقق من صلاحية المدير قبل الإدارة.</p><p id="mem665status" role="status"></p><div class="tools"><button type="button" id="mem665load" hidden>تحديث سجل الحسابات</button><button type="button" id="mem665add" hidden>إضافة حساب / مندوب</button></div><input id="mem666search" placeholder="بحث بالاسم أو الحارة أو الدور" aria-label="بحث في الحسابات" hidden><div id="mem665body"></div>'):'')+mem665oldSettings()};
+settings=function(){return (cloud663supported?panel('<h2>حسابات المؤسسة والمندوبين — V6.5.25</h2><p class="sub">سجل الصلاحيات المؤسسية. لا يمنح وصولًا للأسر أو المال، ولا يقيد النسخة المحلية المستقلة. تحقق من صلاحية المدير قبل الإدارة.</p><p id="mem665status" role="status"></p><div class="tools"><button type="button" id="mem665load" hidden>تحديث سجل الحسابات</button><button type="button" id="mem665add" hidden>إضافة حساب / مندوب</button></div><input id="mem666search" placeholder="بحث بالاسم أو الحارة أو الدور" aria-label="بحث في الحسابات" hidden><div id="mem665body"></div>'):'')+mem665oldSettings()};
 document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='mem665load')mem665load();else if(id==='mem665add')mem665edit()});
 document.addEventListener('input',e=>{if(e.target.id==='mem666search'){mem666query=e.target.value;mem665paint()}});
 
 
-/* V6.5.24 — self-service membership requests and institution management. */
+/* V6.5.25 — self-service membership requests and institution management. */
 let req667rows=[],req667self=null,req667identity='',req667busy=false,req667message='سجّل الدخول بحساب Google أولًا.';
 function req667reset(){
  const uid=cloud663user?.uid||'';
@@ -2163,7 +2163,7 @@ settings=function(){return (cloud663supported?panel('<h2>طلبات الانضم
 document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='req667load')req667load();else if(id==='req667send')req667send()});
 
 
-/* V6.5.24 — unified institutional status and in-app refresh. */
+/* V6.5.25 — unified institutional status and in-app refresh. */
 let hub668busy=false,hub668last='',hub668account='';
 function hub668paint(){
  const uid=cloud663user?.uid||'';
@@ -2191,7 +2191,7 @@ settings=function(){return (cloud663supported?panel('<h2>مركز التحكم �
 document.addEventListener('click',e=>{if(e.target.closest('button')?.id==='hub668refresh')hub668refresh()});
 
 
-/* V6.5.24 — local differential readiness and synthetic cloud connection test. */
+/* V6.5.25 — local differential readiness and synthetic cloud connection test. */
 let sync669busy=false,sync669message='لم يتم اختبار المزامنة في هذه الجلسة.',sync669account='';
 function sync669paint(){
  const id=cloud663user?.uid||'';
@@ -2246,7 +2246,7 @@ const sync669oldRender=render;render=function(){sync669oldRender();if(view==='se
 document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='sync669diff')sync669diff();else if(id==='sync669probe')sync669probeForm()});
 
 
-/* V6.5.24 — annual research progress by neighborhood, based on local records. */
+/* V6.5.25 — annual research progress by neighborhood, based on local records. */
 function annual670summary(){
  const scope=db.exchange32?.field?.area||(isAgent()?agent:''), areas=db.areas.filter(a=>!scope||a.id===scope);
  const map=new Map(areas.map(a=>[a.id,{area:a.id,name:a.name,total:0,done:0,pending:0,closed:0,unknown:0}]));
@@ -2292,7 +2292,7 @@ document.addEventListener('click',e=>{
 });
 
 
-/* V6.5.24 — institutional progress submission and device diagnostics. */
+/* V6.5.25 — institutional progress submission and device diagnostics. */
 let progress671busy=false;
 function progress671can(){
  const m=mem665self;
@@ -2357,7 +2357,7 @@ async function progress671view(){
 }
 async function tech671check(){
  let storage='غير متاح';try{const e=await navigator.storage?.estimate?.();if(e&&Number.isFinite(e.usage)&&Number.isFinite(e.quota))storage=(e.usage/1048576).toFixed(1)+' / '+(e.quota/1048576).toFixed(0)+' MB (تقدير تخزين هذا الموقع)'}catch(e){}
- const rows=[['الإصدار','V6.5.24'],['الاتصال',navigator.onLine?'متصل بالشبكة — لا يثبت اتصال الخادم':'غير متصل'],['التخزين المحلي',storage],['حفظ قاعدة البيانات','IndexedDB مع سجل استرداد محلي'],['حساب Google',cloud663user?'مرتبط':'غير مرتبط'],['تحديث التطبيق',navigator.serviceWorker?.controller?'عامل الخدمة نشط':'لم يتم التحقق'],['خطة الاستضافة','Spark — راجع لوحة Firebase للحصة الفعلية']];
+ const rows=[['الإصدار','V6.5.25'],['الاتصال',navigator.onLine?'متصل بالشبكة — لا يثبت اتصال الخادم':'غير متصل'],['التخزين المحلي',storage],['حفظ قاعدة البيانات','IndexedDB مع سجل استرداد محلي'],['حساب Google',cloud663user?'مرتبط':'غير مرتبط'],['تحديث التطبيق',navigator.serviceWorker?.controller?'عامل الخدمة نشط':'لم يتم التحقق'],['خطة الاستضافة','Spark — راجع لوحة Firebase للحصة الفعلية']];
  modal('فحص الجهاز والتطبيق',table(['البند','الحالة'],rows.map(r=>r.map(esc)))+'<p class="notice">المساحة المعروضة محلية وليست استهلاك Firestore. لا يتضمن هذا الفحص بيانات الأسر أو كلمات المرور.</p>');
 }
 async function tech671update(){
@@ -2369,7 +2369,7 @@ settings=function(){return progress671panel()+panel('<h2>صيانة التطبي
 document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='progress671send')progress671send();else if(id==='progress671view')progress671view();else if(id==='tech671check')tech671check();else if(id==='tech671update')tech671update()});
 
 
-/* V6.5.24 — encrypted package transport (pilot). Existing offline package workflow remains intact. */
+/* V6.5.25 — encrypted package transport (pilot). Existing offline package workflow remains intact. */
 let parcel672busy=false;
 const parcel672limit=450000,parcel672max=12;
 function parcel672aad(uid,area,id,kind,dispatch){return new TextEncoder().encode(JSON.stringify(['amalona-parcel-1',uid,area,id,kind,dispatch]))}
@@ -2478,7 +2478,7 @@ settings=function(){return (cloud663supported?panel('<h2>صندوق الحزم �
 document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='parcel672send')parcel672sendForm();else if(id==='parcel672inbox')parcel672inboxForm()});
 
 
-/* V6.5.24 — direct encrypted transfer with a durable local outbox. */
+/* V6.5.25 — direct encrypted transfer with a durable local outbox. */
 let cloud673busy=false;
 function cloud673queue(d=db){return Array.isArray(d.cloud673outbox)?d.cloud673outbox:[]}
 function cloud673put(d,q){
@@ -2565,7 +2565,7 @@ settings=function(){return (cloud663supported?panel('<h2>الإرسال السح
 document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='cloud673direct')cloud673direct();else if(id==='cloud673outbox')cloud673outbox()});
 
 
-/* V6.5.24 — owner-managed cloud parcel storage. */
+/* V6.5.25 — owner-managed cloud parcel storage. */
 let storage674busy=false;
 function storage674eligible(d,area,local=db){
  if(!d||d.purgedAt||!x32id(d.id)||!x32id(d.dispatch)||!Number.isInteger(d.parts)||d.parts<1||d.parts>parcel672max||local.exchange32?.field)return false;
@@ -2627,7 +2627,124 @@ const storage674oldSettings=settings;
 settings=function(){return (cloud663supported?panel('<h2>إدارة التخزين السحابي</h2><p class="sub">فحص حجم الحزم وحذف محتوى الحزم المدمجة مع الاحتفاظ بسجلها. صلاحية مدير المؤسسة فقط.</p><div class="tools"><button type="button" id="storage674open">إدارة الحزم ومساحتها</button></div>'):'')+storage674oldSettings()};
 document.addEventListener('click',e=>{if(e.target.closest('button')?.id==='storage674open')storage674form()});
 
+
+/* V6.5.25 — compressed encrypted institution backups. */
+let backup675busy=false;
+const backup675max=50*1024*1024;
+const backup675aad=new TextEncoder().encode('amalona-backup-v1');
+async function backup675stream(bytes,mode){
+ const stream=new Blob([bytes]).stream().pipeThrough(mode==='compress'?new CompressionStream('gzip'):new DecompressionStream('gzip'));
+ const reader=stream.getReader(),parts=[];let size=0;
+ try{for(;;){const {value,done}=await reader.read();if(done)break;size+=value.byteLength;if(size>backup675max){await reader.cancel();throw Error('تجاوزت النسخة الحد المسموح');}parts.push(value)}}
+ finally{reader.releaseLock()}
+ const out=new Uint8Array(size);let offset=0;for(const p of parts){out.set(p,offset);offset+=p.byteLength}return out;
+}
+async function backup675seal(raw,password){
+ const original=new TextEncoder().encode(raw);
+ if(original.length>backup675max)throw Error('النسخة أكبر من الحد المسموح');
+ const zip=typeof CompressionStream==='function'&&typeof DecompressionStream==='function';
+ const data=zip?await backup675stream(original,'compress'):original;
+ const salt=crypto.getRandomValues(new Uint8Array(16)),iv=crypto.getRandomValues(new Uint8Array(12)),key=await x32key(password,salt);
+ const aad=new TextEncoder().encode('amalona-backup-v1:'+(zip?'gzip':'plain'));
+ const cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:aad},key,data);
+ return JSON.stringify({format:'amalona-backup-v1',compression:zip?'gzip':'plain',salt:x32b64(salt),iv:x32b64(iv),cipher:x32b64(new Uint8Array(cipher))});
+}
+async function backup675open(envelope,password){
+ if(typeof envelope!=='string'||envelope.length>Math.ceil((backup675max+32)*4/3)+4096)throw Error('حجم النسخة غير صالح');
+ const z=JSON.parse(envelope);if(z.format!=='amalona-backup-v1'||!['gzip','plain'].includes(z.compression)||typeof z.cipher!=='string'||typeof z.salt!=='string'||z.salt.length>64||typeof z.iv!=='string'||z.iv.length>64)throw Error('صيغة النسخة غير صالحة');
+ const salt=x32un(z.salt),iv=x32un(z.iv);if(salt.length!==16||iv.length!==12)throw Error('معلمات التشفير غير صالحة');
+ const key=await x32key(password,salt),aad=new TextEncoder().encode('amalona-backup-v1:'+z.compression);
+ let bytes;try{bytes=new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv,additionalData:aad},key,x32un(z.cipher)))}catch(e){throw Error('كلمة المرور غير صحيحة أو النسخة تالفة')}
+ if(z.compression==='gzip')bytes=await backup675stream(bytes,'decompress');
+ if(bytes.length>backup675max)throw Error('تجاوزت النسخة الحد المسموح');
+ return new TextDecoder('utf-8',{fatal:true}).decode(bytes);
+}
+function backup675scope(d){return d.exchange32?.field?.area||''}
+function backup675cloudAllowed(){return !!cloud663user&&mem665owner()&&!backup675scope(db)}
+function backup675validate(raw){
+ const obj=JSON.parse(raw);
+ if(!obj||obj.format!=='amalona-database-backup-v1'||!validDB(obj.database))throw Error('بنية النسخة الاحتياطية غير متوافقة');
+ const d=obj.database;
+ if(!d.cycles[String(d.year)]||Array.isArray(d.cycles)||Array.isArray(d.settings))throw Error('دورة البحث غير صالحة');
+ for(const key of ['areas','families','requests','staff']){
+ const ids=d[key].map(x=>x.id);if(ids.some(x=>typeof x!=='string'||!x.length)||new Set(ids).size!==ids.length)throw Error('معرفات مفقودة أو مكررة في '+key);
+ }
+ if(backup675scope(d)!==backup675scope(db)&&!(backup675scope(d)&&!db.families.length&&!db.areas.length&&!db.staff.length&&!backup675scope(db)))throw Error('لا تستبدل قاعدة المؤسسة بقاعدة مندوب أو العكس');
+ return obj;
+}
+function backup675password(){return x32password()+field('تأكيد كلمة المرور','<input type="password" name="repeat" minlength="12" required autocomplete="new-password">',true)}
+async function backup675reauth(who){
+ if(!backup675cloudAllowed()||cloud663user.uid!==who)throw Error('يتطلب صلاحية مدير المؤسسة');
+ const user=cloud663user,provider=new cloud663sdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+ await cloud663sdk.reauthenticateWithPopup(user,provider);await user.getIdToken(true);
+ if(!backup675cloudAllowed()||cloud663user.uid!==who||cloud663auth.currentUser?.uid!==who)throw Error('تغير الحساب');
+}
+async function backup675upload(envelope,who){
+ if(!backup675cloudAllowed()||cloud663user.uid!==who)throw Error('تغيرت الصلاحية');
+ const parts=cloud673split(envelope),ref=await gov664connect(),sdk=gov664sdk,p=sdk.doc(ref,'backups','latest'),generation=uid();
+ const batch=sdk.writeBatch(gov664db);batch.set(p,{generation,parts:parts.length,updatedAt:sdk.serverTimestamp(),updatedBy:who});
+ for(let i=0;i<parcel672max;i++){const doc=sdk.doc(p,'chunks',String(i).padStart(2,'0'));if(i<parts.length)batch.set(doc,{generation,cipher:parts[i]});else batch.delete(doc)}
+ await batch.commit();
+}
+async function backup675fetch(who){
+ if(!backup675cloudAllowed()||cloud663user.uid!==who)throw Error('تغيرت الصلاحية');
+ const ref=await gov664connect(),sdk=gov664sdk,p=sdk.doc(ref,'backups','latest'),snap=await sdk.getDocFromServer(p);
+ if(!snap.exists())throw Error('لا توجد نسخة سحابية');
+ const d=snap.data();if(!x32id(d.generation)||!Number.isInteger(d.parts)||d.parts<1||d.parts>parcel672max)throw Error('بيانات النسخة غير صالحة');
+ const chunks=await sdk.getDocsFromServer(sdk.collection(p,'chunks')),rows=chunks.docs.sort((a,b)=>a.id.localeCompare(b.id));
+ if(rows.length!==d.parts||rows.some((r,i)=>r.id!==String(i).padStart(2,'0')||r.data().generation!==d.generation||typeof r.data().cipher!=='string'||r.data().cipher.length>parcel672limit))throw Error('النسخة ناقصة أو تغيرت أثناء التنزيل؛ أعد المحاولة');
+ const again=await sdk.getDocFromServer(p);if(!again.exists()||again.data().generation!==d.generation||!backup675cloudAllowed()||cloud663user.uid!==who)throw Error('تغيرت النسخة أو الصلاحية');
+ return rows.map(r=>r.data().cipher).join('');
+}
+function backup675create(cloud=false){
+ if(backup675busy||cloud&&!backup675cloudAllowed())return;
+ const who=cloud663user?.uid;
+ modal(cloud?'حفظ أحدث نسخة احتياطية سحابية':'إنشاء نسخة احتياطية مشفرة',
+ '<p class="notice">اختر كلمة مرور قوية وفريدة واحفظها خارج التطبيق. لا يستطيع المبرمج استعادتها. '+(cloud?'سيتم استبدال النسخة السحابية السابقة فقط بعد نجاح عملية الكتابة، لذلك احتفظ بنسخة محلية مستقلة. تجريبي — بيانات افتراضية فقط.':'الملف مشفر؛ احتفظ به خارج هذا الجهاز.')+'</p>'+backup675password()+(cloud?'<label><input name="replace" type="checkbox" value="yes" required> أوافق على استبدال النسخة السحابية السابقة</label>':''),
+ async v=>{
+ if(backup675busy)return false;
+ if(String(v.password||'').length<12||v.password!==v.repeat||cloud&&v.replace!=='yes')throw Error('تحقق من كلمة المرور والتأكيد');
+ backup675busy=true;const save=document.getElementById('modalSave');if(save)save.disabled=true;
+ try{
+ if(cloud)await backup675reauth(who);
+ const raw=JSON.stringify({format:'amalona-database-backup-v1',created:now(),database:db});
+ const envelope=await backup675seal(raw,v.password);
+ if(cloud){await backup675upload(envelope,who);toast('تم تأكيد حفظ النسخة السحابية المشفرة')}
+ else {download('Amalona_encrypted_'+today()+'.amalonabackup',envelope,'application/octet-stream');toast('تم طلب حفظ النسخة المشفرة؛ تحقق من الملف')}
+ return true;
+ }catch(e){toast('لم تكتمل العملية: '+String(e.message||e));return false}
+ finally{backup675busy=false;if(save)save.disabled=false}
+ },cloud?'تشفير وحفظ سحابي':'تشفير وحفظ الملف');
+}
+function backup675restore(cloud=false){
+ if(backup675busy||cloud&&!backup675cloudAllowed())return;
+ const who=cloud663user?.uid;
+ modal(cloud?'استعادة أحدث نسخة سحابية':'استعادة نسخة مشفرة',
+ (cloud?'':field('ملف النسخة','<input type="file" id="backup675file" accept=".amalonabackup" required>',true))+x32password()+'<p class="notice">الاستعادة تستبدل قاعدة البيانات المحلية كاملة بعد المعاينة والتأكيد. لا تغير حساب Google أو صلاحيات الخادم.</p>',async v=>{
+ if(backup675busy)return false;
+ const file=cloud?null:document.getElementById('backup675file')?.files?.[0];
+ if(!cloud&&(!file||file.size>Math.ceil((backup675max+32)*4/3)+4096))throw Error('اختر ملف نسخة صالحًا');
+ backup675busy=true;const save=document.getElementById('modalSave');if(save)save.disabled=true;
+ try{
+ if(cloud)await backup675reauth(who);
+ const env=cloud?await backup675fetch(who):await file.text(),obj=backup675validate(await backup675open(env,v.password));
+ if(cloud&&(backup675scope(obj.database)||cloud663user?.uid!==who||!backup675cloudAllowed()))throw Error('نسخة أو صلاحية غير مناسبة');
+ const before=JSON.stringify(db),d=obj.database;
+ if(cloud673queue().length)throw Error('عالج الحزم المعلقة في صندوق الصادر قبل الاستعادة');
+ modal('معاينة النسخة قبل الاستعادة',table(['البيان','القيمة'],[['تاريخ النسخة',obj.created||'—'],['المؤسسة',d.settings.name],['السنة',d.year],['الأسر',d.families.length],['الحارات',d.areas.length],['النطاق',backup675scope(d)||'قاعدة مؤسسة']].map(r=>r.map(esc)))+'<p class="notice">احفظ نسخة احتياطية من قاعدة الجهاز الحالية أولًا. لا يمكن التراجع عن الاستبدال دون نسخة سليمة.</p><label><input name="confirm" type="checkbox" value="yes" required> تحققت من النسخة وأحتفظ بنسخة من البيانات الحالية</label>',x=>{
+ if(x.confirm!=='yes'||JSON.stringify(db)!==before||cloud&&(cloud663user?.uid!==who||!backup675cloudAllowed()))throw Error('تغيرت البيانات أو الصلاحية؛ أعد المعاينة');
+ x32save(migrateLegacy(clone(d)));loadError='';view='dashboard';filters={};close();render();toast('تمت استعادة النسخة المحلية');return false;
+ },'استعادة واستبدال البيانات');
+ return false;
+ }catch(e){toast('تعذر فتح النسخة: '+String(e.message||e));return false}
+ finally{backup675busy=false;if(save)save.disabled=false}
+ },'فتح ومعاينة');
+}
+const backup675oldSettings=settings;
+settings=function(){return panel('<h2>مركز النسخ الاحتياطي المشفر</h2><p class="sub">نسخ محلية محمية بكلمة مرور. النسخة السحابية أحدث نسخة واحدة فقط للمدير، وتخضع لحد حجم الحزم.</p><div class="tools"><button type="button" id="backup675local">حفظ نسخة مشفرة</button><button type="button" id="backup675restore">استعادة نسخة مشفرة</button>'+(cloud663supported?'<button type="button" id="backup675cloud">حفظ نسخة سحابية</button><button type="button" id="backup675fetch">استعادة النسخة السحابية</button>':'')+'</div>')+backup675oldSettings()};
+document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='backup675local')backup675create();else if(id==='backup675restore')backup675restore();else if(id==='backup675cloud'){if(backup675cloudAllowed())backup675create(true);else toast('تحقق من صلاحية مدير المؤسسة أولًا')}else if(id==='backup675fetch'){if(backup675cloudAllowed())backup675restore(true);else toast('تحقق من صلاحية مدير المؤسسة أولًا')}});
+
 $('#roleBtn').onclick=null;$('#roleBtn').disabled=true;
 (async()=>{try{await window.AmalonaWeb.init();let raw=window.AmalonaNative.load();if(raw){let d=JSON.parse(raw);if(!validDB(d))throw Error('بيانات غير صالحة');db=migrateLegacy(d)}else{db=blank();if(!persist())throw Error('تعذر إنشاء قاعدة محلية')}}catch(e){document.body.innerHTML='<main style="padding:24px;direction:rtl"><h2>تعذر فتح قاعدة البيانات</h2><p>لم يتم استبدال البيانات أو إنشاء قاعدة بديلة. أعد فتح التطبيق أو اطلب دعمًا فنيًا.</p></main>';document.querySelector('main p').textContent+=' '+String(e.message||e);return}
-view='dashboard';role='admin';agent='';document.body.classList.remove('a41waiting');document.querySelector('header').removeAttribute('inert');document.querySelector('.layout').removeAttribute('inert');document.querySelector('.appfoot').textContent='آمالنا • V6.5.24 • Universal PWA';$('#sidebar .notice').textContent='تشغيل محلي مستقل — IndexedDB دون تشفير.';const b=document.createElement('button');b.type='button';b.textContent='تثبيت آمالنا';b.onclick=window.u6install;$('#sidebar').append(b);const status=document.createElement('div');status.id='u6storage';status.className='notice';status.hidden=true;status.style.cssText='position:fixed;bottom:85px;left:8px;right:8px;z-index:100';document.body.append(status);render();window.u6offline().then(ok=>{if(ok)toast('آمالنا جاهز للعمل دون إنترنت');else toast('التشغيل دون إنترنت غير متاح في هذا المتصفح')}).catch(()=>toast('تعذر تجهيز العمل دون إنترنت؛ تحقق من الاتصال وأعد الفتح'));})();
+view='dashboard';role='admin';agent='';document.body.classList.remove('a41waiting');document.querySelector('header').removeAttribute('inert');document.querySelector('.layout').removeAttribute('inert');document.querySelector('.appfoot').textContent='آمالنا • V6.5.25 • Universal PWA';$('#sidebar .notice').textContent='تشغيل محلي مستقل — IndexedDB دون تشفير.';const b=document.createElement('button');b.type='button';b.textContent='تثبيت آمالنا';b.onclick=window.u6install;$('#sidebar').append(b);const status=document.createElement('div');status.id='u6storage';status.className='notice';status.hidden=true;status.style.cssText='position:fixed;bottom:85px;left:8px;right:8px;z-index:100';document.body.append(status);render();window.u6offline().then(ok=>{if(ok)toast('آمالنا جاهز للعمل دون إنترنت');else toast('التشغيل دون إنترنت غير متاح في هذا المتصفح')}).catch(()=>toast('تعذر تجهيز العمل دون إنترنت؛ تحقق من الاتصال وأعد الفتح'));})();
 </script></body></html>
