@@ -2087,7 +2087,7 @@ async function mem665save(uid,old,v){
    if(current.exists()!==!!old||(old&&current.data().revision!==old.revision))throw Error('changed');
    tx.set(member,{name:v.name,role:v.role,areaId:v.areaId,active:v.active,permissions:v.permissions,startsAt:sdk.Timestamp.fromMillis(Date.parse(v.start+'T00:00:00+03:00')),endsAt:sdk.Timestamp.fromMillis(Date.parse(v.end+'T00:00:00+03:00')+86400000),revision:(old?.revision||0)+1,updatedAt:sdk.serverTimestamp(),updatedBy:user.uid});
   });
-  saved=true;mem665message='تم حفظ الحساب على الخادم.';
+  saved=true;mem665message='تم حفظ الحساب على الخادم.';v7AuditConfirm(old?'تعديل حساب مؤسسي':'اعتماد حساب مؤسسي',v.role+' — '+(v.active?'مفعّل':'موقوف'));
  }catch(e){mem665message='لم يتم تأكيد الحفظ؛ تحقق من الصلاحيات وحدّث القائمة.'}
  finally{mem665busy=false;mem665paint()}
  if(saved)await mem665load();return saved;
@@ -2128,13 +2128,13 @@ function req667paint(){
 const req667oldPaint=mem665paint;mem665paint=function(){req667oldPaint();req667paint()};
 async function req667load(){
  if(!cloud663user||req667busy)return;
- const uid=cloud663user.uid;req667busy=true;req667rows=[];req667self=null;req667message='جارٍ تحديث الطلبات…';req667paint();
+ const uid=cloud663user.uid;req667busy=true;v7ReqConfirmedAt=0;req667rows=[];req667self=null;req667message='جارٍ تحديث الطلبات…';req667paint();
  try{
   const ref=await gov664connect(),sdk=gov664sdk;
   if(mem665owner()){
    const snap=await sdk.getDocsFromServer(sdk.collection(ref,'requests'));
    if(cloud663user?.uid!==uid)return;
-   req667rows=snap.docs.map(x=>({...x.data(),uid:x.id}));req667message='طلبات بانتظار الاعتماد: '+(mem666loaded?req667rows.filter(x=>!mem665rows.some(m=>m.uid===x.uid)).length:'حدّث سجل الحسابات');
+   req667rows=snap.docs.map(x=>({...x.data(),uid:x.id}));v7ReqConfirmedAt=Date.now();req667message='طلبات بانتظار الاعتماد: '+(mem666loaded?req667rows.filter(x=>!mem665rows.some(m=>m.uid===x.uid)).length:'حدّث سجل الحسابات');
   }else{
    const snap=await sdk.getDocFromServer(sdk.doc(ref,'requests',uid));
    if(cloud663user?.uid!==uid)return;
@@ -2741,6 +2741,7 @@ function backup675create(cloud=false){
  },cloud?'تشفير وحفظ سحابي':'تشفير وحفظ الملف');
 }
 function backup675restore(cloud=false){
+ if(db.exchange32?.field?.v7Access){toast('استعادة حزمة المندوب المؤسسية من الإدارة فقط');return}
  if(backup675busy||cloud&&!backup675cloudAllowed())return;
  const who=cloud663user?.uid;
  modal(cloud?'استعادة أحدث نسخة سحابية':'استعادة نسخة مشفرة',
@@ -2944,6 +2945,84 @@ document.addEventListener('submit',e=>{if(!v7AccessState().ok){e.preventDefault(
 document.addEventListener('click',e=>{if(!v7AccessState().ok&&!e.target.closest('#main')){e.preventDefault();e.stopImmediatePropagation();v7AccessTick()}},true);
 setInterval(()=>{if(db?.exchange32?.field?.v7Access)v7AccessTick()},15000);
 document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')v7AccessTick()});
+
+/* V7 candidate: unified administration, local audit and verified backup reminders. */
+const v7Groups=[
+ ['identity','الحسابات وإدارة المؤسسة',/مركز التحكم المؤسسي|الربط المؤسسي|إدارة المؤسسة|حسابات المؤسسة|طلبات الانضمام/],
+ ['transfer','المزامنة وتبادل البيانات',/المزامنة|صندوق الحزم|الإرسال السحابي|الاتصال واستئناف|متابعة الإنجاز|إدارة التخزين السحابي/],
+ ['protection','الحماية والنسخ الاحتياطي',/حماية|النسخ الاحتياطي|التخزين المحلي|سلامة مساحة العمل|تذكير النسخ/],
+ ['configuration','إعدادات المؤسسة والبيانات',/هوية المؤسسة|الموقّعين|القوائم والتصنيفات|ملفات البيانات|إعداد بيئة العمل/],
+ ['audit','الرقابة وسجل العمليات',/سجل العمليات|السجل الرقابي/],
+ ['support','الصيانة والدعم والتحديثات',/صيانة التطبيق|الدعم الفني|حول التطبيق/]
+];
+let v7GroupOpen='identity',v7ReqConfirmedAt=0;
+function v7GroupSettings(){
+ const main=$('#main');if(!main||view!=='settings'||!v7AccessState().ok)return;
+ const sections=[...main.children].filter(n=>n.matches('section.panel'));
+ if(!sections.length)return;
+ const groups=new Map(v7Groups.map(g=>[g[0],[]]));
+ for(const p of sections){const title=p.querySelector('h2')?.textContent||'';const g=v7Groups.find(x=>x[2].test(title));if(g)groups.get(g[0]).push(p)}
+ const host=document.createElement('section');host.className='panel no-print';host.id='v7AdminNav';host.innerHTML='<h2>مركز الإدارة والإعدادات</h2><p class="sub">اختر القسم المطلوب؛ جميع الأدوات في مكان واحد.</p><div class="tools"></div>';
+ const tools=host.querySelector('.tools'),managed=!!db.exchange32?.field?.v7Access;
+ const allowed=key=>!managed||['identity','transfer','protection','support'].includes(key);
+ if(!allowed(v7GroupOpen)||!groups.get(v7GroupOpen)?.length)v7GroupOpen=v7Groups.find(g=>allowed(g[0])&&groups.get(g[0]).length)?.[0]||'identity';
+ for(const [key,label] of v7Groups){
+  const list=groups.get(key);if(!list.length||!allowed(key))continue;
+  const b=document.createElement('button');b.type='button';b.textContent=label;b.dataset.v7group=key;tools.append(b);
+  for(const p of list)p.dataset.v7groupPanel=key;
+ }
+ const show=()=>{for(const b of tools.querySelectorAll('button')){const selected=b.dataset.v7group===v7GroupOpen;b.classList.toggle('primary',selected);b.setAttribute('aria-pressed',String(selected))}
+  for(const [key,list] of groups)for(const p of list)p.hidden=key!==v7GroupOpen||!allowed(key)};
+ tools.addEventListener('click',e=>{const b=e.target.closest('[data-v7group]');if(!b)return;v7GroupOpen=b.dataset.v7group;show()});
+ sections[0].before(host);show();
+ if(managed)for(const b of main.querySelectorAll('[data-act="restoreBackup"],[data-act="resetEmpty"],[data-act="resetDemo"],#backup675restore,#backup675fetch,#native678restore,#storage674open,[data-act="backup"]'))b.hidden=true;
+}
+function v7BackupKey(){return 'amalona.v7.backup.'+(db.exchange32?.field?.id||'institution')}
+function v7BackupPref(){try{const x=JSON.parse(localStorage.getItem(v7BackupKey())||'{}');return {days:[1,7,14,30].includes(x.days)?x.days:7,confirmed:Number.isFinite(x.confirmed)?x.confirmed:0}}catch{return {days:7,confirmed:0}}}
+function v7BackupDue(){const x=v7BackupPref(),t=Date.now();return !x.confirmed||x.confirmed>t||t-x.confirmed>=x.days*86400000}
+function v7BackupPanel(){
+ const x=v7BackupPref();
+ return panel('<h2>تذكير النسخ الاحتياطي</h2><p class="sub">'+(x.confirmed?'آخر تأكيد يدوي: '+esc(new Date(x.confirmed).toLocaleString('ar-YE')):'لم تؤكد حفظ نسخة خارج الجهاز بعد.')+'</p><p class="sub">التذكير لا ينشئ نسخة ولا يحفظ كلمة المرور؛ احفظ نسخة مشفرة ثم تحقق منها خارج الجهاز.</p><div class="fields">'+field('تكرار التذكير','<select id="v7BackupDays">'+[1,7,14,30].map(d=>'<option value="'+d+'" '+(x.days===d?'selected':'')+'>'+d+' يوم</option>').join('')+'</select>')+'</div><div class="tools"><button type="button" id="v7BackupMake">إنشاء نسخة مشفرة</button><button type="button" id="v7BackupConfirm">تأكيد حفظ نسخة سليمة خارج الجهاز</button></div>');
+}
+function v7SaveBackupPref(p){try{localStorage.setItem(v7BackupKey(),JSON.stringify(p));return true}catch{toast('تعذر حفظ التذكير');return false}}
+function v7AuditRows(q='',from='',to=''){
+ const search=q.trim().toLowerCase();
+ return (db.logs||[]).filter(x=>{const date=String(x.date||'').slice(0,10);return (!from||date>=from)&&(!to||date<=to)&&(!search||[x.actor,x.action,x.detail].some(v=>String(v||'').toLowerCase().includes(search)))});
+}
+let v7AuditFilter={q:'',from:'',to:''};
+function v7AuditOpen(){
+ if(db.exchange32?.field)return;
+ const f=v7AuditFilter,rows=v7AuditRows(f.q,f.from,f.to);
+ modal('السجل الرقابي المحلي','<p class="sub">يعرض العمليات المسجلة على هذا الجهاز، وليس سجل تدقيق مركزيًا أو غير قابل للتعديل.</p><div class="fields">'+field('بحث',inp('q',f.q))+field('من',inp('from',f.from,'date'))+field('إلى',inp('to',f.to,'date'))+'</div><p class="sub">عدد النتائج: '+rows.length+' — تعرض أول 100 نتيجة.</p>'+table(['التاريخ','المستخدم','العملية','التفاصيل'],rows.slice(0,100).map(x=>[esc(String(x.date||'').slice(0,16).replace('T',' ')),esc(x.actor),esc(x.action),esc(x.detail)]))+'<div class="tools"><button type="button" id="v7AuditExport">تصدير نتائج البحث CSV</button></div>',v=>{if(v.from&&v.to&&v.from>v.to)throw Error('تحقق من الفترة');v7AuditFilter={q:String(v.q||''),from:v.from||'',to:v.to||''};v7AuditOpen();return false},'تطبيق البحث');
+}
+function v7AuditConfirm(action,detail=''){
+ if(db.exchange32?.field)return;
+ const before=Array.isArray(db.logs)?db.logs.slice():[];
+ try{log(action,detail);if(!persist())db.logs=before}catch{db.logs=before}
+}
+const v7ManagementSettings=settings;
+settings=function(){return v7BackupPanel()+(!db.exchange32?.field?panel('<h2>السجل الرقابي المحلي</h2><p class="sub">بحث حسب التاريخ والمستخدم والعملية، وتصدير عند الحاجة.</p><div class="tools"><button type="button" id="v7AuditOpen">فتح سجل العمليات</button></div>'):'')+v7ManagementSettings()};
+function v7NoticePanel(){
+ const verified=mem665owner()&&mem666loaded&&v7ReqConfirmedAt>0;
+ const pending=verified?req667rows.filter(x=>!mem665rows.some(m=>m.uid===x.uid)).length:null;
+ const count=cloud673queue().filter(q=>q.sender===cloud663user?.uid).length;
+ return panel('<h2>متابعة المؤسسة</h2><div class="grid">'+stat('طلبات الانضمام',pending===null?'—':pending,verified?'آخر قراءة ناجحة من الخادم':'حدّث الحسابات والطلبات')+stat('الحزم المعلقة',count,'لحسابك الحالي')+stat('النسخ الاحتياطي',v7BackupDue()?'مستحق':'مؤكد','حسب تأكيدك على هذا الجهاز')+'</div><div class="tools"><button type="button" id="v7NoticeAccounts">الحسابات والطلبات</button><button type="button" id="v7NoticeTransfer">تبادل البيانات</button><button type="button" id="v7NoticeProtection">الحماية والنسخ</button></div>');
+}
+const v7ManagementNotifications=a36notifications;a36notifications=function(){return v7NoticePanel()+v7ManagementNotifications()};
+const v7ManagementRender=render;render=function(){v7ManagementRender();if(view==='settings')v7GroupSettings()};
+const v7ManagementAction=doAction;doAction=function(a,id){
+ if(db.exchange32?.field?.v7Access&&['restoreBackup','resetEmpty','resetDemo','backup','z35rollback'].includes(a))throw Error('هذه العملية غير متاحة في حزمة المندوب المؤسسية');
+ return v7ManagementAction(a,id)
+};
+document.addEventListener('change',e=>{if(e.target.id==='v7BackupDays'){const days=Number(e.target.value);if([1,7,14,30].includes(days))v7SaveBackupPref({...v7BackupPref(),days})}});
+document.addEventListener('click',e=>{
+ const id=e.target.closest('button')?.id;
+ if(id==='v7BackupMake')backup675create(false);
+ else if(id==='v7BackupConfirm'){if(confirm('هل تحققت من وجود النسخة المشفرة وسلامة حفظها خارج الجهاز؟')&&v7SaveBackupPref({...v7BackupPref(),confirmed:Date.now()})){render();toast('تم تسجيل تأكيدك')}}
+ else if(id==='v7AuditOpen')v7AuditOpen();
+ else if(id==='v7AuditExport'&&!db.exchange32?.field){if(confirm('قد يتضمن سجل العمليات بيانات شخصية. احفظ الملف في مكان آمن.'))download('Amalona_audit_'+today()+'.csv',csv(['التاريخ','المستخدم','العملية','التفاصيل'],v7AuditRows(v7AuditFilter.q,v7AuditFilter.from,v7AuditFilter.to).map(x=>[x.date,x.actor,x.action,x.detail].map(v=>/^[\s]*[=+\-@]/.test(String(v||''))?"'"+v:v))),'text/csv;charset=utf-8')}
+ else if(['v7NoticeAccounts','v7NoticeTransfer','v7NoticeProtection'].includes(id)){v7GroupOpen={v7NoticeAccounts:'identity',v7NoticeTransfer:'transfer',v7NoticeProtection:'protection'}[id];view='settings';filters={};render()}
+});
 
 $('#roleBtn').onclick=null;$('#roleBtn').disabled=true;
 (async()=>{try{await window.AmalonaWeb.init();let raw=window.AmalonaNative.load();if(raw){let d=JSON.parse(raw);if(!validDB(d))throw Error('بيانات غير صالحة');db=migrateLegacy(d)}else{db=blank();if(!persist())throw Error('تعذر إنشاء قاعدة محلية')}}catch(e){document.body.innerHTML='<main style="padding:24px;direction:rtl"><h2>تعذر فتح قاعدة البيانات</h2><p>لم يتم استبدال البيانات أو إنشاء قاعدة بديلة. أعد فتح التطبيق أو اطلب دعمًا فنيًا.</p></main>';document.querySelector('main p').textContent+=' '+String(e.message||e);return}
