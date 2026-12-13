@@ -14,11 +14,18 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.32'));
+ await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.33'));
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
  assert.equal(await page.locator('#ent682period').count(),1);
+ assert.equal(await page.locator('#sync683resume').count(),1);
+ assert.equal(await page.evaluate(()=>sync683enabled({settings:{}})),false);
+ assert.equal(await page.evaluate(()=>sync683eligible({sender:'a',kind:'return',encrypted:'test'},'b')),false);
+ assert.equal(await page.evaluate(()=>sync683eligible({sender:'a',kind:'return',encrypted:'test'},'a')),true);
+ assert.equal(await page.evaluate(()=>sync683sameBackup('old','new')),false);
+ assert.equal(await page.evaluate(()=>sync683sameBackup(null,null)),true);
+ assert.equal(await page.evaluate(()=>sync683sameBackup(undefined,undefined)),false);
  assert.equal(await page.locator('#ent682audit').count(),1);
  assert.equal(await page.evaluate(()=>ent682due({settings:{}},1000)),true);
  assert.equal(await page.evaluate(()=>ent682due({settings:{backup682days:7,backup682confirmed:'2026-12-01T00:00:00Z'}},Date.parse('2026-12-02T00:00:00Z'))),false);
@@ -36,7 +43,7 @@ async function main(){
  assert.equal(await page.locator('[data-act="resetEmpty"]:visible').count(),0);
  await page.evaluate(()=>{db=blank();db.settings.name='Synthetic persistence test';if(!persist())throw Error('save failed')});
  await page.evaluate(()=>window.AmalonaWeb.flush());
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.32'));
+ await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.33'));
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
  await page.evaluate(async()=>{
