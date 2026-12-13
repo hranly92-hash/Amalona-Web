@@ -14,10 +14,17 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.31'));
+ await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.32'));
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
+ assert.equal(await page.locator('#ent682period').count(),1);
+ assert.equal(await page.locator('#ent682audit').count(),1);
+ assert.equal(await page.evaluate(()=>ent682due({settings:{}},1000)),true);
+ assert.equal(await page.evaluate(()=>ent682due({settings:{backup682days:7,backup682confirmed:'2026-12-01T00:00:00Z'}},Date.parse('2026-12-02T00:00:00Z'))),false);
+ assert.equal(await page.evaluate(()=>ent682restoreAllowed({exchange32:{field:{area:'a',id:'p'}}},{exchange32:{field:{area:'b',id:'p'}}})),false);
+ assert.equal(await page.evaluate(()=>ent682restoreAllowed({exchange32:{field:{area:'a',id:'p'}}},{})),false);
+ assert.equal(await page.evaluate(()=>ent682restoreAllowed({exchange32:{field:{area:'a',id:'p'}}},{exchange32:{field:{area:'a',id:'p'}}})),true);
  assert.equal(await page.evaluate(()=>local677actionAllowed('resetDemo')),true);
  // Simulate a local synthetic delegate workspace. No network or actual data.
  await page.evaluate(()=>{db.exchange32={field:{id:'p1',area:'a1',base:{},created:'2026-12-13',exported:false},dispatches:[],receipts:[]};db.cloud673outbox=[{id:'r1'}];view='staff';render()});
@@ -29,7 +36,7 @@ async function main(){
  assert.equal(await page.locator('[data-act="resetEmpty"]:visible').count(),0);
  await page.evaluate(()=>{db=blank();db.settings.name='Synthetic persistence test';if(!persist())throw Error('save failed')});
  await page.evaluate(()=>window.AmalonaWeb.flush());
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.31'));
+ await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.32'));
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
  await page.evaluate(async()=>{

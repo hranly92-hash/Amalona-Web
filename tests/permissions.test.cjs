@@ -57,6 +57,25 @@ async function main(){
  await assertFails(getDoc(probe(bob)));
  await assertSucceeds(setDoc(member(owner,'bob'),{...newMember,startsAt:Timestamp.fromMillis(t-172800000),endsAt:Timestamp.fromMillis(t-86400000),revision:3}));
  await assertFails(getDoc(probe(bob)));
+ const bulletin=db=>doc(db,'institution/governance/bulletins/current');
+ const notice={kind:'notice',title:'Synthetic',body:'Test only',active:true,revision:1,updatedAt:serverTimestamp(),updatedBy:'owner'};
+ await assertFails(setDoc(bulletin(alice),notice));
+ await assertFails(setDoc(bulletin(staleOwner),notice));
+ await assertSucceeds(setDoc(bulletin(owner),notice));
+ await assertSucceeds(getDoc(bulletin(alice)));
+ await assertFails(getDoc(bulletin(bob)));
+ await assertFails(getDoc(bulletin(eve)));
+ await assertFails(setDoc(bulletin(owner),{...notice,revision:3}));
+ await assertSucceeds(setDoc(bulletin(owner),{...notice,kind:'update',revision:2}));
+ const audit=db=>doc(db,'institution/governance/accountAudit/alice_3');
+ const event={memberUid:'alice',revision:3,action:'update',actor:'owner',at:serverTimestamp()};
+ await assertFails(setDoc(audit(owner),event));
+ const auditBatch=writeBatch(owner);auditBatch.set(member(owner),{...base,permissions,revision:3});auditBatch.set(audit(owner),event);
+ await assertSucceeds(auditBatch.commit());
+ await assertSucceeds(getDoc(audit(owner)));
+ await assertFails(getDoc(audit(alice)));
+ await assertFails(setDoc(audit(owner),event));
+ console.log('AMALONA BULLETIN AND ATOMIC ACCOUNT AUDIT PASSED');
  console.log('AMALONA VERIFIED JOIN REQUEST AND REVOCATION PASSED');
  console.log('AMALONA GRANULAR CLOUD PERMISSIONS PASSED');
  }finally{await env.cleanup()}

@@ -224,6 +224,44 @@ service cloud.firestore {
           getAfter(backupPath()).data.updatedBy == request.auth.uid;
       }
     }
+
+    // Single bounded bulletin; only active verified institutional members can read.
+    function activeMember() {
+      let m = get(/databases/$(database)/documents/institution/governance/members/$(request.auth.uid)).data;
+      return m.active == true && request.time >= m.startsAt && request.time < m.endsAt;
+    }
+    match /institution/governance/bulletins/{id} {
+      function validBulletin() {
+        let d = request.resource.data;
+        return id == 'current' && d.keys().hasAll(['kind','title','body','active','revision','updatedAt','updatedBy']) &&
+          d.keys().hasOnly(['kind','title','body','active','revision','updatedAt','updatedBy']) &&
+          d.kind in ['notice','update'] && d.title is string && d.title.size() > 0 && d.title.size() <= 100 &&
+          d.body is string && d.body.size() > 0 && d.body.size() <= 500 && d.active is bool &&
+          d.revision is int && d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+      }
+      allow get: if id == 'current' && verified() && (owner() || activeMember());
+      allow list, delete: if false;
+      allow create: if owner() && recent() && validBulletin() && request.resource.data.revision == 1;
+      allow update: if owner() && recent() && validBulletin() && request.resource.data.revision == resource.data.revision + 1;
+    }
+    // Account audit entries are coupled to the same atomic member write; legacy clients can still edit accounts.
+    match /institution/governance/accountAudit/{event} {
+      function memberPath() { return /databases/$(database)/documents/institution/governance/members/$(request.resource.data.memberUid); }
+      function validAudit() {
+        let d = request.resource.data;
+        let m = getAfter(memberPath()).data;
+        return d.keys().hasAll(['memberUid','revision','action','actor','at']) &&
+          d.keys().hasOnly(['memberUid','revision','action','actor','at']) &&
+          d.memberUid is string && d.memberUid.size() > 0 && d.memberUid.size() <= 128 &&
+          d.revision is int && d.revision == m.revision && m.updatedAt == request.time &&
+          m.updatedBy == request.auth.uid && d.actor == request.auth.uid && d.at == request.time &&
+          ((!exists(memberPath()) && d.action == 'create' && d.revision == 1) ||
+           (exists(memberPath()) && d.action == 'update' && d.revision == get(memberPath()).data.revision + 1));
+      }
+      allow get, list: if owner();
+      allow create: if owner() && recent() && validAudit();
+      allow update, delete: if false;
+    }
     // No direct access to family, aid or finance collections.
     match /{document=**} { allow read, write: if false; }
   }
