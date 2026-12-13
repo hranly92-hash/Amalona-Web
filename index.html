@@ -1723,7 +1723,7 @@ const h658action=doAction;doAction=function(a,id){if(a==='h658center')return h65
 
 
 /* V6.5.12 — developer identity and user-initiated support. */
-const SUPPORT659={name:'أ/ علي هران',phone:'775254590',intl:'+967775254590',version:'6.5.19',year:'2026',updates:'https://github.com/hranly92-hash/Amalona-Android/actions'};
+const SUPPORT659={name:'أ/ علي هران',phone:'775254590',intl:'+967775254590',version:'6.5.21',year:'2026',updates:'https://github.com/hranly92-hash/Amalona-Android/actions'};
 function s659credit(){return '<section class="panel s659credit no-print"><b>آمالنا</b><small>نظام إدارة المؤسسات الاجتماعية والتنموية</small><span>إعداد وبرمجة '+esc(SUPPORT659.name)+'</span><span dir="ltr">'+esc(SUPPORT659.phone)+'</span><small>حقوق البرمجة والتطوير © '+SUPPORT659.year+' — الإصدار V'+SUPPORT659.version+'</small>'+btn('الدعم الفني والتواصل','s659support','','small')+'</section>'}
 function s659support(){return heading('الدعم الفني','إعداد وبرمجة وتطوير النظام')+panel('<div class="s659profile"><div class="s659avatar" aria-hidden="true">'+u63icon('phone')+'</div><h2>'+esc(SUPPORT659.name)+'</h2><p>إعداد وبرمجة آمالنا</p><b dir="ltr">'+esc(SUPPORT659.phone)+'</b></div><div class="s659actions">'+btn('التواصل عبر واتساب','s659wa','','green')+btn('اتصال بالمبرمج','s659call')+btn('إرسال رسالة نصية SMS','s659sms')+btn('نسخ رقم الجوال','s659copy')+btn('الإبلاغ عن مشكلة','s659bug')+btn('إرسال مقترح تطوير','s659idea')+btn('صفحة التحديثات','s659updates')+btn('حول التطبيق','s659about')+'</div><p class="sub">لا تُرسل أي بيانات تلقائيًا. يفتح التطبيق وسيلة التواصل لتراجع الرسالة وترسلها بنفسك. لا ترفق بيانات الأسر أو أرقامها أو وثائقها.</p><p class="sub">صفحة التحديثات تتطلب الإنترنت وقد تتطلب تسجيل الدخول إلى GitHub؛ يمكنك طلب النسخة من المبرمج عبر واتساب.</p>');
 }
@@ -1896,7 +1896,7 @@ async function cloud663logout(){
 }
 const cloud663oldSettings=settings;
 settings=function(){
- return (cloud663supported?panel('<h2>الربط المؤسسي — Firebase (تجريبي V6.5.20)</h2><p class="sub">اختبار حساب Google فقط؛ لا تتم مزامنة أو قراءة أو رفع بيانات الأسر. تسجيل الدخول لا يمنح صلاحية إدارة المؤسسة.</p><p id="cloud663status" role="status"></p><div class="tools"><button type="button" id="cloud663prepare" class="primary">تهيئة الاتصال</button><button type="button" id="cloud663login" hidden>الدخول باستخدام Google</button><button type="button" id="cloud663logout" hidden>فصل الحساب السحابي</button></div>'):'')+cloud663oldSettings()
+ return (cloud663supported?panel('<h2>الربط المؤسسي — Firebase (تجريبي V6.5.21)</h2><p class="sub">اختبار حساب Google فقط؛ لا تتم مزامنة أو قراءة أو رفع بيانات الأسر. تسجيل الدخول لا يمنح صلاحية إدارة المؤسسة.</p><p id="cloud663status" role="status"></p><div class="tools"><button type="button" id="cloud663prepare" class="primary">تهيئة الاتصال</button><button type="button" id="cloud663login" hidden>الدخول باستخدام Google</button><button type="button" id="cloud663logout" hidden>فصل الحساب السحابي</button></div>'):'')+cloud663oldSettings()
 };
 const cloud663oldRender=render;
 render=function(){cloud663oldRender();if(cloud663supported&&view==='settings')cloud663paint()};
@@ -1974,7 +1974,7 @@ async function gov664change(action,selectedTarget=''){
 }
 const gov664oldSettings=settings;
 settings=function(){
- return (cloud663supported?panel('<h2>إدارة المؤسسة — V6.5.20</h2><p class="sub">إدارة المؤسسة مستقلة عن إدارة الاستضافة. نقل الإدارة لا ينقل ملكية Firebase ولا يغير البيانات المحلية. لا يوجد وصول سحابي للأسر في هذه المرحلة.</p><p id="gov664status" role="status"></p><p class="sub">معرّف الحساب: <span dir="ltr" id="gov664uid">—</span></p><div class="tools"><button type="button" id="gov664refresh" hidden>التحقق من صلاحية الإدارة</button><button type="button" id="gov664copy" hidden>نسخ معرّف الحساب</button><button type="button" id="gov664invite" hidden>طلب نقل الإدارة</button><button type="button" id="gov664cancel" hidden>إلغاء طلب النقل</button><button type="button" id="gov664accept" hidden>قبول إدارة المؤسسة</button></div>'):'')+gov664oldSettings()
+ return (cloud663supported?panel('<h2>إدارة المؤسسة — V6.5.21</h2><p class="sub">إدارة المؤسسة مستقلة عن إدارة الاستضافة. نقل الإدارة لا ينقل ملكية Firebase ولا يغير البيانات المحلية. لا يوجد وصول سحابي للأسر في هذه المرحلة.</p><p id="gov664status" role="status"></p><p class="sub">معرّف الحساب: <span dir="ltr" id="gov664uid">—</span></p><div class="tools"><button type="button" id="gov664refresh" hidden>التحقق من صلاحية الإدارة</button><button type="button" id="gov664copy" hidden>نسخ معرّف الحساب</button><button type="button" id="gov664invite" hidden>طلب نقل الإدارة</button><button type="button" id="gov664cancel" hidden>إلغاء طلب النقل</button><button type="button" id="gov664accept" hidden>قبول إدارة المؤسسة</button></div>'):'')+gov664oldSettings()
 };
 document.addEventListener('click',e=>{
  const id=e.target.closest('button')?.id;
@@ -1986,7 +1986,7 @@ document.addEventListener('click',e=>{
 });
 
 
-/* V6.5.20 — institutional member registry; no cloud family synchronization. */
+/* V6.5.21 — institutional member registry; no cloud family synchronization. */
 let mem666loaded=false,mem666query='';
 let mem665rows=[],mem665self=null,mem665identity='',mem665busy=false,mem665message='سجّل الدخول ثم تحقق من صلاحيات الحساب.';
 const mem665roles={assistant:'مدير مساعد',accountant:'محاسب',researcher:'باحث',delegate:'مندوب'};
@@ -2087,12 +2087,12 @@ async function mem665save(uid,old,v){
  if(saved)await mem665load();return saved;
 }
 const mem665oldSettings=settings;
-settings=function(){return (cloud663supported?panel('<h2>حسابات المؤسسة والمندوبين — V6.5.20</h2><p class="sub">سجل الصلاحيات المؤسسية. لا يمنح وصولًا للأسر أو المال، ولا يقيد النسخة المحلية المستقلة. تحقق من صلاحية المدير قبل الإدارة.</p><p id="mem665status" role="status"></p><div class="tools"><button type="button" id="mem665load" hidden>تحديث سجل الحسابات</button><button type="button" id="mem665add" hidden>إضافة حساب / مندوب</button></div><input id="mem666search" placeholder="بحث بالاسم أو الحارة أو الدور" aria-label="بحث في الحسابات" hidden><div id="mem665body"></div>'):'')+mem665oldSettings()};
+settings=function(){return (cloud663supported?panel('<h2>حسابات المؤسسة والمندوبين — V6.5.21</h2><p class="sub">سجل الصلاحيات المؤسسية. لا يمنح وصولًا للأسر أو المال، ولا يقيد النسخة المحلية المستقلة. تحقق من صلاحية المدير قبل الإدارة.</p><p id="mem665status" role="status"></p><div class="tools"><button type="button" id="mem665load" hidden>تحديث سجل الحسابات</button><button type="button" id="mem665add" hidden>إضافة حساب / مندوب</button></div><input id="mem666search" placeholder="بحث بالاسم أو الحارة أو الدور" aria-label="بحث في الحسابات" hidden><div id="mem665body"></div>'):'')+mem665oldSettings()};
 document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='mem665load')mem665load();else if(id==='mem665add')mem665edit()});
 document.addEventListener('input',e=>{if(e.target.id==='mem666search'){mem666query=e.target.value;mem665paint()}});
 
 
-/* V6.5.20 — self-service membership requests and institution management. */
+/* V6.5.21 — self-service membership requests and institution management. */
 let req667rows=[],req667self=null,req667identity='',req667busy=false,req667message='سجّل الدخول بحساب Google أولًا.';
 function req667reset(){
  const uid=cloud663user?.uid||'';
@@ -2163,7 +2163,7 @@ settings=function(){return (cloud663supported?panel('<h2>طلبات الانضم
 document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='req667load')req667load();else if(id==='req667send')req667send()});
 
 
-/* V6.5.20 — unified institutional status and in-app refresh. */
+/* V6.5.21 — unified institutional status and in-app refresh. */
 let hub668busy=false,hub668last='',hub668account='';
 function hub668paint(){
  const uid=cloud663user?.uid||'';
@@ -2191,7 +2191,7 @@ settings=function(){return (cloud663supported?panel('<h2>مركز التحكم �
 document.addEventListener('click',e=>{if(e.target.closest('button')?.id==='hub668refresh')hub668refresh()});
 
 
-/* V6.5.20 — local differential readiness and synthetic cloud connection test. */
+/* V6.5.21 — local differential readiness and synthetic cloud connection test. */
 let sync669busy=false,sync669message='لم يتم اختبار المزامنة في هذه الجلسة.',sync669account='';
 function sync669paint(){
  const id=cloud663user?.uid||'';
@@ -2246,7 +2246,7 @@ const sync669oldRender=render;render=function(){sync669oldRender();if(view==='se
 document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='sync669diff')sync669diff();else if(id==='sync669probe')sync669probeForm()});
 
 
-/* V6.5.20 — annual research progress by neighborhood, based on local records. */
+/* V6.5.21 — annual research progress by neighborhood, based on local records. */
 function annual670summary(){
  const scope=db.exchange32?.field?.area||(isAgent()?agent:''), areas=db.areas.filter(a=>!scope||a.id===scope);
  const map=new Map(areas.map(a=>[a.id,{area:a.id,name:a.name,total:0,done:0,pending:0,closed:0,unknown:0}]));
@@ -2291,7 +2291,84 @@ document.addEventListener('click',e=>{
  else if(id==='annual670csv'){const x=annual670summary();download('Amalona_annual_progress_'+db.year+'.csv',csv(annual670headers,annual670rows(x)),'text/csv')}
 });
 
+
+/* V6.5.21 — institutional progress submission and device diagnostics. */
+let progress671busy=false;
+function progress671can(){
+ const m=mem665self;
+ return !!cloud663user && !!m && m.uid===cloud663user.uid && ['delegate','researcher'].includes(m.role) && mem665state(m)==='نشط' && db.exchange32?.field?.area===m.areaId;
+}
+function progress671panel(){
+ return cloud663supported?panel('<h2>متابعة الإنجاز عبر الإنترنت</h2><p class="sub">إرسال ملخص رقمي للحارة فقط. لا تُرسل أسماء الأسر أو وثائقها. التقرير لقطة من الجهاز عند الإرسال وليس تدقيقًا مستقلاً، ولا يجمع تقارير المندوبين المتداخلين تلقائيًا.</p><div class="tools"><button type="button" id="progress671send" hidden>إرسال إنجاز حارتي</button><button type="button" id="progress671view" hidden>عرض تقارير المندوبين</button></div><p id="progress671status" role="status">حدّث حالة الحساب في مركز التحكم أولًا.</p>'):'';
+}
+function progress671paint(){
+ const send=document.getElementById('progress671send'),view=document.getElementById('progress671view');
+ if(send){send.hidden=!progress671can();send.disabled=progress671busy}
+ if(view){view.hidden=!mem665owner();view.disabled=progress671busy}
+}
+const progress671oldPaint=sync669paint;sync669paint=function(){progress671oldPaint();progress671paint()};
+function progress671status(t){const el=document.getElementById('progress671status');if(el)el.textContent=t}
+function progress671send(){
+ if(!progress671can()||progress671busy)return;
+ const user=cloud663user,area=mem665self.areaId,year=String(db.year);
+ if(!/^20\d\d$/.test(year)){toast('سنة البحث غير صالحة');return}
+ const x=annual670summary();
+ if(x.scope!==area||x.missing){toast('توجد مشكلة في نطاق الحارة أو سجلات البحث، راجع الفحص المحلي');return}
+ const r=x.total;
+ const values={areaId:area,total:r.total,done:r.done,pending:r.pending,closed:r.closed,other:r.unknown};
+ modal('إرسال إنجاز الحارة — '+year,
+ '<p class="sub">البيانات التي ستُرسل للإدارة:</p>'+table(annual670headers,annual670rows(x).map(a=>a.map(esc)))+
+ '<p class="notice">هذا الملخص لا يتضمن أسماء الأسر أو بياناتها الشخصية. لا يعد إرسالاً لتحديثات الأسر نفسها.</p>',async()=>{
+ if(!progress671can()||cloud663user.uid!==user.uid||mem665self.areaId!==area||String(db.year)!==year)throw Error('تغير الحساب أو الحارة أو دورة البحث');
+ const latest=annual670summary();if(latest.missing||JSON.stringify(latest.total)!==JSON.stringify(r))throw Error('تغيرت الأعداد؛ أعد فتح الملخص');
+ if(progress671busy)return false;progress671busy=true;progress671paint();
+ const save=document.getElementById('modalSave');if(save)save.disabled=true;
+ try{
+ const ref=await gov664connect(),sdk=gov664sdk,p=sdk.doc(ref,'progress',year,'members',user.uid);
+ await sdk.runTransaction(gov664db,async tx=>{const snap=await tx.get(p);tx.set(p,{...values,revision:snap.exists()?snap.data().revision+1:1,updatedAt:sdk.serverTimestamp()})});
+ progress671status('تم إرسال الملخص إلى الإدارة.');toast('تم إرسال ملخص الإنجاز');return true
+ }catch(e){progress671status('لم يتم تأكيد الإرسال. تحقق من تفعيل الخدمة وفترة العمل.');toast('لم يتم تأكيد الإرسال');return false}
+ finally{progress671busy=false;if(save)save.disabled=false;progress671paint()}
+ },'إرسال الملخص');
+}
+async function progress671view(){
+ if(!mem665owner()||progress671busy)return;
+ const who=cloud663user.uid,year=String(db.year);if(!/^20\d\d$/.test(year))return;
+ progress671busy=true;progress671paint();
+ try{
+ const ref=await gov664connect(),sdk=gov664sdk,snap=await sdk.getDocsFromServer(sdk.collection(ref,'progress',year,'members'));
+ if(cloud663user?.uid!==who||!mem665owner())return;
+ const headers=['المندوب','الحارة','المهام','المحدثة','لم تبحث','المغلقة','أخرى','الإنجاز','آخر إرسال','حالة الحساب'];
+ const rows=snap.docs.map(x=>{const d=x.data(),m=mem665rows.find(a=>a.uid===x.id);
+ const eligible=m&&m.areaId===d.areaId?mem665state(m):'تحتاج تحقق';
+ const date=d.updatedAt?.toDate?.();
+ return [m?.name||x.id,areaName(d.areaId),d.total,d.done,d.pending,d.closed,d.other,d.total>d.closed?Math.round(100*d.done/(d.total-d.closed))+'%':'—',date?date.toLocaleString('ar-YE',{timeZone:'Asia/Aden'}):'—',eligible]
+ });
+ const repeated=new Map();for(const doc of snap.docs){const a=doc.data().areaId;repeated.set(a,(repeated.get(a)||0)+1)}
+ const dup=[...repeated.values()].some(n=>n>1);
+ modal('تقارير إنجاز المندوبين — '+year,
+ '<p class="sub">هذه ملخصات مرسلة من أجهزة المندوبين. حدّث سجل الحسابات لعرض أسماء المندوبين وحالتهم.</p>'+table(headers,rows.map(r=>r.map(esc)))+
+ (dup?'<p class="notice">يوجد أكثر من تقرير لبعض الحارات؛ لا تجمعها لتجنب تكرار الأسر.</p>':'')+
+ '<div class="tools"><button type="button" id="progress671export">تصدير CSV</button></div>');
+ document.getElementById('progress671export').onclick=()=>{if(cloud663user?.uid!==who||!mem665owner())return;download('Amalona_cloud_progress_'+year+'.csv',csv(headers,rows),'text/csv')};
+ progress671status('تم جلب '+rows.length+' تقرير.');
+ }catch(e){progress671status('تعذر جلب التقارير؛ تحقق من صلاحية الإدارة وتفعيل الخدمة.');toast('تعذر جلب التقارير')}
+ finally{progress671busy=false;progress671paint()}
+}
+async function tech671check(){
+ let storage='غير متاح';try{const e=await navigator.storage?.estimate?.();if(e&&Number.isFinite(e.usage)&&Number.isFinite(e.quota))storage=(e.usage/1048576).toFixed(1)+' / '+(e.quota/1048576).toFixed(0)+' MB (تقدير تخزين هذا الموقع)'}catch(e){}
+ const rows=[['الإصدار','V6.5.21'],['الاتصال',navigator.onLine?'متصل بالشبكة — لا يثبت اتصال الخادم':'غير متصل'],['التخزين المحلي',storage],['حفظ قاعدة البيانات','IndexedDB مع سجل استرداد محلي'],['حساب Google',cloud663user?'مرتبط':'غير مرتبط'],['تحديث التطبيق',navigator.serviceWorker?.controller?'عامل الخدمة نشط':'لم يتم التحقق'],['خطة الاستضافة','Spark — راجع لوحة Firebase للحصة الفعلية']];
+ modal('فحص الجهاز والتطبيق',table(['البند','الحالة'],rows.map(r=>r.map(esc)))+'<p class="notice">المساحة المعروضة محلية وليست استهلاك Firestore. لا يتضمن هذا الفحص بيانات الأسر أو كلمات المرور.</p>');
+}
+async function tech671update(){
+ if(!navigator.onLine){toast('اتصل بالإنترنت أولًا');return}
+ try{const reg=await navigator.serviceWorker?.getRegistration();if(!reg)throw Error('no-sw');await reg.update();toast('تم طلب التحقق من التحديث. أعد فتح التطبيق بعد تثبيت الإصدار الجديد.')}catch(e){toast('تعذر التحقق من التحديث.')}
+}
+const tech671oldSettings=settings;
+settings=function(){return progress671panel()+panel('<h2>صيانة التطبيق والتحديثات</h2><p class="sub">أدوات آمنة على الجهاز، ولا تمنح المبرمج صلاحيات إدارية أو وصولاً إلى البيانات. الاستهلاك الفعلي للخادم يظهر في لوحة Firebase للمالك فقط.</p><div class="tools"><button type="button" id="tech671check">فحص الجهاز</button><button type="button" id="tech671update">التحقق من تحديث التطبيق</button>'+btn('نسخة احتياطية محلية','backup')+btn('الدعم الفني','s659support')+'</div>')+tech671oldSettings()};
+document.addEventListener('click',e=>{const id=e.target.closest('button')?.id;if(id==='progress671send')progress671send();else if(id==='progress671view')progress671view();else if(id==='tech671check')tech671check();else if(id==='tech671update')tech671update()});
+
 $('#roleBtn').onclick=null;$('#roleBtn').disabled=true;
 (async()=>{try{await window.AmalonaWeb.init();let raw=window.AmalonaNative.load();if(raw){let d=JSON.parse(raw);if(!validDB(d))throw Error('بيانات غير صالحة');db=migrateLegacy(d)}else{db=blank();if(!persist())throw Error('تعذر إنشاء قاعدة محلية')}}catch(e){document.body.innerHTML='<main style="padding:24px;direction:rtl"><h2>تعذر فتح قاعدة البيانات</h2><p>لم يتم استبدال البيانات أو إنشاء قاعدة بديلة. أعد فتح التطبيق أو اطلب دعمًا فنيًا.</p></main>';document.querySelector('main p').textContent+=' '+String(e.message||e);return}
-view='dashboard';role='admin';agent='';document.body.classList.remove('a41waiting');document.querySelector('header').removeAttribute('inert');document.querySelector('.layout').removeAttribute('inert');document.querySelector('.appfoot').textContent='آمالنا • V6.5.20 • Universal PWA';$('#sidebar .notice').textContent='تشغيل محلي مستقل — IndexedDB دون تشفير.';const b=document.createElement('button');b.type='button';b.textContent='تثبيت آمالنا';b.onclick=window.u6install;$('#sidebar').append(b);const status=document.createElement('div');status.id='u6storage';status.className='notice';status.hidden=true;status.style.cssText='position:fixed;bottom:85px;left:8px;right:8px;z-index:100';document.body.append(status);render();window.u6offline().then(ok=>{if(ok)toast('آمالنا جاهز للعمل دون إنترنت');else toast('التشغيل دون إنترنت غير متاح في هذا المتصفح')}).catch(()=>toast('تعذر تجهيز العمل دون إنترنت؛ تحقق من الاتصال وأعد الفتح'));})();
+view='dashboard';role='admin';agent='';document.body.classList.remove('a41waiting');document.querySelector('header').removeAttribute('inert');document.querySelector('.layout').removeAttribute('inert');document.querySelector('.appfoot').textContent='آمالنا • V6.5.21 • Universal PWA';$('#sidebar .notice').textContent='تشغيل محلي مستقل — IndexedDB دون تشفير.';const b=document.createElement('button');b.type='button';b.textContent='تثبيت آمالنا';b.onclick=window.u6install;$('#sidebar').append(b);const status=document.createElement('div');status.id='u6storage';status.className='notice';status.hidden=true;status.style.cssText='position:fixed;bottom:85px;left:8px;right:8px;z-index:100';document.body.append(status);render();window.u6offline().then(ok=>{if(ok)toast('آمالنا جاهز للعمل دون إنترنت');else toast('التشغيل دون إنترنت غير متاح في هذا المتصفح')}).catch(()=>toast('تعذر تجهيز العمل دون إنترنت؛ تحقق من الاتصال وأعد الفتح'));})();
 </script></body></html>
