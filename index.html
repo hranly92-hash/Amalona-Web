@@ -2488,9 +2488,9 @@ function parcel672receive(uid,area,meta){
  if(data.id!==meta.id||data.kind!==d.kind||data.area!==area||(d.kind==='return'&&data.dispatch!==d.dispatch))throw Error('هوية محتوى الحزمة غير مطابقة');
  if(cloud663user?.uid!==who||!parcel672allowed(uid,area,d.kind,false))throw Error('تغيرت صلاحية الحساب');
  if(d.kind==='handover'){
- const m=parcel672member();if(!m||m.uid!==who||m.areaId!==area)throw Error('الحساب أو الحارة غير مطابق');
+ const current=await sdk.getDocFromServer(sdk.doc(ref,'members',who));const m=current.exists()?{...current.data(),uid:who}:null;if(cloud663user?.uid!==who||!m||m.areaId!==area||!perm676has(m,'exchange'))throw Error('الحساب أو الحارة غير مطابق');
  const grant=v7Grant(m,who,area);if(!grant.active||Date.now()<grant.startsAt||Date.now()>=grant.endsAt)throw Error('صلاحية العمل غير نشطة');
- const result=await x32install(data,grant);if(result){v7AccessMemorySeen=grant.checkedAt;v7AccessWrite(db.exchange32.field,{lastSeen:grant.checkedAt,suspended:false});render()}return result;
+ const result=await x32install(data,grant);if(result){v7AccessMemorySeen=grant.checkedAt;if(v7AccessWrite(db.exchange32.field,{lastSeen:grant.checkedAt,suspended:false}))v7AccessSuspended.delete(db.exchange32.field.id);render()}return result;
  }
  return await x32merge(data);
  }catch(e){toast('تعذر فتح الحزمة: '+String(e.message||e));return false}
@@ -2882,12 +2882,12 @@ document.addEventListener('visibilitychange',()=>{if(document.visibilityState===
 /* V7 candidate: account-bound UI access for newly received institutional handovers.
  * Existing manually exchanged workspaces remain unchanged. This is a local UI safeguard,
  * not an OS security boundary or a guarantee of revocation without network. */
-let v7AccessWasLocked=false,v7AccessMemorySeen=0;
+let v7AccessWasLocked=false,v7AccessMemorySeen=0;const v7AccessSuspended=new Set();
 function v7Device(){
  try{let k=localStorage.getItem('amalona.v7.device');if(!k){k=Array.from(crypto.getRandomValues(new Uint8Array(16)),x=>x.toString(16).padStart(2,'0')).join('');localStorage.setItem('amalona.v7.device',k)}return k}catch{return ''}
 }
 function v7AccessKey(f=db.exchange32?.field){return 'amalona.v7.access.'+(f?.id||'')}
-function v7AccessRead(f){try{return JSON.parse(localStorage.getItem(v7AccessKey(f))||'{}')}catch{return {}}}
+function v7AccessRead(f){try{const v=JSON.parse(localStorage.getItem(v7AccessKey(f))||'{}');return v&&typeof v==='object'&&!Array.isArray(v)?v:{}}catch{return {}}}
 function v7AccessWrite(f,record){try{localStorage.setItem(v7AccessKey(f),JSON.stringify(record));return true}catch{return false}}
 function v7Grant(member,uid,area){
  const t=Date.now(),device=v7Device();
@@ -2900,12 +2900,13 @@ function v7AccessState(){
  const f=db?.exchange32?.field,g=f?.v7Access;
  if(!g)return {managed:false,ok:true};
  const t=Date.now(),device=v7Device(),state=v7AccessRead(f);
- if(!device||device!==g.device||state.suspended||cloud663user&&cloud663user.uid!==g.uid||cloud663ready&&!cloud663user)return {managed:true,ok:false,reason:'account'};
+ if(!device||device!==g.device||state.suspended!==false||!Number.isFinite(state.lastSeen)||state.lastSeen<g.checkedAt||v7AccessSuspended.has(f.id)||cloud663user&&cloud663user.uid!==g.uid||cloud663ready&&!cloud663user)return {managed:true,ok:false,reason:'account'};
  const seen=Math.max(g.checkedAt,Number(state.lastSeen)||0,v7AccessMemorySeen||0);
  const result=AmalonaV7Core.lease(g,{uid:g.uid,area:f.area,now:t,checkedAt:g.checkedAt,lastSeen:seen,offlineMs:Math.max(1,g.endsAt-g.checkedAt)});
  return {managed:true,...result};
 }
 function v7AccessTick(){
+ if(document.body.classList.contains('a41waiting'))return;
  const f=db?.exchange32?.field;if(!f?.v7Access)return;
  const state=v7AccessState(),t=Date.now();
  if(state.ok){v7AccessMemorySeen=t;const old=v7AccessRead(f);if(!old.lastSeen||t-old.lastSeen>=60000)v7AccessWrite(f,{...old,lastSeen:t})}
@@ -2914,7 +2915,7 @@ function v7AccessTick(){
 }
 function v7AccessRevoke(){
  const f=db?.exchange32?.field;if(!f?.v7Access)return;
- v7AccessWrite(f,{...v7AccessRead(f),suspended:true});
+ v7AccessSuspended.add(f.id);v7AccessWrite(f,{...v7AccessRead(f),suspended:true});
  v7AccessTick();
 }
 function v7AccessRenew(member,uid){
@@ -2925,7 +2926,7 @@ function v7AccessRenew(member,uid){
   const grant=v7Grant(member,uid,f.area),next=clone(db);
   next.exchange32.field.v7Access=grant;
   x32save(next);v7AccessMemorySeen=grant.checkedAt;
-  v7AccessWrite(next.exchange32.field,{lastSeen:grant.checkedAt,suspended:false});
+  if(v7AccessWrite(next.exchange32.field,{lastSeen:grant.checkedAt,suspended:false}))v7AccessSuspended.delete(f.id);else v7AccessSuspended.add(f.id);
  }catch(e){v7AccessRevoke();toast('تعذر تجديد الصلاحية المحلية')}
  v7AccessTick();
 }
