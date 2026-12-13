@@ -14,7 +14,7 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.36'));
+ await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.37'));
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
@@ -25,9 +25,12 @@ async function main(){
  assert.equal(await page.locator('[data-simple686="send"]:visible').count(),1);
  assert.equal(await page.locator('[data-simple686="receive"]:visible').count(),1);
  assert.equal(await page.locator('[data-simple686-group]:visible').count(),0);
+ assert.equal(await page.locator('.simple686links [data-simple686]').count(),4);
  await page.locator('[data-simple686="group:account"]').click();
  assert.equal(await page.locator('[data-simple686-group="account"]:visible').count(),1);
  assert.equal(await page.locator('#hub668status:visible').count(),1);
+ assert.equal(await page.locator('[data-simple686-group="account"] h2').first().textContent(),'حساب المؤسسة');
+ assert.equal(await page.locator('[data-simple686-group="account"] .panel:visible').count(),1);
  await page.locator('[data-simple686="home"]:visible').click();
  assert.equal(await page.locator('[data-simple686-group]:visible').count(),0);
  await page.locator('[data-simple686="send"]:visible').click();
@@ -87,7 +90,7 @@ async function main(){
  await page.evaluate(()=>window.AmalonaWeb.flush());
  await page.evaluate(async()=>{await window.u6offline()});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:60000});
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.36'));
+ await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.37'));
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
  await page.evaluate(async()=>{
