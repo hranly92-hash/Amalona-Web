@@ -19,6 +19,22 @@ async function main(){
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
  assert.equal(await page.evaluate(()=>local677actionAllowed('resetDemo')),true);
+ assert.equal(await page.locator('#v7AdminNav').count(),1);
+ await page.locator('[data-v7group="protection"]').click();
+ assert.equal(await page.locator('#v7BackupMake:visible').count(),1);
+ assert.equal(await page.locator('#v7AuditOpen:visible').count(),0);
+ await page.locator('#v7BackupDays').selectOption('14');
+ assert.equal(await page.evaluate(()=>v7BackupPref().days),14);
+ await page.locator('[data-v7group="audit"]').click();
+ await page.evaluate(()=>{db.logs=[{id:'a',date:'2026-12-13T12:00:00Z',actor:'Synthetic',action:'Test action',detail:'Synthetic detail'}]});
+ await page.locator('#v7AuditOpen').click();
+ assert.equal(await page.locator('#modalBody').getByText('Test action',{exact:true}).count(),1);
+ await page.evaluate(()=>close());
+ await page.evaluate(()=>{view='notifications';render()});
+ assert.equal(await page.locator('#v7NoticeProtection').count(),1);
+ await page.locator('#v7NoticeProtection').click();
+ assert.equal(await page.locator('#v7BackupMake:visible').count(),1);
+
  // Simulate a local synthetic delegate workspace. No network or actual data.
  await page.evaluate(()=>{db.exchange32={field:{id:'p1',area:'a1',base:{},created:'2026-12-13',exported:false},dispatches:[],receipts:[]};db.cloud673outbox=[{id:'r1'}];view='staff';render()});
  assert.equal(await page.evaluate(()=>view),'dashboard');
@@ -27,6 +43,17 @@ async function main(){
  assert.equal(await page.evaluate(()=>local677actionAllowed('x32return')),true);
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('[data-act="resetEmpty"]:visible').count(),0);
+ await page.evaluate(()=>{
+ const t=Date.now(),device=v7Device();
+ db.exchange32.field.v7Access={uid:'synthetic-user',areaId:'a1',role:'delegate',active:true,startsAt:t-1000,endsAt:t+10000,checkedAt:t,device,revision:1};
+ v7AccessWrite(db.exchange32.field,{lastSeen:t,suspended:false});
+ if(!v7AccessState().ok)throw Error('active lease rejected');
+ view='settings';render();
+ if(!document.querySelector('#v7AdminNav'))throw Error('managed settings missing');
+ if(!document.querySelector('#backup675restore').hidden)throw Error('managed restore exposed');
+ db.exchange32.field.v7Access.endsAt=t-1;render();
+ if(!document.querySelector('#main').textContent.includes('توقف الوصول إلى حزمة العمل'))throw Error('expired lease not locked');
+ });
  await page.evaluate(()=>{db=blank();db.settings.name='Synthetic persistence test';if(!persist())throw Error('save failed')});
  await page.evaluate(()=>window.AmalonaWeb.flush());
  await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.29'));
