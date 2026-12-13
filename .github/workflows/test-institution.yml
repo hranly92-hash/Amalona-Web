@@ -8,6 +8,10 @@ on:
       - 'firestore.sync.candidate.rules'
       - 'firestore.mailbox.candidate.rules'
       - 'firestore.cleanup.candidate.rules'
+      - 'firestore.backup.candidate.rules'
+      - 'tests/backup.test.cjs'
+      - 'tests/backup-crypto.test.cjs'
+      - 'firebase.backup.test.json'
       - 'tests/cleanup.test.cjs'
       - 'firebase.cleanup.test.json'
       - 'tests/mailbox.test.cjs'
@@ -51,3 +55,5 @@ jobs:
       - run: node tests/parcel-crypto.test.cjs
       - run: node tests/direct-outbox.test.cjs
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.cleanup.test.json 'node tests/cleanup.test.cjs'
+      - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.backup.test.json 'node tests/backup.test.cjs'
+      - run: node tests/backup-crypto.test.cjs
