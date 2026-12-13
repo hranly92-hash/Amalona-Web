@@ -1,4 +1,4 @@
-const CACHE='amalona-universal-v6519-sync-readiness',ASSETS=["./browser.js","./icon-192.png","./icon-512.png","./index.html","./manifest.webmanifest","./vendor/fflate-LICENSE.txt","./vendor/fflate.js","./vendor/pdf.mjs","./vendor/pdf.worker.mjs","./vendor/pdfjs-dist-LICENSE.txt"];
+const CACHE='amalona-universal-v6520-annual-progress',ASSETS=["./browser.js","./icon-192.png","./icon-512.png","./index.html","./manifest.webmanifest","./vendor/fflate-LICENSE.txt","./vendor/fflate.js","./vendor/pdf.mjs","./vendor/pdf.worker.mjs","./vendor/pdfjs-dist-LICENSE.txt"];
 self.addEventListener('install',e=>e.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  await cache.addAll(ASSETS.map(path=>new Request(new URL(path,self.registration.scope),{cache:'reload'})));
