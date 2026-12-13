@@ -103,6 +103,26 @@ service cloud.firestore {
         request.resource.data.counter == resource.data.counter + 1;
       allow delete: if false;
     }
+    // Aggregate research progress only; each active member writes their own report.
+    match /institution/governance/progress/{year}/members/{uid} {
+      function validReport() {
+        let d = request.resource.data;
+        return year.matches('^20[0-9][0-9]$') &&
+          d.keys().hasAll(['areaId','total','done','pending','closed','other','revision','updatedAt']) &&
+          d.keys().hasOnly(['areaId','total','done','pending','closed','other','revision','updatedAt']) &&
+          d.areaId is string && d.areaId.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.total is int && d.done is int && d.pending is int && d.closed is int && d.other is int &&
+          d.total >= 0 && d.total <= 100000 && d.done >= 0 && d.pending >= 0 && d.closed >= 0 && d.other >= 0 &&
+          d.total == d.done + d.pending + d.closed + d.other &&
+          d.revision is int && d.updatedAt == request.time &&
+          scopedMember(d.areaId);
+      }
+      allow get: if owner() || (verified() && request.auth.uid == uid);
+      allow list: if owner();
+      allow create: if verified() && request.auth.uid == uid && validReport() && request.resource.data.revision == 1;
+      allow update: if verified() && request.auth.uid == uid && validReport() && request.resource.data.revision == resource.data.revision + 1;
+      allow delete: if false;
+    }
     // Registry only; no access to family, aid or finance data.
     match /{document=**} { allow read, write: if false; }
   }
