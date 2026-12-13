@@ -8,6 +8,8 @@ on:
       - 'firestore.sync.candidate.rules'
       - 'firestore.mailbox.candidate.rules'
       - 'tests/mailbox.test.cjs'
+      - 'tests/parcel-crypto.test.cjs'
+      - 'index.html'
       - 'firebase.mailbox.test.json'
       - 'firestore.progress.candidate.rules'
       - 'tests/progress.test.cjs'
@@ -42,3 +44,4 @@ jobs:
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.sync.test.json 'node tests/sync-probe.test.cjs'
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.progress.test.json 'node tests/progress.test.cjs'
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.mailbox.test.json 'node tests/mailbox.test.cjs'
+      - run: node tests/parcel-crypto.test.cjs
