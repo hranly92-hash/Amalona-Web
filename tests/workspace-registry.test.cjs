@@ -9,6 +9,10 @@ const a=d.add('institutional',{uid:'uid-a',email:'a@example.test'}),b=d.add('ins
 assert.notEqual(a.id,b.id);assert.notEqual(b.id,l.id);
 assert.equal(d.add('institutional',{uid:'uid-a',email:'changed@example.test'}).id,a.id);
 assert.equal(d.select(l.id).last,l.id);assert.equal(d.read().entries.length,4);
+ const pending=d.add('enrollment');assert.throws(()=>d.claim(pending.id,'uid-a','a@example.test'));
+ assert.equal(d.claim(pending.id,'uid-new','new@example.test').kind,'institutional');
+ assert.throws(()=>d.claim(pending.id,'uid-other','other@example.test'));
+ assert.throws(()=>d.claim(l.id,'uid-local','local@example.test'));
 assert.throws(()=>d.select('unknown'));assert.throws(()=>d.add('institutional',{}));
 const raw=[...mem.values()][0];assert.ok(!raw.includes('pin')&&!raw.includes('grant'));
 const key=[...mem.keys()][0];mem.set(key,'{"version":1}');assert.throws(()=>d.read());assert.throws(()=>d.initialize());assert.equal(mem.get(key),'{"version":1}');
