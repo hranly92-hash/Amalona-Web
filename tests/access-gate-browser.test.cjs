@@ -23,7 +23,17 @@ async function main(){
   window.syntheticMode=(mode,area='a')=>{const t=Date.now();access701record(cloud663user.uid,{role:'delegate',areaId:area,active:mode==='active',operationMode:mode,startsAt:{toMillis:()=>t-60000},endsAt:{toMillis:()=>t+86400000}});access701screen()};
   syntheticMode('active');
  });
+ assert.equal(await page.locator('#access701gate .a702brand img').count(),1);
+ assert.equal(await page.locator('#access701gate .a702role').textContent(),'مندوب');
+ assert.equal(await page.locator('#access702update').count(),1);
+ await page.setViewportSize({width:320,height:568});
+ assert.ok(await page.evaluate(()=>document.querySelector('#access701gate').scrollWidth<=innerWidth));
  await page.locator('#access701gate input[name=pin]').fill('٥٢٧١٩٤');
+ await page.locator('#access701gate .a702eye').first().click();
+ assert.equal(await page.locator('#access701gate input[name=pin]').getAttribute('type'),'text');
+ await page.locator('#access701gate .a702eye').first().click();
+ assert.equal(await page.locator('#access701gate input[name=pin]').getAttribute('type'),'password');
+ await page.setViewportSize({width:390,height:844});
  await page.locator('#access701gate input[name=repeat]').fill('527195');
  await page.locator('#access701gate button[type=submit]').click();
  await page.waitForFunction(()=>document.querySelector('#access701message')?.textContent.includes('لا يطابق'));
