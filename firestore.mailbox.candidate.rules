@@ -130,7 +130,8 @@ service cloud.firestore {
         let d = request.resource.data;
         return area.matches('^[A-Za-z0-9_-]{1,100}$') && parcel.matches('^[A-Za-z0-9_-]{1,100}$') &&
           d.keys().hasAll(['kind','dispatch','parts','createdAt','sender']) &&
-          d.keys().hasOnly(['kind','dispatch','parts','createdAt','sender']) &&
+          d.keys().hasOnly(['kind','dispatch','parts','createdAt','sender','protocol']) &&
+          (!('protocol' in d) || d.protocol == 3) &&
           d.kind in ['handover','return'] && d.dispatch is string &&
           d.dispatch.matches('^[A-Za-z0-9_-]{1,100}$') &&
           d.parts is int && d.parts >= 1 && d.parts <= 12 &&

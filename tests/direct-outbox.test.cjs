@@ -4,7 +4,7 @@ const s=fs.readFileSync('index.html','utf8');
 const code=s.slice(s.indexOf('function cloud673queue('),s.indexOf('function cloud673direct('));
 if(!code.includes('cloud673transmit'))throw Error('outbox implementation missing');
 async function main(){
- const q={id:'r1',dispatch:'d1',kind:'return',area:'a',recipient:'member',sender:'member',encrypted:'test-cipher',stamp:'s1'};
+ const q={id:'r1',dispatch:'d1',kind:'return',area:'a',recipient:'member',sender:'member',protocol:3,encrypted:JSON.stringify({v:3,sender:'member',target:'member',area:'a',id:'r1',kind:'return',dispatch:'d1',body:'synthetic test'}),stamp:'s1'};
  let db={cloud673outbox:[q],exchange32:{field:{id:'d1',exported:false}}};
  let remote=null,remoteChunks=[],writes=0,fail=true,stamp='s1';
  const sdk={
@@ -21,7 +21,7 @@ async function main(){
  assert.equal(db.cloud673outbox.length,1);assert.equal(db.exchange32.field.exported,false);
  fail=false;
  // Simulate committed upload with lost acknowledgement: verify existing and don't write again.
- remote={kind:q.kind,dispatch:q.dispatch,sender:q.sender,parts:1};
+ remote={kind:q.kind,dispatch:q.dispatch,sender:q.sender,parts:1,protocol:3};
  remoteChunks=[{index:0,cipher:'different'}];
  await assert.rejects(a.cloud673transmit(q.id),/مختلف/);assert.equal(db.cloud673outbox.length,1);
  remoteChunks=[{index:0,cipher:q.encrypted}];
