@@ -1998,7 +1998,7 @@ function mem665reset(){
 }
 function mem665owner(){return !!cloud663user&&gov664record?.ownerUid===cloud663user.uid}
 function mem665day(ts,end=false){if(!ts?.toMillis)return '—';return new Date(ts.toMillis()+10800000-(end?86400000:0)).toISOString().slice(0,10)}
-function mem665state(d){const t=Date.now();return !d.active?'موقوف':t<d.startsAt.toMillis()?'لم يبدأ':t>=d.endsAt.toMillis()?'منتهي':'نشط'}
+function mem665state(d){const t=Date.now(),mode=d.operationMode||(d.active?'active':'stopped');return mode==='stopped'?'موقوف':t<d.startsAt.toMillis()?'لم يبدأ':t>=d.endsAt.toMillis()?'منتهي':mode==='limited'?'مقيد':d.active?'نشط':'موقوف'}
 function mem665paint(){
  mem665reset();
  const host=document.getElementById('mem665body'),status=document.getElementById('mem665status'),load=document.getElementById('mem665load'),add=document.getElementById('mem665add');
@@ -2054,9 +2054,9 @@ function mem665edit(old=null,request=null){
  '<label id="mem666areawrap">الحارة المخصصة<select name="areaId" id="mem666area">'+options([['','اختر الحارة'],...areas.map(a=>[a.id,a.name])],old?.areaId||'')+'</select></label>'+
  '<label>بداية الصلاحية<input type="date" name="start" required value="'+esc(old?mem665day(old.startsAt):date)+'"></label>'+
  '<label>آخر يوم للصلاحية<input type="date" name="end" required value="'+esc(old?mem665day(old.endsAt,true):last)+'"></label>'+
- '<label>حالة الحساب<select name="active">'+options([['yes','مفعّل'],['no','موقوف']],old?.active===false?'no':'yes')+'</select></label></div>'+
+ '<label>حالة الحساب<select name="active">'+options([['yes','نشط'],['limited','مقيد — تجهيز فقط'],['no','موقوف']],old?.operationMode==='limited'?'limited':old?.active===false?'no':'yes')+'</select></label></div>'+
  '<fieldset id="perm676fields"><legend>صلاحيات الخدمات السحابية</legend>'+Object.entries(perm676labels).map(([k,l])=>'<label><input type="checkbox" name="perm676_'+k+'" value="yes" '+(permissions[k]?'checked':'')+'> '+esc(l)+'</label>').join('')+'</fieldset>'+
- '<p id="mem666scope" class="sub"></p><p class="sub">تطبق هذه الخيارات على الخدمات السحابية عند نشر القواعد المختبرة؛ لا تمنع فتح السجلات المحفوظة محليًا. التواريخ بتوقيت اليمن.</p>',
+ '<p id="mem666scope" class="sub"></p><p class="sub">وضع التجهيز والإيقاف يمنعان الخدمات الرسمية السحابية. حماية السجلات المحلية ومسودات التجهيز قيد التطوير في هذا الفرع؛ لا تعتمد هذا الفرع للتشغيل. التواريخ بتوقيت اليمن.</p>',
  async v=>{
   if(!mem665owner()||!mem666loaded||mem665busy)throw Error('أعد التحقق من الإدارة وتحديث الحسابات');
   const uid=String(selectedUid||'').trim(),name=String(v.name||'').trim(),role=v.role;
@@ -2064,11 +2064,11 @@ function mem665edit(old=null,request=null){
   if(!old&&mem665rows.some(x=>x.uid===uid))throw Error('الحساب موجود، استخدم تعديل الحساب');
   if(!name||name.length>120||!Object.hasOwn(mem665roles,role))throw Error('تحقق من الاسم والدور');
   const scoped=['delegate','researcher'].includes(role),areaId=scoped?String(v.areaId||''):'';
-  if(scoped&&(!areaId||!areas.some(a=>a.id===areaId)))throw Error('حدد الحارة');
+  if(scoped&&(!areaId||!areas.some(a=>a.id===areaId)))throw Error('حدد الحارة');if(!['yes','limited','no'].includes(v.active)||v.active==='limited'&&!scoped)throw Error('وضع التجهيز مخصص للمندوب والباحث فقط');
   const dateOK=x=>/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
   if(!dateOK(v.start)||!dateOK(v.end)||v.end<v.start)throw Error('تحقق من تاريخ البداية والنهاية');
   const save=document.getElementById('modalSave');save.disabled=true;
-  try{const ok=await mem665save(uid,old,{name,role,areaId,active:v.active==='yes',start:v.start,end:v.end,permissions:Object.fromEntries(Object.keys(perm676labels).map(k=>[k,scoped&&v['perm676_'+k]==='yes']))});if(ok){toast('تم حفظ الحساب');return true}toast('لم يتم تأكيد الحفظ؛ راجع حالة سجل الحسابات');return false}
+  try{const ok=await mem665save(uid,old,{name,role,areaId,active:v.active==='yes',operationMode:v.active==='limited'?'limited':v.active==='yes'?'active':'stopped',start:v.start,end:v.end,permissions:Object.fromEntries(Object.keys(perm676labels).map(k=>[k,scoped&&v['perm676_'+k]==='yes']))});if(ok){toast('تم حفظ الحساب');return true}toast('لم يتم تأكيد الحفظ؛ راجع حالة سجل الحسابات');return false}
   finally{save.disabled=false}
  },'حفظ الحساب والصلاحيات');
  const sync=()=>{const r=document.getElementById('mem666role').value,scoped=['delegate','researcher'].includes(r);document.getElementById('mem666areawrap').hidden=!scoped;const a=document.getElementById('mem666area');a.required=scoped;a.disabled=!scoped;const p=document.getElementById('perm676fields');p.hidden=!scoped;p.disabled=!scoped;document.getElementById('mem666scope').textContent=scoped?'النطاق المقترح: الحارة المحددة فقط.':'النطاق المقترح: الإدارة أو المحاسبة وفق الدور.'};
@@ -2085,7 +2085,7 @@ async function mem665save(uid,old,v){
   await sdk.runTransaction(gov664db,async tx=>{
    const current=await tx.get(member);
    if(current.exists()!==!!old||(old&&current.data().revision!==old.revision))throw Error('changed');
-   tx.set(member,{name:v.name,role:v.role,areaId:v.areaId,active:v.active,permissions:v.permissions,startsAt:sdk.Timestamp.fromMillis(Date.parse(v.start+'T00:00:00+03:00')),endsAt:sdk.Timestamp.fromMillis(Date.parse(v.end+'T00:00:00+03:00')+86400000),revision:(old?.revision||0)+1,updatedAt:sdk.serverTimestamp(),updatedBy:user.uid});
+   tx.set(member,{name:v.name,role:v.role,areaId:v.areaId,active:v.active,operationMode:v.operationMode,permissions:v.permissions,startsAt:sdk.Timestamp.fromMillis(Date.parse(v.start+'T00:00:00+03:00')),endsAt:sdk.Timestamp.fromMillis(Date.parse(v.end+'T00:00:00+03:00')+86400000),revision:(old?.revision||0)+1,updatedAt:sdk.serverTimestamp(),updatedBy:user.uid});
    tx.set(sdk.doc(ref,'accountAudit',uid+'_'+((old?.revision||0)+1)),{memberUid:uid,revision:(old?.revision||0)+1,action:old?'update':'create',actor:user.uid,at:sdk.serverTimestamp()});
   });
   saved=true;mem665message='تم حفظ الحساب على الخادم.';
