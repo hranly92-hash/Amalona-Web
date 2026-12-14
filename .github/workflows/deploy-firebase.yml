@@ -44,11 +44,12 @@ jobs:
           node tests/parcel-crypto.test.cjs
           node tests/direct-outbox.test.cjs
           node tests/backup-crypto.test.cjs
+          node tests/workspace-registry.test.cjs
           node tests/account-modes.test.cjs
           node tests/access701.test.cjs
       - run: bash scripts/build-firebase.sh
       - run: npx playwright install --with-deps chromium
-      - run: node tests/browser-smoke.test.cjs && node tests/access-gate-browser.test.cjs
+      - run: node tests/browser-smoke.test.cjs && node tests/access-gate-browser.test.cjs && node tests/workspace-storage.test.cjs && node tests/workspace-ui.test.cjs
   publish:
     needs: verify
     runs-on: ubuntu-latest
