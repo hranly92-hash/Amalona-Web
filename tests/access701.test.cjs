@@ -3,7 +3,7 @@ const root=path.join(__dirname,'..'),file=fs.existsSync(path.join(root,'index.ht
 const start=html.indexOf('const access701key='),end=html.indexOf('function access701handle(',start);assert.ok(start>0&&end>start);
 const mem=html.split('\n').find(l=>l.startsWith('function mem665state('));
 const storage=new Map(),t=Date.now(),db={families:[],staff:[],areas:[],stock:[],campaigns:[],logs:[],requests:[]};
-const c=vm.createContext({window:{},navigator:{onLine:true},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},crypto:require('node:crypto').webcrypto,TextEncoder,TextDecoder,console,db,x32b64:b=>Buffer.from(b).toString('base64'),x32un:b=>new Uint8Array(Buffer.from(b,'base64')),cloud663user:{uid:'u'},gov664record:null,mem665owner:()=>false,access701screen:()=>{},t});
+const c=vm.createContext({window:{},access705storageKey:x=>x,access705local:()=>false,access705switching:false,access705entry:null,navigator:{onLine:true},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},crypto:require('node:crypto').webcrypto,TextEncoder,TextDecoder,console,db,x32b64:b=>Buffer.from(b).toString('base64'),x32un:b=>new Uint8Array(Buffer.from(b,'base64')),cloud663user:{uid:'u'},gov664record:null,mem665owner:()=>false,access701screen:()=>{},t});
 vm.runInContext(mem+'\n'+html.slice(start,end),c);
 const run=s=>vm.runInContext(s,c);
 run("access701ready=true;access701cache={};access701fresh=true");
