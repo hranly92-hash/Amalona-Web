@@ -117,6 +117,26 @@ async function main(){
  for(const state of ['received','working','done'])await assertSucceeds(updateDoc(assignment(legacy),{state,progress:'Synthetic',updatedAt:serverTimestamp(),updatedBy:'legacy'}));
  await assertFails(updateDoc(assignment(legacy),{state:'working',updatedAt:serverTimestamp(),updatedBy:'legacy'}));
  await assertSucceeds(getDoc(assignment(owner)));
+
+ // Three-mode operating contract. An older client cannot grant cloud privileges
+ // to limited mode by writing an inconsistent active flag.
+ const modes={...base,permissions:{exchange:true,progress:true,probe:true}};
+ await assertFails(setDoc(member(owner,'legacy'),{...modes,operationMode:'limited',active:true,revision:2}));
+ await assertFails(setDoc(member(owner,'legacy'),{...modes,operationMode:'unknown',active:false,revision:2}));
+ await assertFails(setDoc(member(owner,'legacy'),{...modes,operationMode:'limited',active:false,role:'assistant',areaId:'',permissions:{exchange:false,progress:false,probe:false},revision:2}));
+ await assertSucceeds(setDoc(member(owner,'legacy'),{...modes,operationMode:'limited',active:false,revision:2}));
+ await assertSucceeds(getDoc(member(legacy,'legacy')));
+ await assertFails(getDoc(probe(legacy)));
+ await assertFails(getDoc(parcel(legacy,'legacy')));
+ await assertFails(getDoc(assignment(legacy)));
+ await assertFails(setDoc(doc(legacy,'institution/governance/progress/2026/members/legacy'),report));
+ await assertFails(setDoc(member(legacy,'legacy'),{...modes,operationMode:'active',revision:3}));
+ await assertSucceeds(setDoc(member(owner,'legacy'),{...modes,operationMode:'stopped',active:false,revision:3}));
+ await assertFails(getDoc(parcel(legacy,'legacy')));
+ await assertSucceeds(setDoc(member(owner,'legacy'),{...modes,operationMode:'active',active:true,revision:4}));
+ await assertSucceeds(getDoc(parcel(legacy,'legacy')));
+ await assertSucceeds(getDoc(assignment(legacy)));
+ console.log('AMALONA THREE OPERATING MODES PASSED');
  console.log('INDEPENDENT ASSIGNMENT SCOPES AND STATUS TRANSITIONS PASSED');
  console.log('AMALONA ACCOUNT KEY AND MERGE RECEIPT RULES PASSED');
  console.log('AMALONA BULLETIN AND ATOMIC ACCOUNT AUDIT PASSED');
