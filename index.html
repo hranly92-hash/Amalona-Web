@@ -2565,7 +2565,7 @@ async function parcel672inbox(uid,area){
  parcel672busy=true;
  try{
  const ref=await gov664connect(),sdk=gov664sdk,root=sdk.collection(ref,'mailboxes',uid,'areas',area,'parcels');
- const snap=await sdk.getDocsFromServer(sdk.query(root,sdk.where('kind','==',kind),sdk.limit(100)));
+ const snap=await sdk.getDocsFromServer(sdk.query(root,sdk.where('kind','==',kind),sdk.where('protocol','==',3),sdk.limit(100)));
  if(cloud663user?.uid!==who||!parcel672allowed(uid,area,kind,false))return;
  const rows=snap.docs.map(d=>({id:d.id,...d.data()})) .filter(d=>d.protocol===3&&!d.purgedAt).sort((a,b)=>(b.createdAt?.toMillis()||0)-(a.createdAt?.toMillis()||0));
  modal('الحزم المستلمة — '+areaName(area),'<p class="sub">البيانات الجديدة تصل مباشرة إلى حسابك دون مفتاح أو كلمة مرور للتبادل.</p>'+table(['الحزمة','التاريخ','العمل'],rows.map((r,i)=>[esc(r.id),esc(r.createdAt?.toDate?.().toLocaleString('ar-YE')||'—'),'<button type="button" data-parcel672-index="'+i+'">فتح الحزمة</button>'])));
@@ -2584,7 +2584,7 @@ async function parcel672receive(uid,area,meta,batch=false,automatic=false){
  const d=doc.data();if(d.protocol!==3||d.purgedAt||d.kind!==meta.kind||d.dispatch!==meta.dispatch||!Number.isInteger(d.parts)||d.parts<1||d.parts>parcel672max)throw Error('الحزمة غير متاحة أو غير مطابقة');
  const snap=await sdk.getDocsFromServer(sdk.collection(p,'chunks')),parts=snap.docs.map(x=>x.data()).sort((a,b)=>a.index-b.index);
  if(parts.length!==d.parts||parts.some((x,i)=>x.index!==i||typeof x.cipher!=='string'||x.cipher.length>parcel672limit))throw Error('الحزمة ناقصة');
- const encrypted=parts.map(x=>x.cipher).join(''),envelope=JSON.parse(encrypted),aad=parcel672aad(uid,area,meta.id,d.kind,d.dispatch);
+ const encrypted=parts.map(x=>x.cipher).join(''),envelope=JSON.parse(encrypted);
  if(cloud663user?.uid!==who||!parcel672allowed(uid,area,d.kind,false))throw Error('تغيرت الصلاحية');
  const apply=async raw=>{
  const data=await x32open(raw);
@@ -3348,7 +3348,7 @@ async function field689inbox(){
  if(cloud663user?.uid!==who||!mem665owner())throw Error('تغير الحساب');
  try{
  const col=sdk.collection(root,'mailboxes',m.uid,'areas',m.areaId,'parcels');
- const snap=await sdk.getDocsFromServer(sdk.query(col,sdk.where('kind','==','return'),sdk.limit(100)));
+ const snap=await sdk.getDocsFromServer(sdk.query(col,sdk.where('kind','==','return'),sdk.where('protocol','==',3),sdk.limit(100)));
  for(const doc of snap.docs){
  const d=doc.data();if(d.purgedAt||d.protocol!==3)continue;
  const meta={id:doc.id,...d},status=fix693status(db,m.areaId,meta);
@@ -3626,7 +3626,7 @@ async function final692foreground(){
   if(cloud663user?.uid!==who||!parcel672allowed(member.uid,member.areaId,'handover',false))return;
   const root=await gov664connect(),sdk=gov664sdk,f=db.exchange32?.field;
   const col=sdk.collection(root,'mailboxes',who,'areas',member.areaId,'parcels');
-  const snap=await sdk.getDocsFromServer(sdk.query(col,sdk.where('kind','==','handover'),sdk.limit(100)));
+  const snap=await sdk.getDocsFromServer(sdk.query(col,sdk.where('kind','==','handover'),sdk.where('protocol','==',3),sdk.limit(100)));
   if(cloud663user?.uid!==who||!parcel672allowed(member.uid,member.areaId,'handover',false))return;
   const latest=snap.docs.map(x=>({id:x.id,...x.data()})).filter(x=>x.protocol===3&&!x.purgedAt&&x.id!==f?.id&&(!f||(x.createdAt?.toMillis()||0)>Date.parse(f.created||''))).sort((a,b)=>(b.createdAt?.toMillis()||0)-(a.createdAt?.toMillis()||0))[0];
   if(latest)notice695add(scope,['handover:'+latest.id],'وصلت بيانات حارتك من الإدارة','receive');
@@ -3637,7 +3637,7 @@ async function final692foreground(){
  const start=targets.length?notice695offset%targets.length:0,selected=targets.slice(start,start+20);notice695offset=start+20>=targets.length?0:start+20;
  let n=0,partial=targets.length>selected.length;const ready=[],review=[];
  for(const m of selected){if(cloud663user?.uid!==who||!mem665owner())return;
- try{const snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'mailboxes',m.uid,'areas',m.areaId,'parcels'),sdk.where('kind','==','return'),sdk.limit(100)));if(snap.docs.length===100)partial=true;
+ try{const snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'mailboxes',m.uid,'areas',m.areaId,'parcels'),sdk.where('kind','==','return'),sdk.where('protocol','==',3),sdk.limit(100)));if(snap.docs.length===100)partial=true;
  for(const x of snap.docs){const d=x.data();if(d.purgedAt||d.protocol!==3)continue;const status=fix693status(db,m.areaId,{id:x.id,...d});if(status.kind==='ready'){n++;ready.push('return:'+x.id)}else if(status.kind!=='done')review.push('review:'+x.id)}
  }catch(e){partial=true}}
  if(cloud663user?.uid!==who||!mem665owner())return;
@@ -3678,12 +3678,19 @@ function fix693details(area,meta,status){
 }
 async function fix693checkSend(){
  const f=db.exchange32?.field,who=cloud663user?.uid;if(!f||!who)return;
- if(f.sent691)throw Error('أُرسلت هذه الدورة بالفعل. استقبل تحديث الإدارة؛ تعديلاتك المحلية محفوظة.');
  const root=await gov664connect(),sdk=gov664sdk;
+ if(f.sent691){
+  const previous=f.sent691;
+  const p=parcel672ref(sdk,root,who,f.area,previous.id),sent=await sdk.getDocFromServer(p),ack=await sdk.getDocFromServer(sdk.doc(p,'receipts','merged'));
+  if(cloud663user?.uid!==who||db.exchange32?.field?.id!==f.id||access701state()!=='active'||!parcel672allowed(who,f.area,'return',true))throw Error('تغير الحساب أو صلاحية العمل');
+  if(!sent.exists()||sent.data().protocol===3||ack.exists())throw Error('أُرسلت هذه الدورة بالفعل أو تم دمجها. راجع الإدارة لاستقبال دورة جديدة؛ تعديلاتك محفوظة.');
+  if(!confirm('إعادة إرسال تحديثات الدورة السابقة بالتبادل المباشر؟ سيُحفظ سجل الإرسال القديم ولن تُحذف بيانات الأسر.'))throw Error('تم إلغاء إعادة الإرسال');
+  const next=clone(db);next.exchange32.field.retired710=[...(next.exchange32.field.retired710||[]),clone(previous)];delete next.exchange32.field.sent691;x32save(next)
+ }
  const col=sdk.collection(root,'mailboxes',who,'areas',f.area,'parcels');
- const snap=await sdk.getDocsFromServer(sdk.query(col,sdk.where('dispatch','==',f.id),sdk.limit(100)));
+ const snap=await sdk.getDocsFromServer(sdk.query(col,sdk.where('dispatch','==',f.id),sdk.where('protocol','==',3),sdk.limit(100)));
  if(cloud663user?.uid!==who||db.exchange32?.field?.id!==f.id)throw Error('تغير الحساب أو دورة العمل');
- if(snap.docs.some(x=>x.data().kind==='return'))throw Error('سبق إرسال تحديث لهذه الدورة. تابع حالة آخر إرسال أو استقبل الدورة التالية؛ لم تُحذف تعديلاتك.');
+ if(snap.docs.length===100||snap.docs.some(x=>x.data().kind==='return'))throw Error('سبق إرسال تحديث لهذه الدورة. تابع حالة آخر إرسال أو استقبل الدورة التالية؛ لم تُحذف تعديلاتك.');
 }
 
 /* Persistent session: Firebase owns credentials; no custom token storage. */
@@ -4438,7 +4445,7 @@ dashboard=function(){
  return simple686css+'<style>.field708hero{background:#872054;color:white;border-radius:18px;padding:18px;margin-bottom:12px}.field708hero h2{color:white;margin:4px 0}.field708hero p{color:#f3e1ed}.field708hero .field708numbers{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:10px}.field708numbers div{background:#ffffff15;padding:10px;border-radius:11px;text-align:center}.field708numbers strong{display:block;font-size:1.6rem}.field708tiles .simple686tile{min-height:108px;border:1px solid #e3d4df;background:#fff;color:#812452}.field708tiles .simple686primary{background:#a91d63!important;color:#fff!important}.field708tiles small{color:inherit}.field708aux summary{font-weight:700;padding:8px 0}</style>'+
  '<section class="field708hero"><p>مساحة عمل المندوب</p><h2>'+esc(areaName(f.area))+'</h2><div class="field708numbers"><div><strong>'+db.families.filter(x=>x.active).length+'</strong>الأسر النشطة</div><div><strong>'+tasks+'</strong>تكليفات مفتوحة</div></div></section>'+
  '<div class="simple686grid field708tiles"><button type="button" class="simple686tile" data-page="families"><b>أسر حارتي</b><small>إضافة وبحث وتحديث</small></button><button type="button" class="simple686tile" data-page="work"><b>تكليفاتي</b><small>العمل والمتابعة والإنجاز</small></button><button type="button" class="simple686tile" data-field708="inbox"><b>الوارد</b><small>استقبال الأسر والتكليفات</small></button><button type="button" class="simple686tile simple686primary" data-field708="send"><b>إرسال بيانات حارتي</b><small>إرسال تحديثاتي والإنجازات</small></button></div>'+
- panel('<h2>حالة آخر إرسال</h2><p id="field690receipt" role="status">'+esc(field708receipt())+'</p><p class="sub">تاريخ آخر تصدير: '+esc(f.lastExport?.replace('T',' ').slice(0,16)||'—')+'</p>'+(!access705local()?'<button type="button" data-field708="outbox">الصادر المعلق ('+cloud673queue().filter(q=>q.sender===cloud663user?.uid).length+')</button>':'')+'')+
+ panel('<h2>حالة آخر إرسال</h2><p id="field690receipt" role="status">'+esc(field708receipt())+'</p><p class="sub">تاريخ آخر إرسال أو تصدير: '+esc(f.lastExport?.replace('T',' ').slice(0,16)||'—')+'</p>'+(!access705local()?'<button type="button" data-field708="outbox">الصادر المعلق ('+cloud673queue().filter(q=>q.sender===cloud663user?.uid).length+')</button>':'')+'')+
  panel('<details class="field708aux"><summary>أعمال الحارة الأخرى</summary><div class="simple686grid">'+[['research','البحث السنوي'],['movement','حركة الأسر'],['aid','المساعدات'],['reports','التقارير والكشوفات']].map(([p,t])=>field689nav(p,t)).join('')+'</div></details>')
 };
 let field709busy=false;
@@ -4473,7 +4480,7 @@ async function field709receiveAll(){
     }else issues.push('حزمة التحديثات السابقة بانتظار الدمج.');
    }else{
     const col=sdk.collection(root,'mailboxes',who,'areas',area,'parcels');
-    const snap=await sdk.getDocsFromServer(sdk.query(col,sdk.where('kind','==','handover'),sdk.limit(100)));
+    const snap=await sdk.getDocsFromServer(sdk.query(col,sdk.where('kind','==','handover'),sdk.where('protocol','==',3),sdk.limit(100)));
     candidate=field709select(snap.docs.map(d=>({...d.data(),id:d.id})),f);
     if(snap.docs.length===100){candidate=null;issues.push('قائمة الحزم بلغت الحد؛ افتح الوارد يدويًا لتحديد الحزمة الصحيحة.')}
    }
