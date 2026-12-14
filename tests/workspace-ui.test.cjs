@@ -29,7 +29,7 @@ async function main(){
   async function unlockPassword(){await page.locator('dialog input[aria-label="كلمة مرور قاعدة البيانات"]').fill(pw);await page.locator('dialog[open] button[type=submit]').click()}
   async function accountSettings(){await page.evaluate(()=>simple686open('account'));await page.locator('#access707settings').waitFor({state:'visible'})}
   async function locked(){await page.evaluate(()=>{access701unlocked='';access701screen(true)});await page.waitForFunction(()=>access701state()==='pin')}
-  async function pick(label){await page.getByText('تبديل الحساب',{exact:true}).click();await page.getByRole('button',{name:label,exact:true}).click()}
+  async function pick(label){const gate=page.locator('#access701gate');await gate.getByText('تبديل الحساب',{exact:true}).click();await gate.getByRole('button',{name:label,exact:true}).click()}
   await page.goto('http://127.0.0.1:'+server.address().port);
   await page.waitForSelector('#access701gate');assert.equal(await page.locator('#access706create').count(),1);await makeOwner('old-owner','old@example.test');await setPin('527194');
   await page.evaluate(()=>{db.settings.name='Original synthetic institution';if(!persist())throw Error('save legacy failed')});
