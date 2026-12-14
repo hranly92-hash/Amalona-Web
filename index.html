@@ -4354,7 +4354,7 @@ function access701screen(force=false){
    if(access705entry.kind==='unclaimed'&&!access701cache.bound&&access701empty(db)&&['login','entry-wait'].includes(ui))access706create(controls);
    if(access705dir.read().entries.length>1)access705picker(controls)
   }
-  else if(!access705local()){const create=button('إنشاء حساب جديد',access704join,'a702forgot');create.id='access704join'}
+  else if(!access705local()&&!access701cache.bound&&['login','entry-wait'].includes(ui)){const create=button('إنشاء حساب جديد',access704join,'a702forgot');create.id='access704join'}
  }
  if(['limited','onboard'].includes(state)&&access701bioAvailable())button(access701cache.bio?'إلغاء تحقق الجهاز':'تفعيل البصمة / تحقق الجهاز',access701toggleBio);
  if(state==='limited'){button('قفل',()=>{access701unlocked='';access701screen(true)});access701limited()}
