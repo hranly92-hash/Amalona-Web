@@ -136,7 +136,12 @@ async function main(){
  await assertSucceeds(setDoc(member(owner,'legacy'),{...modes,operationMode:'active',active:true,revision:4}));
  await assertSucceeds(getDoc(parcel(legacy,'legacy')));
  await assertSucceeds(getDoc(assignment(legacy)));
- console.log('AMALONA THREE OPERATING MODES PASSED');
+ await assertFails(setDoc(member(owner,'legacy'),{...modes,operationMode:'active',active:true,draftLimit:-1,pinResetRevision:0,revision:5}));
+ await assertSucceeds(setDoc(member(owner,'legacy'),{...modes,operationMode:'limited',active:false,draftLimit:25,pinResetRevision:0,revision:5}));
+ await assertSucceeds(setDoc(member(owner,'legacy'),{...modes,operationMode:'limited',active:false,draftLimit:25,pinResetRevision:1,revision:6}));
+ await assertFails(setDoc(member(owner,'legacy'),{...modes,operationMode:'limited',active:false,draftLimit:25,pinResetRevision:0,revision:7}));
+ await assertFails(setDoc(member(owner,'legacy'),{...modes,operationMode:'limited',active:false,draftLimit:25,pinResetRevision:3,revision:7}));
+ console.log('AMALONA THREE OPERATING MODES, QUOTA AND PIN RESET PASSED');
  console.log('INDEPENDENT ASSIGNMENT SCOPES AND STATUS TRANSITIONS PASSED');
  console.log('AMALONA ACCOUNT KEY AND MERGE RECEIPT RULES PASSED');
  console.log('AMALONA BULLETIN AND ATOMIC ACCOUNT AUDIT PASSED');
