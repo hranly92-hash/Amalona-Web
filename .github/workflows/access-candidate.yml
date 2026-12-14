@@ -1,7 +1,7 @@
 name: V6.5.55 isolated access candidate checks
 on:
   push:
-    branches: [v6.5.51-access-control, fix/pin-entry-6552, feat/login-design-6553, feat/single-entry-6554, feat/login-options-6555]
+    branches: [v6.5.51-access-control, fix/pin-entry-6552, feat/login-design-6553, feat/single-entry-6554, feat/login-options-6555, feat/workspaces-6556]
   workflow_dispatch:
 permissions:
   contents: read
@@ -18,7 +18,7 @@ jobs:
       - run: bash scripts/build-firebase.sh
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
-      - run: node tests/browser-smoke.test.cjs && node tests/access-gate-browser.test.cjs
+      - run: node tests/browser-smoke.test.cjs && node tests/access-gate-browser.test.cjs && node tests/workspace-storage.test.cjs
   emulator-rules:
     runs-on: ubuntu-latest
     timeout-minutes: 15
