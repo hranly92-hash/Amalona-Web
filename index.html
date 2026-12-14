@@ -3414,7 +3414,7 @@ simple686quick=function(){
 async function field690check(verified=false){
  if(fast700receiptUid!==(cloud663user?.uid||'')){fast700receiptUid=cloud663user?.uid||'';fast700receiptAt=0}
  if(!verified&&Date.now()-fast700receiptAt<15000)return;
- if(field690checking||hub668busy||field690busy||cloud673busy||parcel672busy||!navigator.onLine||!local677field()||!cloud663user)return;
+ if(field709busy||field690checking||hub668busy||field690busy||cloud673busy||parcel672busy||!navigator.onLine||!local677field()||!cloud663user)return;
  const who=cloud663user.uid,area=db.exchange32.field.area;
  const q=(db.cloud673history||[]).find(x=>x.kind==='return'&&x.area===area);
  if(!q)return;
@@ -3492,7 +3492,7 @@ async function field691next(uid,area,meta,who){
  finally{field691busy=false;cloud673busy=false}
 }
 async function field691receiveNext(sdk,p,who,area,receiptId){
- if(field691busy||parcel672busy||cloud673busy||local677pending()||view!=='dashboard'||$('#dlg').open)return;
+ if(field709busy||field691busy||parcel672busy||cloud673busy||local677pending()||view!=='dashboard'||$('#dlg').open)return;
  const f=db.exchange32?.field;if(!f?.sent691||f.sent691.id!==receiptId||f.sent691.who!==who)return;
  field691busy=true;
  try{
@@ -3597,7 +3597,7 @@ let fast700pollUid='',fast700receiptAt=0,fast700receiptUid='';
 function fast700interval(){return mem665owner()?30000:15000}
 async function final692foreground(){
  if(fast700pollUid!==(cloud663user?.uid||'')){fast700pollUid=cloud663user?.uid||'';final692lastPoll=0}
- if(final692poll||document.hidden||!navigator.onLine||!cloud663user||hub668busy||parcel672busy||cloud673busy||field691busy||field690busy||field689busy||Date.now()-final692lastPoll<fast700interval())return;
+ if(field709busy||final692poll||document.hidden||!navigator.onLine||!cloud663user||hub668busy||parcel672busy||cloud673busy||field691busy||field690busy||field689busy||Date.now()-final692lastPoll<fast700interval())return;
  final692poll=true;final692lastPoll=Date.now();
  try{
  const who=cloud663user.uid;await hub668refresh(true);if(cloud663user?.uid!==who)return;
@@ -4432,7 +4432,7 @@ function field709assert(who,area){
  if(access705local()||!['active','onboard'].includes(access701state())||cloud663user?.uid!==who||!parcel672allowed(who,area,'handover',false))throw Error('تغير الحساب أو صلاحية الحارة.')
 }
 async function field709receiveAll(){
- if(field709busy||parcel672busy||cloud673busy||task696busy||field691busy||field690checking)throw Error('توجد عملية جارية؛ أعد المحاولة.');
+ if(field709busy||parcel672busy||cloud673busy||task696busy||field691busy||field690checking||final692poll||hub668busy)throw Error('توجد عملية جارية؛ أعد المحاولة.');
  if(access705local())throw Error('استقبال الملفات المحلية من خلال الملف المشفر.');
  if(!navigator.onLine)throw Error('اتصل بالإنترنت لاستقبال الوارد المؤسسي.');
  const who=cloud663user?.uid,area=db.exchange32?.field?.area||access701cache.grant?.area;
@@ -4488,6 +4488,36 @@ async function field709receiveAll(){
   else toast('حزم الأسر: '+received+' — تكليفات مستلمة: '+taskCount+(issues.length?' — توجد عناصر تحتاج مراجعة':''));
  }finally{field709busy=false}
 }
+async function field709sendConfirmed(preview,password){
+ field708guard();
+ if(field709busy||cloud673busy||parcel672busy||field691busy||field690checking||hub668busy||final692poll)throw Error('توجد عملية جارية؛ أعد المحاولة.');
+ const local=access705local(),who=cloud663user?.uid,area=preview.area,save=document.getElementById('modalSave');
+ if(!local&&!navigator.onLine)throw Error('اتصل بالإنترنت لإرسال التحديثات؛ تبقى البيانات محفوظة على الجهاز.');
+ field709busy=true;if(save)save.disabled=true;
+ try{
+  const verify=async()=>{field708guard();if(access705local()!==local||(!local&&cloud663user?.uid!==who)||db.exchange32?.field?.id!==preview.id||db.exchange32?.field?.area!==area||await x32fieldStamp()!==preview.stamp)throw Error('تغير الحساب أو البيانات؛ أعد فتح ملخص الإرسال.');field708guard()};
+  await verify();
+  if(local){
+   const result=await x32return(password);
+   download('Amalona_local_updates_'+today()+'_'+result.id.slice(0,8)+'.amalona',result.raw,'application/json');
+   toast('تم تصدير الملف المشفر؛ شاركه مع الإدارة.');render();return true
+  }
+  if(cloud673queue().some(q=>q.sender===who)){cloud673outbox();return false}
+  await hub668refresh();await verify();
+  if(!parcel672allowed(who,area,'return',true))throw Error('الحساب غير مخول بإرسال بيانات الحارة.');
+  cloud673busy=true;
+  try{
+   await fix693checkSend();await verify();
+   const prep=(d,raw,stamp)=>cloud673prepare(d,raw,null,who,area,stamp);
+   const result=await x32return(undefined,prep);
+   field708guard();await cloud673transmit(result.id);
+   toast('تم الإرسال إلى الخادم — بانتظار دمج الإدارة');render();return true
+  }catch(e){
+   if(access701state()==='active'&&cloud673queue().some(q=>q.sender===who)){close();cloud673outbox();toast('الحزمة المشفرة محفوظة؛ أعد المحاولة من الصادر.');return false}
+   throw e
+  }finally{cloud673busy=false}
+ }finally{field709busy=false;if(save)save.disabled=false}
+}
 function field708inbox(){
  field708guard();const local=access705local(),rows=field708rows(),incoming=rows.filter(t=>t.state==='sent').length;
  modal('الوارد','<p class="sub">استقبل بيانات الحارة ثم تابع التكليفات من المكان نفسه. لا تُستبدل التعديلات غير المسلّمة.</p><div class="simple686grid"><button type="button" class="simple686tile simple686primary" data-field708="families"><b>استقبال بيانات الأسر</b><small>'+(local?'استيراد ملف مشفر':'فتح الحزم الواردة من الإدارة')+'</small></button><button type="button" class="simple686tile" data-field708="tasks"><b>استقبال وعرض التكليفات</b><small>'+(local?'التكليفات المرفقة بحزمة الحارة':incoming+' تكليف جديد في آخر قائمة محملة')+'</small></button></div><p class="sub">'+(local?'تصل الأسر والتكليفات المحلية ضمن الحزمة المرسلة من الإدارة.':'تحديث قائمة التكليفات مستقل عن دمج حزم الأسر.')+'</p>'+(!local?'<button type="button" class="primary" style="width:100%" data-field708="all">استقبال الكل</button>':''));
@@ -4497,11 +4527,12 @@ async function field708send(){
  if(!local&&cloud673queue().some(q=>q.sender===cloud663user?.uid)){cloud673outbox();return}
  const stamp=await x32fieldStamp(),counts=await field708counts(prior);field708guard();if(db!==prior||db.exchange32?.field?.id!==id||stamp!==await x32fieldStamp())throw Error('تغيرت السجلات؛ افتح الإرسال مرة أخرى.');
  const rows=field708rows(),summary=[['أسر جديدة',counts.fresh],['أسر معدلة',counts.changed],['أسر تغير نطاقها',counts.moved],['أسر غير نشطة ضمن التغييرات',counts.excluded],['عمليات صرف مضافة',counts.aid],['تكليفات الحزمة المكتملة',counts.work]];
- modal('إرسال بيانات حارتي','<p class="sub">ملخص حزمة الحارة الحالية مقارنة بالبيانات المستلمة. لا يشمل التعديلات المستقلة للتكليفات الإلكترونية.</p>'+table(['البيانات','العدد'],summary.map(([k,v])=>[esc(k),v]))+(local?'<p class="notice">سيُنشأ ملف مشفر للإدارة. تصدير الملف لا يعني أن الإدارة استلمته.</p>':'<p class="sub">التكليفات الإلكترونية المكتملة المسجلة في الخادم: '+rows.filter(t=>t.state==='done').length+'؛ لا تُرسل مرة أخرى في حزمة الأسر.</p><p class="notice">يحفظ التطبيق الحزمة في الصادر إلى أن يتأكد إرسالها. الدمج النهائي تؤكده الإدارة.</p>')+'<button type="button" class="primary" style="width:100%" data-field708="confirm"> '+(local?'إنشاء ملف التحديثات':'متابعة إرسال التحديثات')+'</button>');
+ const preview={id,area:f.area,stamp};
+ modal('إرسال بيانات حارتي','<p class="sub">ملخص حزمة الحارة الحالية مقارنة بالبيانات المستلمة.</p>'+table(['البيانات','العدد'],summary.map(([k,v])=>[esc(k),v]))+(local?x32password()+'<p class="notice">سيُنشأ ملف مشفر للإدارة. تصدير الملف لا يعني أن الإدارة استلمته.</p>':'<p class="sub">التكليفات الإلكترونية المكتملة المسجلة في الخادم: '+rows.filter(t=>t.state==='done').length+'؛ لا تُرسل مرة أخرى في حزمة الأسر.</p><p class="notice">يحفظ التطبيق الحزمة في الصادر إلى أن يتأكد إرسالها. الدمج النهائي تؤكده الإدارة.</p>'),v=>field709sendConfirmed(preview,v.password),local?'إنشاء ملف التحديثات':'إرسال التحديثات إلى الإدارة');
 }
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-field708]');if(!b)return;const action=b.dataset.field708;
- access701handle(async()=>{field708guard();if(action==='inbox')field708inbox();else if(action==='send')await field708send();else if(action==='outbox')cloud673outbox();else if(action==='all'){close();await field709receiveAll()}else if(action==='families'){close();if(access705local())access705fileForm('استقبال بيانات الحارة',x32install);else await simple686transfer('receive')}else if(action==='tasks'){close();task697legacy=false;view='work';filters={};render();if(!access705local()&&navigator.onLine)await task696refresh(true)}else if(action==='confirm'){close();if(access705local())access705returnForm();else await simple686transfer('send')}})
+ access701handle(async()=>{field708guard();if(action==='inbox')field708inbox();else if(action==='send')await field708send();else if(action==='outbox')cloud673outbox();else if(action==='all'){close();await field709receiveAll()}else if(action==='families'){close();if(access705local())access705fileForm('استقبال بيانات الحارة',x32install);else await simple686transfer('receive')}else if(action==='tasks'){close();task697legacy=false;view='work';filters={};render();if(!access705local()&&navigator.onLine)await task696refresh(true)}})
 });
 const field708oldWork=a36work;
 a36work=function(){
