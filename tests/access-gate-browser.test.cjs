@@ -29,7 +29,7 @@ async function main(){
   syntheticMode('active');
  });
  assert.equal(await page.locator('#access701gate .a702brand img').count(),1);
- assert.equal(await page.locator('#access701gate .a703role').textContent(),'مندوب');
+ assert.equal(await page.locator('#access701gate .a703role').count(),0);assert.equal(await page.locator('#access701gate .a702account').count(),0);
  assert.equal(await page.locator('#access702update').count(),1);
  await page.setViewportSize({width:320,height:568});
  assert.ok(await page.evaluate(()=>document.querySelector('#access701gate').scrollWidth<=innerWidth));
@@ -84,8 +84,7 @@ async function main(){
  assert.equal(await page.locator('#access701gate h2').textContent(),'مرحبًا بعودتك');
  assert.equal(await page.locator('#access701gate input[name=pin]').inputValue(),'527194');
  assert.equal(await page.locator('#access701gate button[type=submit]').isEnabled(),true);
- await page.locator('#access704join').click();
- await page.waitForFunction(()=>document.querySelector('#access701message')?.textContent.includes('لن يتم فصل الحساب'));
+ assert.equal(await page.locator('#access704join').count(),0);
  assert.equal(await page.evaluate(()=>cloud663user.uid),'synthetic-delegate');
  assert.equal(await page.locator('#access704offline').count(),0);
  assert.equal(await page.evaluate(()=>access701state()),'pin');
