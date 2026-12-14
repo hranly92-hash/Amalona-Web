@@ -1,7 +1,7 @@
-name: V6.5.51 isolated access candidate checks
+name: V6.5.52 isolated access candidate checks
 on:
   push:
-    branches: [v6.5.51-access-control]
+    branches: [v6.5.51-access-control, fix/pin-entry-6552]
   workflow_dispatch:
 permissions:
   contents: read
