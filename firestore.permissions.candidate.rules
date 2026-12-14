@@ -74,7 +74,9 @@ service cloud.firestore {
         let d = request.resource.data;
         return uid.size() > 0 && uid.size() <= 128 &&
           d.keys().hasAll(['name','role','areaId','active','startsAt','endsAt','revision','updatedAt','updatedBy']) &&
-          d.keys().hasOnly(['name','role','areaId','active','startsAt','endsAt','revision','updatedAt','updatedBy','permissions','operationMode']) &&
+          d.keys().hasOnly(['name','role','areaId','active','startsAt','endsAt','revision','updatedAt','updatedBy','permissions','operationMode','draftLimit','pinResetRevision']) &&
+          (!('draftLimit' in d) || (d.draftLimit is int && d.draftLimit >= 0 && d.draftLimit <= 10000)) &&
+          (!('pinResetRevision' in d) || (d.pinResetRevision is int && d.pinResetRevision >= 0)) &&
           validPermissions(d) && (!('operationMode' in d) || (d.operationMode in ['active','limited','stopped'] && d.active == (d.operationMode == 'active') && (d.operationMode != 'limited' || d.role in ['delegate','researcher']))) &&
           d.name is string && d.name.size() > 0 && d.name.size() <= 120 &&
           d.role in ['assistant','accountant','researcher','delegate'] &&
@@ -88,9 +90,9 @@ service cloud.firestore {
       }
       allow get: if owner() || (verified() && request.auth.uid == uid);
       allow list: if owner();
-      allow create: if owner() && recent() && hasRequest(uid) && valid() && request.resource.data.revision == 1;
+      allow create: if owner() && recent() && hasRequest(uid) && valid() && request.resource.data.revision == 1 && (!('pinResetRevision' in request.resource.data) || request.resource.data.pinResetRevision == 0);
       allow update: if owner() && recent() && valid() &&
-        request.resource.data.revision == resource.data.revision + 1;
+        request.resource.data.revision == resource.data.revision + 1 && (!('pinResetRevision' in resource.data) || ('pinResetRevision' in request.resource.data && request.resource.data.pinResetRevision >= resource.data.pinResetRevision && request.resource.data.pinResetRevision <= resource.data.pinResetRevision + 1));
       allow delete: if false;
     }
     // Synthetic sync probe. No family fields or arbitrary text are permitted.
