@@ -1939,7 +1939,7 @@ async function gov664refresh(){
   const ref=await gov664connect(),snap=await gov664sdk.getDocFromServer(ref);
   if(cloud663user?.uid!==uid)return;
   if(!snap.exists())throw Error('not-initialized');
-  const d=snap.data();gov664record=d;
+  const d=snap.data();gov664record=d;if(d.ownerUid===uid&&typeof access701record==='function')access701record(uid,null,true);
   gov664message=d.ownerUid===uid?(d.pendingUid?'مدير المؤسسة — يوجد طلب نقل إدارة بانتظار قبول الحساب الجديد.':'مدير المؤسسة — صلاحية الإدارة معتمدة من الخادم.'):d.pendingUid===uid?'مرشح للإدارة — يمكنك قبول النقل.':'لا توجد صلاحية إدارة.';
  }catch(e){gov664record=null;gov664message=e?.code==='permission-denied'?'لا توجد صلاحية إدارة مثبتة أو لم تفعّل قواعد التجربة بعد.':'تعذر التحقق من الإدارة. تحقق من الاتصال وتهيئة سجل المؤسسة.'}
  finally{gov664busy=false;gov664paint()}
@@ -3739,7 +3739,7 @@ function access701scope(g,d=db){
  if(!g)return false;
  if(g.role==='owner')return !d.exchange32?.field;
  if(!['delegate','researcher'].includes(g.role))return false;
- return d.exchange32?.field?d.exchange32.field.area===g.area&&d.families.every(f=>f.area===g.area):access701empty(d)
+ return d.exchange32?.field?d.exchange32.field.area===g.area&&d.families.every(f=>f.area===g.area||Object.hasOwn(d.exchange32.field.base||{},f.id)||d.requests.some(r=>r.fid===f.id&&r.kind==='new'&&r.area===g.area)):access701empty(d)
 }
 function access701record(uid,member,owner=false){
  if(!access701ready||cloud663user?.uid!==uid)return;
@@ -3761,7 +3761,7 @@ function access701state(){
  if(who&&access701cache.bound&&who!==access701cache.bound)return 'wrong';
  if(!who&&navigator.onLine)return 'login';
  if(navigator.onLine&&!access701fresh)return 'verify';
- if(!g||!access701cache.bound||g.uid!==access701cache.bound||who&&who!==g.uid)return who?'pending':'login';
+ if(g&&g.role&&g.mode==='stopped'&&(!who||who===g.uid))return 'stopped';if(!g||!access701cache.bound||g.uid!==access701cache.bound||who&&who!==g.uid)return who?'pending':'login';
  const mode=access701policy(g);
  if(g.mode==='stopped')return 'stopped';
  if(mode==='expired')return 'expired';
@@ -3809,7 +3809,7 @@ async function access701reset(){
   if(cloud663user?.uid!==who)throw Error('تغير الحساب');
   access701fresh=false;await hub668refresh();
   if(!access701fresh||!['active','limited'].includes(access701policy(access701cache.grant)))throw Error('لم يتم تأكيد صلاحية الحساب');
-  const next={...access701cache,attempts:0,retryAt:0};delete next.pin;access701saveCache(next);access701unlocked='';access701screen(true)
+  const next={...access701cache,attempts:0,retryAt:0};delete next.pin;delete next.bio;access701saveCache(next);access701unlocked='';access701screen(true)
  }finally{access701busy=false}
 }
 async function access701login(){
@@ -3891,6 +3891,70 @@ function access701review(){
  }));
  $('#modalBody').querySelectorAll('[data-access701-drop]').forEach(b=>b.onclick=()=>access701handle(()=>{const id=b.dataset.access701Drop;if(!access701scopedDrafts().some(x=>x.id===id)||!confirm('حذف المسودة المحفوظة؟'))return;access701writeDrafts(access701drafts.filter(d=>d.id!==id));close();access701review()}))
 }
+
+let access701bioPending=null;
+function access701bioAvailable(){return typeof window.AmalonaNative?.verifyLocalBiometric==='function'||!!(window.PublicKeyCredential&&navigator.credentials&&globalThis.isSecureContext)}
+function access701b64url(b){return x32b64(new Uint8Array(b)).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+function access701concat(a,b){const x=new Uint8Array(a.length+b.length);x.set(a);x.set(b,a.length);return x}
+function access701der(sig){
+ const a=new Uint8Array(sig);let i=0;if(a[i++]!==48||a[i++]!==a.length-2||a[i++]!==2)throw Error('توقيع الجهاز غير صالح');
+ const r=a.slice(i+1,i+1+a[i]);i+=1+a[i];if(a[i++]!==2)throw Error('توقيع الجهاز غير صالح');const s=a.slice(i+1,i+1+a[i]);i+=1+a[i];if(i!==a.length)throw Error('توقيع الجهاز غير صالح');
+ const out=new Uint8Array(64);for(const [j,v] of [[0,r],[32,s]]){const n=v.length===33&&v[0]===0?v.slice(1):v;if(!n.length||n.length>32)throw Error('توقيع الجهاز غير صالح');out.set(n,j+32-n.length)}return out
+}
+function access701client(response,challenge,type){
+ const client=JSON.parse(new TextDecoder().decode(response.clientDataJSON));
+ if(client.type!==type||client.origin!==location.origin||client.challenge!==access701b64url(challenge)||client.crossOrigin===true)throw Error('طلب تحقق الجهاز غير مطابق')
+}
+async function access701authData(raw){
+ const a=new Uint8Array(raw),hash=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(location.hostname)));
+ if(a.length<37||!hash.every((v,i)=>a[i]===v)||(a[32]&5)!==5)throw Error('لم يثبت تحقق المستخدم على هذا الجهاز');
+ return a
+}
+function access701nativePrompt(){
+ if(access701bioPending)throw Error('يوجد تحقق مفتوح');
+ const token=access701b64url(crypto.getRandomValues(new Uint8Array(24)));
+ return new Promise((resolve,reject)=>{const timer=setTimeout(()=>{if(access701bioPending?.token===token){access701bioPending=null;reject(Error('انتهت مهلة التحقق'))}},65000);access701bioPending={token,resolve:ok=>{clearTimeout(timer);ok?resolve():reject(Error('لم يتم تأكيد البصمة'))}};try{window.AmalonaNative.verifyLocalBiometric(token)}catch(e){clearTimeout(timer);access701bioPending=null;reject(e)}})
+}
+window.access701BiometricResult=function(token,ok){const p=access701bioPending;if(!p||p.token!==token)return;access701bioPending=null;p.resolve(ok===true)};
+async function access701enrollBio(){
+ if(access701busy||!['active','limited','onboard'].includes(access701state())||!access701bioAvailable())throw Error('تحقق الجهاز غير متاح');
+ access701busy=true;const uid=access701cache.bound;
+ try{
+  let bio;if(typeof window.AmalonaNative?.verifyLocalBiometric==='function'){await access701nativePrompt();bio={kind:'native',uid}}
+  else{
+   if(!await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())throw Error('لا يوجد تحقق محلي مدعوم على هذا الجهاز');
+   const challenge=crypto.getRandomValues(new Uint8Array(32)),credential=await navigator.credentials.create({publicKey:{challenge,rp:{name:'آمالنا',id:location.hostname},user:{id:new TextEncoder().encode(uid),name:cloud663user?.email||uid,displayName:cloud663user?.displayName||'مستخدم آمالنا'},pubKeyCredParams:[{type:'public-key',alg:-7}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'discouraged'},attestation:'none',timeout:60000}});
+   if(!credential||credential.response.getPublicKeyAlgorithm?.()!==-7||!credential.response.getPublicKey?.()||!credential.response.getAuthenticatorData?.())throw Error('المتصفح لا يدعم التحقق المحلي الآمن');
+   access701client(credential.response,challenge,'webauthn.create');await access701authData(credential.response.getAuthenticatorData());
+   bio={kind:'web',uid,id:x32b64(new Uint8Array(credential.rawId)),pub:x32b64(new Uint8Array(credential.response.getPublicKey()))}
+  }
+  if(access701cache.bound!==uid||!['active','limited','onboard'].includes(access701state()))throw Error('تغيرت الصلاحية');
+  access701saveCache({...access701cache,bio});toast('تم تفعيل تحقق الجهاز');access701screen(true)
+ }finally{access701busy=false}
+}
+async function access701bioLogin(){
+ const bio=access701cache.bio,uid=access701cache.bound;
+ if(access701busy||access701state()!=='pin'||bio?.uid!==uid)throw Error('تحقق الجهاز غير مفعل');
+ if((access701cache.retryAt||0)>Date.now())throw Error('تحقق باستخدام Google بعد المحاولات المتكررة');
+ access701busy=true;
+ try{
+  if(bio.kind==='native'&&typeof window.AmalonaNative?.verifyLocalBiometric==='function')await access701nativePrompt();
+  else if(bio.kind==='web'){
+   const challenge=crypto.getRandomValues(new Uint8Array(32)),c=await navigator.credentials.get({publicKey:{challenge,rpId:location.hostname,allowCredentials:[{id:x32un(bio.id),type:'public-key',transports:['internal']}],userVerification:'required',timeout:60000}});
+   if(!c||x32b64(new Uint8Array(c.rawId))!==bio.id)throw Error('اعتماد الجهاز غير مطابق');
+   access701client(c.response,challenge,'webauthn.get');
+   const a=await access701authData(c.response.authenticatorData),digest=new Uint8Array(await crypto.subtle.digest('SHA-256',c.response.clientDataJSON)),key=await crypto.subtle.importKey('spki',x32un(bio.pub),{name:'ECDSA',namedCurve:'P-256'},false,['verify']);
+   if(!await crypto.subtle.verify({name:'ECDSA',hash:'SHA-256'},key,access701der(c.response.signature),access701concat(a,digest)))throw Error('تعذر تأكيد توقيع الجهاز')
+  }else throw Error('تحقق الجهاز غير مدعوم');
+  if(access701state()!=='pin'||access701cache.bound!==uid)throw Error('تغيرت الصلاحية');
+  access701unlocked=uid;access701lastUse=Date.now();access701screen(true)
+ }finally{access701busy=false}
+}
+function access701toggleBio(){
+ if(access701cache.bio){if(!confirm('إلغاء فتح التطبيق بتحقق الجهاز؟'))return;const next={...access701cache};delete next.bio;access701saveCache(next);access701screen(true);return}
+ return access701enrollBio()
+}
+
 function access701handle(fn){Promise.resolve().then(fn).catch(e=>{const msg=document.querySelector('#access701message');if(msg&&!msg.closest('[hidden]'))msg.textContent=String(e.message||e);else toast(String(e.message||e))})}
 function access701screen(force=false){
  if(!access701ready)return;
@@ -3898,7 +3962,7 @@ function access701screen(force=false){
  if(!force&&key===access701screenKey)return;
  access701screenKey=key;
  let gate=document.querySelector('#access701gate');if(!gate){gate=document.createElement('section');gate.id='access701gate';gate.style.cssText='position:fixed;inset:0;z-index:10000;background:#f6f7fa;overflow:auto;padding:16px;direction:rtl';document.body.append(gate)}
- const active=state==='active';gate.hidden=active;
+ const active=state==='active';gate.hidden=active;gate.style.display=active?'none':'block';document.body.classList.toggle('access701restricted',!active);
  for(const el of document.querySelectorAll('header,.layout,.appfoot,#notice695bar,#toast')){if(el.closest('#access701gate'))continue;el.inert=!active;el.style.visibility=active?'':'hidden'}
  if(active){gate.replaceChildren();access701editor=null;render();return}
  for(const dlg of document.querySelectorAll('dialog[open]'))try{dlg.close()}catch{}
@@ -3910,30 +3974,31 @@ function access701screen(force=false){
  const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>access701handle(fn);controls.append(b)};
  if(['login','verify','expired','stopped','scope','pending'].includes(state))button(state==='login'?'الدخول باستخدام Google':'التحقق من الصلاحيات',access701login);
  if(state==='pending'&&!req667self){if(!cloud663user?.displayName){const n=document.createElement('input');n.id='access701name';n.placeholder='الاسم الكامل';controls.append(n)}button('إرسال طلب الانضمام',access701join)}
- if(state==='wrong'||state==='login'||state==='pending'||state==='stopped'||state==='scope')if(cloud663user)button('تغيير حساب Google',async()=>{access701fresh=false;access701unlocked='';await cloud663logout();access701screen(true)});
+ if(state==='wrong'||state==='login'||state==='pending'||state==='stopped'||state==='scope')if(cloud663user)button('تغيير حساب Google',async()=>{access701fresh=false;access701unlocked='';await cloud663logout();if(!cloud663user){const next={...access701cache};delete next.grant;access701saveCache(next)}access701screen(true)});
  if(state==='pin'||state==='setup'){
   const form=document.createElement('form');form.innerHTML='<label>رمز الدخول<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required></label>'+(state==='setup'?'<label>تأكيد الرمز<input name="repeat" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>':'')+'<button type="submit" class="primary">'+(state==='setup'?'حفظ وفتح':'دخول')+'</button>';controls.append(form);
   form.onsubmit=e=>{e.preventDefault();const v=new FormData(form);form.reset();access701handle(()=>access701pin(String(v.get('pin')),String(v.get('repeat')||'')))};
-  if(state==='pin')button('نسيت الرمز؟',access701reset)
+  if(state==='pin'){if(access701cache.bio)button('الدخول بالبصمة / تحقق الجهاز',access701bioLogin);button('نسيت الرمز؟',access701reset)}
  }
+ if(['limited','onboard'].includes(state)&&access701bioAvailable())button(access701cache.bio?'إلغاء تحقق الجهاز':'تفعيل البصمة / تحقق الجهاز',access701toggleBio);
  if(state==='limited'){button('قفل',()=>{access701unlocked='';access701screen(true)});access701limited()}
  if(state==='onboard'){button('تجهيز التبادل الآمن',()=>auto688setup());button('استقبال بيانات الحارة',()=>simple686transfer('receive'));button('قفل',()=>{access701unlocked='';access701screen(true)})}
 }
 function access701start(){
  if(!cloud663supported)return; // localhost smoke tests and standalone unsupported hosts remain separate from institutional deployment
  access701cache=access701readCache();access701drafts=Array.isArray(db.access701drafts)?clone(db.access701drafts):[];
- access701ready=true;
+ access701ready=true;const printStyle=document.createElement('style');printStyle.textContent='@media print{body.access701restricted *{visibility:hidden!important}}';document.head.append(printStyle);
  const oldPersist=persist;persist=function(){
   const s=access701state();
   if(s!=='active'&&!(s==='limited'&&access701writing)&&!(s==='onboard'&&access701installing))return false;
   db.access701drafts=access701drafts;return oldPersist()
  };
- const oldRender=render;render=function(){if(access701state()==='active'){oldRender();const head=document.querySelector('header');if(head&&!head.querySelector('#access701lock')){const b=document.createElement('button');b.id='access701lock';b.textContent='قفل';b.onclick=()=>{access701unlocked='';access701screen(true)};head.append(b)}if(access701scopedDrafts().length&&view==='dashboard'&&!document.querySelector('#access701reviews')){const b=document.createElement('button');b.id='access701reviews';b.textContent='الأعمال المجهزة ('+access701scopedDrafts().length+')';b.onclick=access701review;$('#main').prepend(b)}}else access701screen()};
+ const oldRender=render;render=function(){if(access701state()==='active'){oldRender();const head=document.querySelector('header');if(head&&!head.querySelector('#access701lock')){const b=document.createElement('button');b.id='access701lock';b.textContent='قفل';b.onclick=()=>{access701unlocked='';access701screen(true)};head.append(b)}if(head&&access701bioAvailable()&&!head.querySelector('#access701bio')){const bio=document.createElement('button');bio.id='access701bio';bio.textContent='تحقق الجهاز';bio.onclick=()=>access701handle(access701toggleBio);head.append(bio)}if(access701scopedDrafts().length&&view==='dashboard'&&!document.querySelector('#access701reviews')){const b=document.createElement('button');b.id='access701reviews';b.textContent='الأعمال المجهزة ('+access701scopedDrafts().length+')';b.onclick=access701review;$('#main').prepend(b)}}else access701screen()};
  const oldAction=doAction;doAction=function(...args){if(access701state()!=='active')throw Error('العملية غير متاحة لحالة الحساب');return oldAction(...args)};
  const oldDownload=download;download=function(...args){if(access701state()!=='active')throw Error('التصدير غير مسموح');return oldDownload(...args)};
  const oldPrint=window.print;window.print=function(...args){if(access701state()!=='active')throw Error('الطباعة غير مسموحة');return oldPrint.apply(window,args)};
  const oldInstall=x32install;x32install=async function(data,...args){const s=access701state(),g=access701cache.grant;if(!['active','onboard'].includes(s)||g.role==='owner'||data?.area!==g.area)throw Error('حزمة خارج نطاق الحساب');access701installing=true;try{const result=await oldInstall(data,...args);access701screen(true);return result}finally{access701installing=false}};
- const oldHub=hub668refresh;hub668refresh=async function(...args){const result=await oldHub(...args);if(mem665owner())access701record(cloud663user.uid,null,true);access701screen();return result};
+ const oldHub=hub668refresh;hub668refresh=async function(...args){const result=await oldHub(...args);access701screen();return result};
  const oldCloudPaint=cloud663paint;cloud663paint=function(){oldCloudPaint();if(cloud663user?.uid&&access701cache.grant?.uid!==cloud663user.uid||!cloud663user&&cloud663ready){access701fresh=false;access701unlocked=''}access701screen()};
  const oldForeground=final692foreground;final692foreground=async function(){if(access701state()==='active'||access701state()==='onboard')return oldForeground()};
  for(const type of ['pointerdown','keydown','touchstart'])document.addEventListener(type,()=>{access701lastUse=Date.now()},{passive:true,capture:true});
