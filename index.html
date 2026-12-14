@@ -4232,8 +4232,8 @@ function access706create(host){
  const details=document.createElement('details');details.className='panel';details.id='access706create';details.style.marginTop='10px';
  const summary=document.createElement('summary');summary.textContent='إنشاء حساب جديد';details.append(summary);
  const cloud=document.createElement('button');cloud.type='button';cloud.textContent='العمل المؤسسي';cloud.style.marginTop='8px';cloud.onclick=()=>access701handle(access704join);details.append(cloud);
- const form=document.createElement('form');form.className='a702form';form.innerHTML='<label>البريد الإلكتروني<input type="email" name="email" dir="ltr" autocomplete="email" maxlength="254" required></label><p class="sub">في العمل المحلي يستخدم البريد لتعريف الحساب على هذا الجهاز فقط، دون إرسال البيانات أو التحقق من البريد.</p><button type="submit">إنشاء حساب محلي مستقل</button>';
- form.onsubmit=e=>{e.preventDefault();const email=form.elements.namedItem('email').value.trim();access701handle(()=>access705new('local',email))};details.append(form);host.append(details)
+ const form=document.createElement('form');form.className='a702form';form.innerHTML='<label>البريد الإلكتروني<input type="email" name="email" dir="ltr" autocomplete="email" maxlength="254" required></label><p class="sub">في العمل المحلي يستخدم البريد لتعريف الحساب على هذا الجهاز فقط، دون إرسال البيانات أو التحقق من البريد.</p><button type="button">إنشاء حساب محلي مستقل</button>';
+ form.onsubmit=e=>{e.preventDefault();const email=form.elements.namedItem('email').value.trim();access701handle(()=>access705new('local',email))};form.querySelector('button').onclick=()=>form.requestSubmit();details.append(form);host.append(details)
 }
 function access706digest(code){return crypto.subtle.digest('SHA-256',new TextEncoder().encode(code)).then(b=>x32b64(new Uint8Array(b)))}
 function access706profile(){
