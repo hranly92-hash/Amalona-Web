@@ -85,6 +85,16 @@ async function lockLocal(){
  location.reload();
 }
 
+function askNewWorkspacePassword(){
+ return new Promise((resolve,reject)=>{
+  const dlg=document.createElement('dialog'),form=document.createElement('form');
+  dlg.style.cssText='direction:rtl;width:min(92vw,420px);padding:24px;border:1px solid #e2c9d6;border-radius:18px;background:white';
+  form.innerHTML='<h2>حماية مساحة العمل الجديدة</h2><p>اختر كلمة مرور تشفير مستقلة من 12 حرفًا على الأقل. احفظها خارج التطبيق؛ لا يمكن استعادتها بالبريد أو البصمة.</p><label>كلمة مرور التشفير<input name="pw" type="password" minlength="12" maxlength="1024" required autocomplete="new-password"></label><label>تأكيد كلمة المرور<input name="repeat" type="password" minlength="12" maxlength="1024" required autocomplete="new-password"></label><p role="status"></p><button type="submit">إنشاء مساحة مشفرة</button><button type="button">إلغاء</button>';
+  dlg.append(form);document.body.append(dlg);dlg.showModal();dlg.addEventListener('cancel',e=>e.preventDefault());
+  form.querySelector('button[type=button]').onclick=()=>{dlg.remove();reject(Error('تم إلغاء إنشاء المساحة'))};
+  form.onsubmit=e=>{e.preventDefault();const v=new FormData(form),pw=String(v.get('pw')||'');if(pw!==v.get('repeat')){form.querySelector('[role=status]').textContent='كلمتا المرور غير متطابقتين';return}dlg.close();dlg.remove();resolve(pw)}
+ })
+}
 async function init(id='legacy',password){
  if(ready||initializing)throw Error('أعد فتح التطبيق قبل تغيير مساحة العمل');
  const names=workspaceNames(id);workspace=names.id;key=names.journal;dbName=names.db;
@@ -98,7 +108,7 @@ async function init(id='legacy',password){
  if(encryptedRecord(saved)&&journal!==null&&!encryptedRecord(journal))throw Error('سجل استرداد غير مشفر بعد تفعيل الحماية؛ اطلب دعمًا دون حذف البيانات.');
  if(workspace!=='legacy'&&record&&!encryptedRecord(record))throw Error('مساحة العمل الجديدة يجب أن تكون مشفرة؛ لم يتم استبدال السجل.');
  if(workspace!=='legacy'&&!record){
-  const salt=crypto.getRandomValues(new Uint8Array(16));localKey=await deriveLocal(password,salt);localSalt=b64(salt);
+  const salt=crypto.getRandomValues(new Uint8Array(16));localKey=await deriveLocal(password===undefined?await askNewWorkspacePassword():password,salt);localSalt=b64(salt);
   raw='';
  }else raw=encryptedRecord(record)?await askUnlock(record):record;
  if(journal!==null){await write(journal);if(localStorage.getItem(key)===journal)localStorage.removeItem(key)}
@@ -110,7 +120,7 @@ function inflateRaw(encoded,expected){try{if(expected<0||expected>40000000||enco
 async function readPdfWords(data){try{const pdfjs=await import('./vendor/pdf.mjs');pdfjs.GlobalWorkerOptions.workerSrc=new URL('./vendor/pdf.worker.mjs',location.href).href;const doc=await pdfjs.getDocument({data:Uint8Array.from(atob(data),c=>c.charCodeAt(0)),isEvalSupported:false,useSystemFonts:true,disableFontFace:true,stopAtErrors:true}).promise;try{if(doc.numPages>250)return '!PAGES';let pages=[];for(let i=1;i<=doc.numPages;i++){const page=await doc.getPage(i),viewport=page.getViewport({scale:1}),content=await page.getTextContent(),words=[];for(const item of content.items){if(!item.str||!item.transform)continue;const parts=item.str.trim().split(/\s+/).filter(Boolean);if(!parts.length)continue;const [x,y]=viewport.convertToViewportPoint(item.transform[4],item.transform[5]),width=Math.abs(item.width)||1,total=parts.reduce((n,s)=>n+s.length,0)+parts.length-1;let offset=0;for(const t of parts){const w=width*t.length/total;words.push({t,x:item.dir==='rtl'?x+width-offset-w:x+offset,y,w});offset+=w+width/total}}pages.push({words});page.cleanup()}return JSON.stringify(pages)}finally{await doc.destroy()}}catch(e){return '!PDF'}}
 function printReport(html){const w=window.open('','_blank');if(!w){notify('اسمح بفتح نافذة الطباعة ثم أعد المحاولة.');return}w.opener=null;w.document.open();w.document.write(html);w.document.close();const bar=w.document.createElement('div');bar.className='u6printbar';bar.style.cssText='position:sticky;top:0;z-index:10;background:white;padding:12px;text-align:center;border-bottom:1px solid #ccc';const b=w.document.createElement('button');b.textContent='طباعة / حفظ PDF';b.style.cssText='padding:12px 20px;background:#b4236b;color:white;border:0;border-radius:8px;font-size:16px';b.onclick=()=>w.print();bar.append(b);w.document.body.prepend(bar);const s=w.document.createElement('style');s.textContent='@media print{.u6printbar{display:none!important}}';w.document.head.append(s)}
 window.AmalonaNative={load:()=>raw,save,exportFile,inflateRaw,readPdfWords,printReport,printPage:browserPrint};
-window.AmalonaWeb={init,flush,enableEncryption,lockLocal,encrypted:()=>!!localKey,workspace:()=>workspace};window.addEventListener('online',()=>void flush());window.addEventListener('pageshow',()=>void flush());
+window.AmalonaWeb={init,flush,enableEncryption,lockLocal,encrypted:()=>!!localKey,workspace:()=>workspace,finishWrites:waitFlush};window.addEventListener('online',()=>void flush());window.addEventListener('pageshow',()=>void flush());
 let installEvent=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e});window.u6install=async()=>{if(installEvent){await installEvent.prompt();installEvent=null}else alert('على iPhone/iPad: افتح Safari، ثم مشاركة ← إضافة إلى الشاشة الرئيسية. على الكمبيوتر: استخدم خيار تثبيت التطبيق من قائمة المتصفح.')};
 window.u6offline=async()=>{if(!('serviceWorker' in navigator))return false;await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;return true};
 })();
