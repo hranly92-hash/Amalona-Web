@@ -2029,6 +2029,7 @@ async function mem665load(){
   }else{
    const snap=await sdk.getDocFromServer(sdk.doc(ref,'members',uid));
    if(cloud663user?.uid!==uid)return;
+   if(typeof access701record==='function')access701record(uid,snap.exists()?snap.data():null,false);
    if(snap.exists()){mem665self={...snap.data(),uid};mem665message='حسابك: '+mem665state(mem665self)+' — حدّث الصلاحيات المؤسسية من الخادم بعد.'}
    else mem665message='هذا الحساب غير معتمد لدى المؤسسة.';
   }
@@ -3720,9 +3721,231 @@ document.addEventListener('click',e=>{
  else if(b.hasAttribute('data-task696-progress'))task696progress(b.dataset.task696Progress);
  else if(b.hasAttribute('data-task696-filter')){filters.task696=b.dataset.task696Filter;render()}
 });
+
+/* V6.5.51 staging — account-bound local UI gate and isolated preparation workspace.
+ * A local UI gate is not a cryptographic entitlement. Firestore remains authoritative
+ * for cloud operations. The cached lease is intentionally bounded; never export it.
+ */
+const access701key='amalona.access701.v1',access701lease=86400000;
+let access701ready=false,access701cache={},access701fresh=false,access701unlocked='',access701screenKey='',access701busy=false,access701writing=false,access701installing=false,access701drafts=[],access701lastUse=Date.now(),access701editor=null,access701lastCheck=0;
+function access701policy(grant,t=Date.now()){
+ if(!grant||!Number.isFinite(grant.checked)||!Number.isFinite(grant.end)||t<grant.checked||t>=grant.end||t-grant.checked>=access701lease)return 'expired';
+ return ['active','limited','stopped'].includes(grant.mode)?grant.mode:'stopped'
+}
+function access701saveCache(next){localStorage.setItem(access701key,JSON.stringify(next));access701cache=next}
+function access701readCache(){try{const c=JSON.parse(localStorage.getItem(access701key)||'{}');return c&&typeof c==='object'?c:{}}catch{return {}}}
+function access701empty(d=db){return !d.exchange32?.field&&!d.families.length&&!d.staff.length&&!d.areas.length&&!d.stock.length&&!d.campaigns.length&&!d.logs.length&&!d.exchange32?.dispatches?.length}
+function access701scope(g,d=db){
+ if(!g)return false;
+ if(g.role==='owner')return !d.exchange32?.field;
+ if(!['delegate','researcher'].includes(g.role))return false;
+ return d.exchange32?.field?d.exchange32.field.area===g.area&&d.families.every(f=>f.area===g.area):access701empty(d)
+}
+function access701record(uid,member,owner=false){
+ if(!access701ready||cloud663user?.uid!==uid)return;
+ const old=access701cache,checked=Date.now(),bound=old.bound||'';
+ if(bound&&bound!==uid){access701fresh=false;access701unlocked='';return}
+ const state=owner?'نشط':member?mem665state(member):'موقوف';
+ const mode=state==='نشط'?'active':state==='مقيد'?'limited':'stopped';
+ const end=owner?checked+access701lease:Math.min(member?.endsAt?.toMillis?.()||checked,checked+access701lease);
+ const grant={uid,role:owner?'owner':member?.role||'',area:owner?'':member?.areaId||'',mode,checked,end};
+ try{
+  const canBind=mode!=='stopped'&&access701scope(grant);
+  access701saveCache({...old,bound:bound||(canBind?uid:''),grant});access701fresh=true;
+  if(mode==='stopped'||!access701scope(grant))access701unlocked='';
+ }catch(e){access701fresh=false;access701unlocked=''}
+}
+function access701state(){
+ if(!access701ready)return 'loading';
+ const g=access701cache.grant,who=cloud663user?.uid||'';
+ if(who&&access701cache.bound&&who!==access701cache.bound)return 'wrong';
+ if(!who&&navigator.onLine)return 'login';
+ if(navigator.onLine&&!access701fresh)return 'verify';
+ if(!g||!access701cache.bound||g.uid!==access701cache.bound||who&&who!==g.uid)return who?'pending':'login';
+ const mode=access701policy(g);
+ if(g.mode==='stopped')return 'stopped';
+ if(mode==='expired')return 'expired';
+ if(!access701scope(g))return 'scope';
+ if(!access701cache.pin)return navigator.onLine&&access701fresh?'setup':'expired';
+ if(access701unlocked!==g.uid)return 'pin';
+ if(mode==='limited')return 'limited';
+ return g.role!=='owner'&&!db.exchange32?.field?'onboard':'active'
+}
+async function access701hash(pin,salt){
+ const k=await crypto.subtle.importKey('raw',new TextEncoder().encode(pin),'PBKDF2',false,['deriveBits']);
+ return x32b64(new Uint8Array(await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',salt:x32un(salt),iterations:250000},k,256)))
+}
+async function access701pin(pin,repeat=''){
+ if(access701busy||!/^\d{6}$/.test(pin))throw Error('أدخل ستة أرقام');
+ const state=access701state(),g=access701cache.grant;
+ if(!['pin','setup'].includes(state)||!g)throw Error('تحقق من صلاحية الحساب أولًا');
+ access701busy=true;
+ try{
+  if(state==='setup'){
+   if(pin!==repeat||/^(.)\1{5}$/.test(pin)||['123456','654321','012345'].includes(pin))throw Error('اختر رمزًا غير متوقع وأكد مطابقته');
+   const salt=x32b64(crypto.getRandomValues(new Uint8Array(16))),hash=await access701hash(pin,salt);
+   if(access701state()!=='setup'||access701cache.grant?.uid!==g.uid)throw Error('تغيرت الصلاحية');
+   access701saveCache({...access701cache,pin:{salt,hash,uid:g.uid},attempts:0,retryAt:0});
+  }else{
+   if((access701cache.retryAt||0)>Date.now())throw Error('محاولات كثيرة؛ حاول بعد خمس دقائق أو تحقق من Google');
+   const p=access701cache.pin;
+   if(p.uid!==g.uid||await access701hash(pin,p.salt)!==p.hash){
+    const attempts=(access701cache.attempts||0)+1;
+    access701saveCache({...access701cache,attempts:attempts>=5?0:attempts,retryAt:attempts>=5?Date.now()+300000:0});
+    throw Error('رمز الدخول غير صحيح')
+   }
+   if(access701state()!=='pin'||access701cache.grant?.uid!==g.uid)throw Error('تغيرت الصلاحية');
+   access701saveCache({...access701cache,attempts:0,retryAt:0});
+  }
+  access701unlocked=g.uid;access701lastUse=Date.now();access701screen(true);
+ }finally{access701busy=false}
+}
+async function access701reset(){
+ if(access701busy||!navigator.onLine||!access701fresh||!cloud663user||cloud663user.uid!==access701cache.bound||!['pin','active','limited','onboard'].includes(access701state()))throw Error('يلزم تحقق Google والحساب المعتمد');
+ access701busy=true;const who=cloud663user.uid;
+ try{
+  const p=new cloud663sdk.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});
+  await cloud663sdk.reauthenticateWithPopup(cloud663user,p);
+  if(cloud663user?.uid!==who)throw Error('تغير الحساب');
+  access701fresh=false;await hub668refresh();
+  if(!access701fresh||!['active','limited'].includes(access701policy(access701cache.grant)))throw Error('لم يتم تأكيد صلاحية الحساب');
+  const next={...access701cache,attempts:0,retryAt:0};delete next.pin;access701saveCache(next);access701unlocked='';access701screen(true)
+ }finally{access701busy=false}
+}
+async function access701login(){
+ if(!navigator.onLine)throw Error('يلزم الاتصال لتسجيل الحساب أول مرة');
+ if(!cloud663ready)await cloud663prepare();
+ if(!cloud663user)await cloud663login();else await hub668refresh();
+ access701screen(true)
+}
+async function access701join(){
+ const user=cloud663user,name=String(user?.displayName||document.querySelector('#access701name')?.value||'').trim().slice(0,120);
+ if(!user?.emailVerified||!user.email||!name||access701state()!=='pending')throw Error('تحقق من البريد والاسم');
+ if(req667self)return;
+ const root=await gov664connect(),sdk=gov664sdk;
+ await sdk.setDoc(sdk.doc(root,'requests',user.uid),{name,email:user.email,createdAt:sdk.serverTimestamp()});
+ await req667load();access701screen(true)
+}
+function access701scopedDrafts(){const g=access701cache.grant;return g?access701drafts.filter(d=>d.uid===g.uid&&d.area===g.area):[]}
+function access701writeDrafts(next){
+ if(!['limited','active'].includes(access701state()))throw Error('الحساب غير مخول');
+ const prev=access701drafts,prior=db.access701drafts;access701drafts=next;db.access701drafts=next;access701writing=true;
+ try{if(!persist())throw Error('تعذر حفظ المسودات؛ لم يتم الاستبدال')}catch(e){access701drafts=prev;if(prior===undefined)delete db.access701drafts;else db.access701drafts=prior;throw e}finally{access701writing=false}
+}
+function access701draftForm(id='',fid=''){
+ if(access701state()!=='limited'||!db.exchange32?.field)throw Error('تحتاج إلى حزمة حارتك وصلاحية تجهيز');
+ const g=access701cache.grant,old=access701scopedDrafts().find(d=>d.id===id);
+ if(id&&!old)throw Error('المسودة غير موجودة');
+ fid=old?.fid||fid;const f=fid?family(fid):null;
+ if(fid&&(!f?.active||f.area!==g.area))throw Error('الأسرة خارج نطاق التجهيز');
+ const kind=old?.kind||'family';access701editor={id:old?.id||uid(),fid,kind,base:old?.base||(f?JSON.stringify(snapshot(f)):''),year:old?.year||db.year};
+ const el=document.querySelector('#access701work');if(!el)return;
+ const priorRole=role,priorAgent=agent;role='agent';agent=g.area;
+ try{
+  el.innerHTML='<h2>'+(f?'مسودة بحث أسرة':'مسودة أسرة جديدة')+'</h2><form id="access701draftForm">'+formFields({...f,...old?.data,area:g.area})+'<div class="tools"><button class="primary" type="submit">حفظ المسودة فقط</button><button type="button" id="access701back">رجوع</button></div></form>';
+ }finally{role=priorRole;agent=priorAgent}
+ const form=document.querySelector('#access701draftForm');if(old?.data?.members){const field=form.elements.namedItem('membersText');if(field)field.value=old.data.members.map(m=>[m.name,m.relation,m.age,m.size].join(' | ')).join('\n')}
+ document.querySelector('#access701back').onclick=()=>{access701editor=null;access701limited()};
+ form.onsubmit=e=>{e.preventDefault();access701handle(async()=>{if(access701state()!=='limited'||!access701editor)throw Error('تغيرت الصلاحية');
+  const data=normalize({...Object.fromEntries(new FormData(form)),area:g.area});if(data.area!==g.area)throw Error('الحارة غير مصرح بها');
+  const d={...access701editor,uid:g.uid,area:g.area,data,updatedAt:Date.now()};
+  access701writeDrafts([...access701drafts.filter(x=>x.id!==d.id),d]);access701editor=null;access701limited()
+ })};
+}
+function access701reportForm(id=''){
+ if(access701state()!=='limited'||!db.exchange32?.field)throw Error('التجهيز غير متاح');
+ const g=access701cache.grant,old=access701scopedDrafts().find(x=>x.id===id&&x.kind==='report');
+ const host=document.querySelector('#access701work'),families=db.families.filter(f=>f.area===g.area&&f.active);
+ access701editor={id:old?.id||uid(),kind:'report'};
+ host.innerHTML='<h2>تجهيز كشف مستقبلي</h2><form id="access701reportForm"><label>عنوان الكشف<input name="title" required maxlength="160" value="'+esc(old?.title||'')+'"></label><label>تاريخ التنفيذ المتوقع<input type="date" name="date" value="'+esc(old?.date||'')+'"></label><label>ملاحظات<textarea name="note" maxlength="2000">'+esc(old?.note||'')+'</textarea></label><h3>الأسر المراد إدراجها</h3>'+families.map(f=>'<label><input type="checkbox" name="family" value="'+esc(f.id)+'" '+(old?.families?.includes(f.id)?'checked':'')+'> '+esc(f.name)+'</label>').join('')+'<div class="tools"><button type="submit" class="primary">حفظ كشف مسودة</button><button type="button" id="access701back">رجوع</button></div></form>';
+ document.querySelector('#access701back').onclick=()=>{access701editor=null;access701limited()};
+ document.querySelector('#access701reportForm').onsubmit=e=>{e.preventDefault();access701handle(async()=>{if(access701state()!=='limited'||!access701editor)throw Error('تغيرت الصلاحية');const v=new FormData(e.target),title=String(v.get('title')||'').trim(),ids=v.getAll('family');if(!title||title.length>160||!ids.every(id=>families.some(f=>f.id===id)))throw Error('تحقق من الكشف');const d={...access701editor,uid:g.uid,area:g.area,title,date:String(v.get('date')||''),note:String(v.get('note')||'').slice(0,2000),families:ids,updatedAt:Date.now()};access701writeDrafts([...access701drafts.filter(x=>x.id!==d.id),d]);access701editor=null;access701limited()})}
+}
+function access701limited(){
+ const g=access701cache.grant,host=document.querySelector('#access701work');if(!host)return;
+ if(!db.exchange32?.field){host.textContent='لا توجد حزمة حارة محلية؛ تواصل مع الإدارة لاستلامها عند إعادة التفعيل.';return}
+ const drafts=access701scopedDrafts(),families=db.families.filter(f=>f.area===g.area&&f.active);
+ host.innerHTML='<div class="tools"><button id="access701new" class="primary">إضافة أسرة كمسودة</button><button id="access701report">تجهيز كشف</button></div><h3>مسوداتي ('+drafts.length+')</h3>'+drafts.map(d=>'<div class="panel"><b>'+esc(d.kind==='report'?d.title:d.data?.name||'مسودة')+'</b> <button data-access701-edit="'+esc(d.id)+'">تعديل</button> <button data-access701-delete="'+esc(d.id)+'">حذف المسودة</button></div>').join('')+'<h3>أسر حارتي — تجهيز البحث</h3><input id="access701search" type="search" placeholder="بحث بالاسم أو الرقم"><div id="access701families"></div>';
+ const show=()=>{const q=norm(document.querySelector('#access701search').value);document.querySelector('#access701families').innerHTML=families.filter(f=>!q||norm(f.name+' '+f.number).includes(q)).slice(0,100).map(f=>'<div class="panel"><b>'+esc(f.name)+'</b> <span>#'+esc(f.number)+'</span> <button data-access701-family="'+esc(f.id)+'">تجهيز البحث</button></div>').join('')};
+ document.querySelector('#access701search').oninput=show;show();
+ document.querySelector('#access701new').onclick=()=>access701handle(()=>access701draftForm());
+ document.querySelector('#access701report').onclick=()=>access701handle(()=>access701reportForm());
+ host.onclick=e=>{const b=e.target.closest('button');if(!b)return;const id=b.dataset.access701Edit,del=b.dataset.access701Delete,fid=b.dataset.access701Family;
+ if(id)access701handle(()=>{const d=access701scopedDrafts().find(x=>x.id===id);if(d?.kind==='report')access701reportForm(id);else access701draftForm(id)});
+ if(fid)access701handle(()=>{const d=access701scopedDrafts().find(x=>x.kind==='family'&&x.fid===fid&&x.year===db.year);access701draftForm(d?.id||'',fid)});
+ if(del&&confirm('حذف هذه المسودة فقط؟'))access701handle(()=>{if(!access701scopedDrafts().some(x=>x.id===del))throw Error('المسودة غير متاحة');access701writeDrafts(access701drafts.filter(x=>x.id!==del));access701limited()})
+ }
+}
+function access701review(){
+ if(access701state()!=='active')return;
+ const drafts=access701scopedDrafts();
+ modal('الأعمال المجهزة سابقًا','<p>افتح مسودة الأسرة في النموذج الرسمي، ثم راجعها واحفظها. المسودة لا تُعتمد تلقائيًا ولا تُحذف بعد الفتح.</p>'+drafts.map(d=>'<div class="panel"><b>'+esc(d.kind==='report'?d.title:d.data?.name||'مسودة')+'</b><button type="button" data-access701-review="'+esc(d.id)+'">فتح</button><button type="button" data-access701-drop="'+esc(d.id)+'">حذف المسودة</button></div>').join(''));
+ $('#modalBody').querySelectorAll('[data-access701-review]').forEach(b=>b.onclick=()=>access701handle(()=>{
+  if(access701state()!=='active')throw Error('الحساب غير نشط');
+  const d=access701scopedDrafts().find(x=>x.id===b.dataset.access701Review);if(!d)return;
+  if(d.kind==='report'){modal('كشف تجهيز — '+d.title,'<p>التاريخ: '+esc(d.date||'—')+'</p><p>'+esc(d.note||'')+'</p>'+table(['رقم الأسرة','الاسم'],d.families.map(id=>family(id)).filter(f=>f?.area===d.area).map(f=>[esc(f.number),esc(f.name)]))+'<p class="sub">مسودة كشف؛ أنشئ الكشف الرسمي من التقارير بعد المراجعة.</p>');return}
+  const f=d.fid?family(d.fid):null;if(d.year!==db.year||d.fid&&(!f?.active||f.area!==d.area||JSON.stringify(snapshot(f))!==d.base))throw Error('تغيرت الدورة أو بيانات الأسرة منذ التجهيز؛ راجع المسودة مع الإدارة قبل الترحيل.');
+  if(d.data.area!==d.area)throw Error('الحارة غير مصرح بها');
+  close();view=f?'research':'families';render();formFamily(f||undefined);
+  const data={...d.data,membersText:(d.data.members||[]).map(m=>[m.name,m.relation,m.age,m.size].join(' | ')).join('\n')};v506restore(data);if(v506ctx)v506ctx.saved=JSON.stringify(v506data());
+ }));
+ $('#modalBody').querySelectorAll('[data-access701-drop]').forEach(b=>b.onclick=()=>access701handle(()=>{const id=b.dataset.access701Drop;if(!access701scopedDrafts().some(x=>x.id===id)||!confirm('حذف المسودة المحفوظة؟'))return;access701writeDrafts(access701drafts.filter(d=>d.id!==id));close();access701review()}))
+}
+function access701handle(fn){Promise.resolve().then(fn).catch(e=>{const msg=document.querySelector('#access701message');if(msg&&!msg.closest('[hidden]'))msg.textContent=String(e.message||e);else toast(String(e.message||e))})}
+function access701screen(force=false){
+ if(!access701ready)return;
+ const state=access701state(),key=state+'|'+(cloud663user?.uid||'')+'|'+!!req667self+'|'+(access701cache.grant?.area||'');
+ if(!force&&key===access701screenKey)return;
+ access701screenKey=key;
+ let gate=document.querySelector('#access701gate');if(!gate){gate=document.createElement('section');gate.id='access701gate';gate.style.cssText='position:fixed;inset:0;z-index:10000;background:#f6f7fa;overflow:auto;padding:16px;direction:rtl';document.body.append(gate)}
+ const active=state==='active';gate.hidden=active;
+ for(const el of document.querySelectorAll('header,.layout,.appfoot,#notice695bar,#toast')){if(el.closest('#access701gate'))continue;el.inert=!active;el.style.visibility=active?'':'hidden'}
+ if(active){gate.replaceChildren();access701editor=null;render();return}
+ for(const dlg of document.querySelectorAll('dialog[open]'))try{dlg.close()}catch{}
+ modalAction=null;v506cleanup();access701editor=null;
+ const headings={loading:'جارٍ فتح آمالنا',login:'تسجيل الدخول',verify:'التحقق من الحساب',pending:'طلب الانضمام',wrong:'هذا الجهاز مرتبط بحساب آخر',stopped:'الحساب موقوف',expired:'انتهت صلاحية العمل المحلية',scope:'بيانات الجهاز خارج نطاق حسابك',setup:'إنشاء رمز الدخول',pin:'فتح آمالنا',limited:'وضع التجهيز',onboard:'استقبال بيانات الحارة'};
+ const descriptions={login:'سجل ببريدك الإلكتروني عبر Google.',verify:'اتصل بالخادم للتحقق من الاعتماد والصلاحيات.',pending:req667self?'طلبك بانتظار اعتماد الإدارة.':'سجل طلب الانضمام ليحدد المدير صلاحياتك.',wrong:'استخدم الحساب المرتبط بهذا الجهاز. لم تُحذف السجلات.',stopped:'أوقفت الإدارة الوصول. البيانات المحلية محفوظة.',expired:'اتصل بالإنترنت لتجديد الصلاحية.',scope:'لا يمكن فتح بيانات مؤسسة أو حارة مختلفة بهذا الحساب.',setup:'رمز محلي من ستة أرقام بعد اعتماد الحساب.',pin:'أدخل رمز الدخول المحلي.',limited:'المسودات فقط؛ لا إرسال أو تعديل رسمي أو طباعة أو تصدير.',onboard:'استقبل حزمة الحارة المخصصة من الإدارة.'};
+ gate.innerHTML='<div class="panel" style="max-width:620px;margin:12px auto"><h1 style="color:#a91d63">آمالنا</h1><h2>'+esc(headings[state]||'التحقق')+'</h2><p>'+esc(descriptions[state]||'')+'</p><p class="sub" dir="ltr">'+esc(cloud663user?.email||'')+'</p><p id="access701message" role="status"></p><div id="access701controls" class="tools"></div><div id="access701work"></div></div>';
+ const controls=document.querySelector('#access701controls');
+ const button=(label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=()=>access701handle(fn);controls.append(b)};
+ if(['login','verify','expired','stopped','scope','pending'].includes(state))button(state==='login'?'الدخول باستخدام Google':'التحقق من الصلاحيات',access701login);
+ if(state==='pending'&&!req667self){if(!cloud663user?.displayName){const n=document.createElement('input');n.id='access701name';n.placeholder='الاسم الكامل';controls.append(n)}button('إرسال طلب الانضمام',access701join)}
+ if(state==='wrong'||state==='login'||state==='pending'||state==='stopped'||state==='scope')if(cloud663user)button('تغيير حساب Google',async()=>{access701fresh=false;access701unlocked='';await cloud663logout();access701screen(true)});
+ if(state==='pin'||state==='setup'){
+  const form=document.createElement('form');form.innerHTML='<label>رمز الدخول<input name="pin" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="off" required></label>'+(state==='setup'?'<label>تأكيد الرمز<input name="repeat" type="password" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" required></label>':'')+'<button type="submit" class="primary">'+(state==='setup'?'حفظ وفتح':'دخول')+'</button>';controls.append(form);
+  form.onsubmit=e=>{e.preventDefault();const v=new FormData(form);form.reset();access701handle(()=>access701pin(String(v.get('pin')),String(v.get('repeat')||'')))};
+  if(state==='pin')button('نسيت الرمز؟',access701reset)
+ }
+ if(state==='limited'){button('قفل',()=>{access701unlocked='';access701screen(true)});access701limited()}
+ if(state==='onboard'){button('تجهيز التبادل الآمن',()=>auto688setup());button('استقبال بيانات الحارة',()=>simple686transfer('receive'));button('قفل',()=>{access701unlocked='';access701screen(true)})}
+}
+function access701start(){
+ if(!cloud663supported)return; // localhost smoke tests and standalone unsupported hosts remain separate from institutional deployment
+ access701cache=access701readCache();access701drafts=Array.isArray(db.access701drafts)?clone(db.access701drafts):[];
+ access701ready=true;
+ const oldPersist=persist;persist=function(){
+  const s=access701state();
+  if(s!=='active'&&!(s==='limited'&&access701writing)&&!(s==='onboard'&&access701installing))return false;
+  db.access701drafts=access701drafts;return oldPersist()
+ };
+ const oldRender=render;render=function(){if(access701state()==='active'){oldRender();const head=document.querySelector('header');if(head&&!head.querySelector('#access701lock')){const b=document.createElement('button');b.id='access701lock';b.textContent='قفل';b.onclick=()=>{access701unlocked='';access701screen(true)};head.append(b)}if(access701scopedDrafts().length&&view==='dashboard'&&!document.querySelector('#access701reviews')){const b=document.createElement('button');b.id='access701reviews';b.textContent='الأعمال المجهزة ('+access701scopedDrafts().length+')';b.onclick=access701review;$('#main').prepend(b)}}else access701screen()};
+ const oldAction=doAction;doAction=function(...args){if(access701state()!=='active')throw Error('العملية غير متاحة لحالة الحساب');return oldAction(...args)};
+ const oldDownload=download;download=function(...args){if(access701state()!=='active')throw Error('التصدير غير مسموح');return oldDownload(...args)};
+ const oldPrint=window.print;window.print=function(...args){if(access701state()!=='active')throw Error('الطباعة غير مسموحة');return oldPrint.apply(window,args)};
+ const oldInstall=x32install;x32install=async function(data,...args){const s=access701state(),g=access701cache.grant;if(!['active','onboard'].includes(s)||g.role==='owner'||data?.area!==g.area)throw Error('حزمة خارج نطاق الحساب');access701installing=true;try{const result=await oldInstall(data,...args);access701screen(true);return result}finally{access701installing=false}};
+ const oldHub=hub668refresh;hub668refresh=async function(...args){const result=await oldHub(...args);if(mem665owner())access701record(cloud663user.uid,null,true);access701screen();return result};
+ const oldCloudPaint=cloud663paint;cloud663paint=function(){oldCloudPaint();if(cloud663user?.uid&&access701cache.grant?.uid!==cloud663user.uid||!cloud663user&&cloud663ready){access701fresh=false;access701unlocked=''}access701screen()};
+ const oldForeground=final692foreground;final692foreground=async function(){if(access701state()==='active'||access701state()==='onboard')return oldForeground()};
+ for(const type of ['pointerdown','keydown','touchstart'])document.addEventListener(type,()=>{access701lastUse=Date.now()},{passive:true,capture:true});
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden){if(Date.now()-access701lastUse>=300000)access701unlocked='';access701screen();access701lastCheck=0}});
+ window.addEventListener('online',()=>{access701fresh=false;access701screen();access701lastCheck=0});
+ setInterval(()=>{if(Date.now()-access701lastUse>=300000&&access701unlocked){access701unlocked='';access701screen(true)}else access701screen();if(navigator.onLine&&cloud663user&&!hub668busy&&Date.now()-access701lastCheck>=30000){access701lastCheck=Date.now();void hub668refresh().catch(()=>{})}},1000);
+ access701screen(true)
+}
+
 const task696paint=cloud663paint;cloud663paint=function(){task696paint();task696clear();if(view==='work'&&!$('#dlg').open)render()};
 const task696render=render;render=function(){task696render();if(view==='work'&&cloud663user&&!task696busy&&navigator.onLine&&Date.now()-task696last>60000){task696last=Date.now();void task696refresh()}};
 $('#roleBtn').onclick=null;$('#roleBtn').disabled=true;
 (async()=>{try{await window.AmalonaWeb.init();let raw=window.AmalonaNative.load();if(raw){let d=JSON.parse(raw);if(!validDB(d))throw Error('بيانات غير صالحة');db=migrateLegacy(d)}else{db=blank();if(!persist())throw Error('تعذر إنشاء قاعدة محلية')}}catch(e){document.body.innerHTML='<main style="padding:24px;direction:rtl"><h2>تعذر فتح قاعدة البيانات</h2><p>لم يتم استبدال البيانات أو إنشاء قاعدة بديلة. أعد فتح التطبيق أو اطلب دعمًا فنيًا.</p></main>';document.querySelector('main p').textContent+=' '+String(e.message||e);return}
-view='dashboard';role='admin';agent='';document.body.classList.remove('a41waiting');document.querySelector('header').removeAttribute('inert');document.querySelector('.layout').removeAttribute('inert');document.querySelector('.appfoot').textContent='آمالنا • V6.5.50 • Universal PWA';$('#sidebar .notice').textContent='تشغيل محلي مستقل — تحقق من حالة تشفير قاعدة البيانات في الإعدادات.';const b=document.createElement('button');b.type='button';b.textContent='تثبيت آمالنا';b.onclick=window.u6install;$('#sidebar').append(b);const status=document.createElement('div');status.id='u6storage';status.className='notice';status.hidden=true;status.style.cssText='position:fixed;bottom:85px;left:8px;right:8px;z-index:100';document.body.append(status);render();notice695start();session694start();window.u6offline().then(ok=>{if(ok)toast('آمالنا جاهز للعمل دون إنترنت');else toast('التشغيل دون إنترنت غير متاح في هذا المتصفح')}).catch(()=>toast('تعذر تجهيز العمل دون إنترنت؛ تحقق من الاتصال وأعد الفتح'));})();
+view='dashboard';role='admin';agent='';document.body.classList.remove('a41waiting');document.querySelector('header').removeAttribute('inert');document.querySelector('.layout').removeAttribute('inert');document.querySelector('.appfoot').textContent='آمالنا • V6.5.50 • Universal PWA';$('#sidebar .notice').textContent='تشغيل محلي مستقل — تحقق من حالة تشفير قاعدة البيانات في الإعدادات.';const b=document.createElement('button');b.type='button';b.textContent='تثبيت آمالنا';b.onclick=window.u6install;$('#sidebar').append(b);const status=document.createElement('div');status.id='u6storage';status.className='notice';status.hidden=true;status.style.cssText='position:fixed;bottom:85px;left:8px;right:8px;z-index:100';document.body.append(status);access701start();render();notice695start();session694start();window.u6offline().then(ok=>{if(ok)toast('آمالنا جاهز للعمل دون إنترنت');else toast('التشغيل دون إنترنت غير متاح في هذا المتصفح')}).catch(()=>toast('تعذر تجهيز العمل دون إنترنت؛ تحقق من الاتصال وأعد الفتح'));})();
 </script></body></html>
