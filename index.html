@@ -2056,7 +2056,7 @@ function mem665edit(old=null,request=null){
  '<label>بداية الصلاحية<input type="date" name="start" required value="'+esc(old?mem665day(old.startsAt):date)+'"></label>'+
  '<label>آخر يوم للصلاحية<input type="date" name="end" required value="'+esc(old?mem665day(old.endsAt,true):last)+'"></label>'+
  '<label>حالة الحساب<select name="active">'+options([['yes','نشط'],['limited','مقيد — تجهيز فقط'],['no','موقوف']],old?.operationMode==='limited'?'limited':old?.active===false?'no':'yes')+'</select></label></div>'+
- '<fieldset id="perm676fields"><legend>صلاحيات الخدمات السحابية</legend>'+Object.entries(perm676labels).map(([k,l])=>'<label><input type="checkbox" name="perm676_'+k+'" value="yes" '+(permissions[k]?'checked':'')+'> '+esc(l)+'</label>').join('')+'</fieldset>'+
+ '<fieldset id="access701memberControls"><legend>حدود وضع التجهيز</legend><label>الحد الأقصى لمسودات الأسر الجديدة (0 = دون حد)<input type="number" name="draftLimit" min="0" max="10000" step="1" required value="'+esc(old?.draftLimit||0)+'"></label>'+(old?'<label><input name="pinReset" type="checkbox" value="yes"> إعادة ضبط رمز الدخول والبصمة عند الاتصال القادم</label>':'')+'</fieldset>'+ '<fieldset id="perm676fields"><legend>صلاحيات الخدمات السحابية</legend>'+Object.entries(perm676labels).map(([k,l])=>'<label><input type="checkbox" name="perm676_'+k+'" value="yes" '+(permissions[k]?'checked':'')+'> '+esc(l)+'</label>').join('')+'</fieldset>'+
  '<p id="mem666scope" class="sub"></p><p class="sub">وضع التجهيز والإيقاف يمنعان الخدمات الرسمية السحابية. حماية السجلات المحلية ومسودات التجهيز قيد التطوير في هذا الفرع؛ لا تعتمد هذا الفرع للتشغيل. التواريخ بتوقيت اليمن.</p>',
  async v=>{
   if(!mem665owner()||!mem666loaded||mem665busy)throw Error('أعد التحقق من الإدارة وتحديث الحسابات');
@@ -2064,15 +2064,15 @@ function mem665edit(old=null,request=null){
   if(!uid||uid.length>128||uid.includes('/')||uid===cloud663user.uid||uid==='.'||uid==='..')throw Error('معرّف الحساب غير صالح');
   if(!old&&mem665rows.some(x=>x.uid===uid))throw Error('الحساب موجود، استخدم تعديل الحساب');
   if(!name||name.length>120||!Object.hasOwn(mem665roles,role))throw Error('تحقق من الاسم والدور');
-  const scoped=['delegate','researcher'].includes(role),areaId=scoped?String(v.areaId||''):'';
+  const scoped=['delegate','researcher'].includes(role),areaId=scoped?String(v.areaId||''):'',limit=scoped?Number(v.draftLimit||0):0;if(!Number.isInteger(limit)||limit<0||limit>10000)throw Error('حدد حدًا صحيحًا من صفر إلى 10000');
   if(scoped&&(!areaId||!areas.some(a=>a.id===areaId)))throw Error('حدد الحارة');if(!['yes','limited','no'].includes(v.active)||v.active==='limited'&&!scoped)throw Error('وضع التجهيز مخصص للمندوب والباحث فقط');
   const dateOK=x=>/^\d{4}-\d{2}-\d{2}$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(x+'T00:00:00Z').toISOString().slice(0,10)===x;
   if(!dateOK(v.start)||!dateOK(v.end)||v.end<v.start)throw Error('تحقق من تاريخ البداية والنهاية');
   const save=document.getElementById('modalSave');save.disabled=true;
-  try{const ok=await mem665save(uid,old,{name,role,areaId,active:v.active==='yes',operationMode:v.active==='limited'?'limited':v.active==='yes'?'active':'stopped',start:v.start,end:v.end,permissions:Object.fromEntries(Object.keys(perm676labels).map(k=>[k,scoped&&v['perm676_'+k]==='yes']))});if(ok){toast('تم حفظ الحساب');return true}toast('لم يتم تأكيد الحفظ؛ راجع حالة سجل الحسابات');return false}
+  try{const ok=await mem665save(uid,old,{name,role,areaId,active:v.active==='yes',operationMode:v.active==='limited'?'limited':v.active==='yes'?'active':'stopped',draftLimit:limit,pinResetRevision:(old?.pinResetRevision||0)+(old&&v.pinReset==='yes'?1:0),start:v.start,end:v.end,permissions:Object.fromEntries(Object.keys(perm676labels).map(k=>[k,scoped&&v['perm676_'+k]==='yes']))});if(ok){toast('تم حفظ الحساب');return true}toast('لم يتم تأكيد الحفظ؛ راجع حالة سجل الحسابات');return false}
   finally{save.disabled=false}
  },'حفظ الحساب والصلاحيات');
- const sync=()=>{const r=document.getElementById('mem666role').value,scoped=['delegate','researcher'].includes(r);document.getElementById('mem666areawrap').hidden=!scoped;const a=document.getElementById('mem666area');a.required=scoped;a.disabled=!scoped;const p=document.getElementById('perm676fields');p.hidden=!scoped;p.disabled=!scoped;document.getElementById('mem666scope').textContent=scoped?'النطاق المقترح: الحارة المحددة فقط.':'النطاق المقترح: الإدارة أو المحاسبة وفق الدور.'};
+ const sync=()=>{const r=document.getElementById('mem666role').value,scoped=['delegate','researcher'].includes(r);document.getElementById('mem666areawrap').hidden=!scoped;const a=document.getElementById('mem666area');a.required=scoped;a.disabled=!scoped;const p=document.getElementById('perm676fields');p.hidden=!scoped;p.disabled=!scoped;const controls=document.getElementById('access701memberControls');controls.hidden=!scoped;controls.disabled=!scoped;document.getElementById('mem666scope').textContent=scoped?'النطاق المقترح: الحارة المحددة فقط.':'النطاق المقترح: الإدارة أو المحاسبة وفق الدور.'};
  document.getElementById('mem666role').onchange=sync;sync();
 }
 async function mem665save(uid,old,v){
@@ -2086,7 +2086,7 @@ async function mem665save(uid,old,v){
   await sdk.runTransaction(gov664db,async tx=>{
    const current=await tx.get(member);
    if(current.exists()!==!!old||(old&&current.data().revision!==old.revision))throw Error('changed');
-   tx.set(member,{name:v.name,role:v.role,areaId:v.areaId,active:v.active,operationMode:v.operationMode,permissions:v.permissions,startsAt:sdk.Timestamp.fromMillis(Date.parse(v.start+'T00:00:00+03:00')),endsAt:sdk.Timestamp.fromMillis(Date.parse(v.end+'T00:00:00+03:00')+86400000),revision:(old?.revision||0)+1,updatedAt:sdk.serverTimestamp(),updatedBy:user.uid});
+   tx.set(member,{name:v.name,role:v.role,areaId:v.areaId,active:v.active,operationMode:v.operationMode,draftLimit:v.draftLimit,pinResetRevision:v.pinResetRevision,permissions:v.permissions,startsAt:sdk.Timestamp.fromMillis(Date.parse(v.start+'T00:00:00+03:00')),endsAt:sdk.Timestamp.fromMillis(Date.parse(v.end+'T00:00:00+03:00')+86400000),revision:(old?.revision||0)+1,updatedAt:sdk.serverTimestamp(),updatedBy:user.uid});
    tx.set(sdk.doc(ref,'accountAudit',uid+'_'+((old?.revision||0)+1)),{memberUid:uid,revision:(old?.revision||0)+1,action:old?'update':'create',actor:user.uid,at:sdk.serverTimestamp()});
   });
   saved=true;mem665message='تم حفظ الحساب على الخادم.';
@@ -3748,10 +3748,10 @@ function access701record(uid,member,owner=false){
  const state=owner?'نشط':member?mem665state(member):'موقوف';
  const mode=state==='نشط'?'active':state==='مقيد'?'limited':'stopped';
  const end=owner?checked+access701lease:Math.min(member?.endsAt?.toMillis?.()||checked,checked+access701lease);
- const grant={uid,role:owner?'owner':member?.role||'',area:owner?'':member?.areaId||'',mode,checked,end};
+ const resetRevision=owner?0:Number(member?.pinResetRevision||0),draftLimit=owner?0:Number(member?.draftLimit||0);const grant={uid,role:owner?'owner':member?.role||'',area:owner?'':member?.areaId||'',mode,checked,end,draftLimit};
  try{
   const canBind=mode!=='stopped'&&access701scope(grant);
-  access701saveCache({...old,bound:bound||(canBind?uid:''),grant});access701fresh=true;
+  const next={...old,bound:bound||(canBind?uid:''),grant,pinResetRevision:Math.max(old.pinResetRevision||0,resetRevision)};if(resetRevision>(old.pinResetRevision||0)){delete next.pin;delete next.bio;next.attempts=0;next.retryAt=0;access701unlocked=''}access701saveCache(next);access701fresh=true;
   if(mode==='stopped'||!access701scope(grant))access701unlocked='';
  }catch(e){access701fresh=false;access701unlocked=''}
 }
@@ -3832,10 +3832,11 @@ function access701writeDrafts(next){
  const prev=access701drafts,prior=db.access701drafts;access701drafts=next;db.access701drafts=next;access701writing=true;
  try{if(!persist())throw Error('تعذر حفظ المسودات؛ لم يتم الاستبدال')}catch(e){access701drafts=prev;if(prior===undefined)delete db.access701drafts;else db.access701drafts=prior;throw e}finally{access701writing=false}
 }
+function access701canAddDraft(){const n=access701cache.grant?.draftLimit||0;return !n||access701scopedDrafts().filter(d=>d.kind==='family'&&!d.fid).length<n}
 function access701draftForm(id='',fid=''){
  if(access701state()!=='limited'||!db.exchange32?.field)throw Error('تحتاج إلى حزمة حارتك وصلاحية تجهيز');
  const g=access701cache.grant,old=access701scopedDrafts().find(d=>d.id===id);
- if(id&&!old)throw Error('المسودة غير موجودة');
+ if(id&&!old)throw Error('المسودة غير موجودة');if(!id&&!fid&&!access701canAddDraft())throw Error('بلغت حد الأسر الجديدة في وضع التجهيز؛ راجع الإدارة');
  fid=old?.fid||fid;const f=fid?family(fid):null;
  if(fid&&(!f?.active||f.area!==g.area))throw Error('الأسرة خارج نطاق التجهيز');
  const kind=old?.kind||'family';access701editor={id:old?.id||uid(),fid,kind,base:old?.base||(f?JSON.stringify(snapshot(f)):''),year:old?.year||db.year};
@@ -3847,7 +3848,7 @@ function access701draftForm(id='',fid=''){
  const form=document.querySelector('#access701draftForm');if(old?.data?.members){const field=form.elements.namedItem('membersText');if(field)field.value=old.data.members.map(m=>[m.name,m.relation,m.age,m.size].join(' | ')).join('\n')}
  document.querySelector('#access701back').onclick=()=>{access701editor=null;access701limited()};
  form.onsubmit=e=>{e.preventDefault();access701handle(async()=>{if(access701state()!=='limited'||!access701editor)throw Error('تغيرت الصلاحية');
-  const data=normalize({...Object.fromEntries(new FormData(form)),area:g.area});if(data.area!==g.area)throw Error('الحارة غير مصرح بها');
+  if(!access701editor.fid&&!access701scopedDrafts().some(x=>x.id===access701editor.id)&&!access701canAddDraft())throw Error('بلغت حد الأسر الجديدة');const data=normalize({...Object.fromEntries(new FormData(form)),area:g.area});if(data.area!==g.area)throw Error('الحارة غير مصرح بها');
   const d={...access701editor,uid:g.uid,area:g.area,data,updatedAt:Date.now()};
   access701writeDrafts([...access701drafts.filter(x=>x.id!==d.id),d]);access701editor=null;access701limited()
  })};
@@ -3865,7 +3866,7 @@ function access701limited(){
  const g=access701cache.grant,host=document.querySelector('#access701work');if(!host)return;
  if(!db.exchange32?.field){host.textContent='لا توجد حزمة حارة محلية؛ تواصل مع الإدارة لاستلامها عند إعادة التفعيل.';return}
  const drafts=access701scopedDrafts(),families=db.families.filter(f=>f.area===g.area&&f.active);
- host.innerHTML='<div class="tools"><button id="access701new" class="primary">إضافة أسرة كمسودة</button><button id="access701report">تجهيز كشف</button></div><h3>مسوداتي ('+drafts.length+')</h3>'+drafts.map(d=>'<div class="panel"><b>'+esc(d.kind==='report'?d.title:d.data?.name||'مسودة')+'</b> <button data-access701-edit="'+esc(d.id)+'">تعديل</button> <button data-access701-delete="'+esc(d.id)+'">حذف المسودة</button></div>').join('')+'<h3>أسر حارتي — تجهيز البحث</h3><input id="access701search" type="search" placeholder="بحث بالاسم أو الرقم"><div id="access701families"></div>';
+ host.innerHTML='<div class="tools"><button id="access701new" class="primary" '+(access701canAddDraft()?'':'disabled')+'>إضافة أسرة كمسودة</button><button id="access701report">تجهيز كشف</button></div><p class="sub">حد الأسر الجديدة: '+(g.draftLimit||'دون حد')+' • المسودات الجديدة: '+drafts.filter(d=>d.kind==='family'&&!d.fid).length+'</p><h3>مسوداتي ('+drafts.length+')</h3>'+drafts.map(d=>'<div class="panel"><b>'+esc(d.kind==='report'?d.title:d.data?.name||'مسودة')+'</b> <button data-access701-edit="'+esc(d.id)+'">تعديل</button> <button data-access701-delete="'+esc(d.id)+'">حذف المسودة</button></div>').join('')+'<h3>أسر حارتي — تجهيز البحث</h3><input id="access701search" type="search" placeholder="بحث بالاسم أو الرقم"><div id="access701families"></div>';
  const show=()=>{const q=norm(document.querySelector('#access701search').value);document.querySelector('#access701families').innerHTML=families.filter(f=>!q||norm(f.name+' '+f.number).includes(q)).slice(0,100).map(f=>'<div class="panel"><b>'+esc(f.name)+'</b> <span>#'+esc(f.number)+'</span> <button data-access701-family="'+esc(f.id)+'">تجهيز البحث</button></div>').join('')};
  document.querySelector('#access701search').oninput=show;show();
  document.querySelector('#access701new').onclick=()=>access701handle(()=>access701draftForm());
@@ -3959,7 +3960,7 @@ function access701toggleBio(){
 function access701handle(fn){Promise.resolve().then(fn).catch(e=>{const msg=document.querySelector('#access701message');if(msg&&!msg.closest('[hidden]'))msg.textContent=String(e.message||e);else toast(String(e.message||e))})}
 function access701screen(force=false){
  if(!access701ready)return;
- const state=access701state(),key=state+'|'+(cloud663user?.uid||'')+'|'+!!req667self+'|'+(access701cache.grant?.area||'');
+ const state=access701state(),key=state+'|'+(cloud663user?.uid||'')+'|'+!!req667self+'|'+(access701cache.grant?.area||'')+'|'+(access701cache.grant?.draftLimit||0);
  if(!force&&key===access701screenKey)return;
  access701screenKey=key;
  let gate=document.querySelector('#access701gate');if(!gate){gate=document.createElement('section');gate.id='access701gate';gate.style.cssText='position:fixed;inset:0;z-index:10000;background:#f6f7fa;overflow:auto;padding:16px;direction:rtl';document.body.append(gate)}
