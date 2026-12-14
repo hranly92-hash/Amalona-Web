@@ -1,0 +1,15 @@
+const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('node:path');
+const file=fs.existsSync('workspace-registry.js')?'workspace-registry.js':'app/src/main/assets/workspace-registry.js';
+const {directory}=require(path.resolve(file));
+const mem=new Map(),storage={getItem:k=>mem.get(k)??null,setItem:(k,v)=>mem.set(k,v)};
+let n=0;const d=directory(storage,len=>new Uint8Array(len).fill(++n));
+assert.equal(d.initialize({uid:'uid-original',email:'old@example.test'}).entries[0].id,'legacy');
+assert.equal(d.initialize({uid:'uid-different'}).entries[0].uid,'uid-original');
+const a=d.add('institutional',{uid:'uid-a',email:'a@example.test'}),b=d.add('institutional',{uid:'uid-b',email:'b@example.test'}),l=d.add('local');
+assert.notEqual(a.id,b.id);assert.notEqual(b.id,l.id);
+assert.equal(d.add('institutional',{uid:'uid-a',email:'changed@example.test'}).id,a.id);
+assert.equal(d.select(l.id).last,l.id);assert.equal(d.read().entries.length,4);
+assert.throws(()=>d.select('unknown'));assert.throws(()=>d.add('institutional',{}));
+const raw=[...mem.values()][0];assert.ok(!raw.includes('pin')&&!raw.includes('grant'));
+const key=[...mem.keys()][0];mem.set(key,'{"version":1}');assert.throws(()=>d.read());assert.throws(()=>d.initialize());assert.equal(mem.get(key),'{"version":1}');
+console.log('Workspace directory: legacy identity, unique accounts, local routing and corruption refusal passed.');
