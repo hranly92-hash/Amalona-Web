@@ -74,8 +74,8 @@ service cloud.firestore {
         let d = request.resource.data;
         return uid.size() > 0 && uid.size() <= 128 &&
           d.keys().hasAll(['name','role','areaId','active','startsAt','endsAt','revision','updatedAt','updatedBy']) &&
-          d.keys().hasOnly(['name','role','areaId','active','startsAt','endsAt','revision','updatedAt','updatedBy','permissions']) &&
-          validPermissions(d) &&
+          d.keys().hasOnly(['name','role','areaId','active','startsAt','endsAt','revision','updatedAt','updatedBy','permissions','operationMode']) &&
+          validPermissions(d) && (!('operationMode' in d) || (d.operationMode in ['active','limited','stopped'] && d.active == (d.operationMode == 'active') && (d.operationMode != 'limited' || d.role in ['delegate','researcher']))) &&
           d.name is string && d.name.size() > 0 && d.name.size() <= 120 &&
           d.role in ['assistant','accountant','researcher','delegate'] &&
           d.areaId is string && d.areaId.size() <= 128 &&
