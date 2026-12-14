@@ -21,7 +21,17 @@ async function main(){
   hub668refresh=async()=>{};access701lastCheck=Date.now();
   cloud663user={uid:'synthetic-delegate',email:'synthetic@example.test',emailVerified:true};
   window.syntheticMode=(mode,area='a')=>{const t=Date.now();access701record(cloud663user.uid,{role:'delegate',areaId:area,active:mode==='active',operationMode:mode,startsAt:{toMillis:()=>t-60000},endsAt:{toMillis:()=>t+86400000}});access701screen()};
-  syntheticMode('active');await access701pin('527194','527194');
+  syntheticMode('active');
+ });
+ await page.locator('#access701gate input[name=pin]').fill('٥٢٧١٩٤');
+ await page.locator('#access701gate input[name=repeat]').fill('527195');
+ await page.locator('#access701gate button[type=submit]').click();
+ await page.waitForFunction(()=>document.querySelector('#access701message')?.textContent.includes('لا يطابق'));
+ assert.equal(await page.locator('#access701gate input[name=pin]').inputValue(),'527194');
+ await page.locator('#access701gate input[name=repeat]').fill('۵۲۷۱۹۴');
+ await page.locator('#access701gate button[type=submit]').click();
+ await page.waitForFunction(()=>access701state()==='onboard');
+ await page.evaluate(()=>{
   db=blank();db.areas=[{id:'a',name:'Synthetic A'}];
   db.exchange32={field:{area:'a',id:'synthetic-handover',base:{}},dispatches:[],receipts:[]};
   db.families=[{id:'synthetic-family',number:1001,name:'Synthetic family',area:'a',category:'فقيرة',count:2,orphans:0,widows:0,active:true,history:[],members:[]}];
