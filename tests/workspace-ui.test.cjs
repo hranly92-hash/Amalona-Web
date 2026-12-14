@@ -27,12 +27,14 @@ async function main(){
   async function openPin(pin){await page.locator('#access701gate input[name=pin]').fill(pin);await page.locator('#access701gate button[type=submit]').click();await page.waitForFunction(()=>access701state()==='active')}
   async function createPassword(){await page.locator('dialog input[name=pw]').fill(pw);await page.locator('dialog input[name=repeat]').fill(pw);await page.locator('dialog[open] button[type=submit]').click()}
   async function unlockPassword(){await page.locator('dialog input[aria-label="كلمة مرور قاعدة البيانات"]').fill(pw);await page.locator('dialog[open] button[type=submit]').click()}
+  async function accountSettings(){await page.evaluate(()=>simple686open('account'));await page.locator('#access707settings').waitFor({state:'visible'})}
   async function locked(){await page.evaluate(()=>{access701unlocked='';access701screen(true)});await page.waitForFunction(()=>access701state()==='pin')}
   async function pick(label){await page.getByText('تبديل الحساب',{exact:true}).click();await page.getByRole('button',{name:label,exact:true}).click()}
   await page.goto('http://127.0.0.1:'+server.address().port);
-  await page.waitForSelector('#access701gate');await makeOwner('old-owner','old@example.test');await setPin('527194');
+  await page.waitForSelector('#access701gate');assert.equal(await page.locator('#access706create').count(),1);await makeOwner('old-owner','old@example.test');await setPin('527194');
   await page.evaluate(()=>{db.settings.name='Original synthetic institution';if(!persist())throw Error('save legacy failed')});
-  await locked();
+  await locked();assert.equal(await page.locator('#access706create').count(),0);assert.equal(await page.locator('#access701gate .a702account').count(),0);assert.equal(await page.locator('#access701gate .a703role').count(),0);
+  await openPin('527194');await accountSettings();
   await page.getByText('إنشاء حساب جديد',{exact:true}).click();
   await page.locator('#access706create input[name=email]').fill('local@example.test');
   await page.getByRole('button',{name:'إنشاء حساب محلي مستقل',exact:true}).click();
@@ -41,7 +43,7 @@ async function main(){
   assert.equal(await page.evaluate(()=>access705entry.kind),'local');assert.equal(await page.evaluate(()=>access705entry.email),'local@example.test');
   assert.equal(await page.evaluate(()=>AmalonaWeb.encrypted()),true);
   await setPin('482716');
-  await page.locator('#access706profile').click();
+  await accountSettings();await page.locator('#access706profile').click();
   const recovery=await page.locator('dialog input[readonly]').inputValue();
   await page.locator('dialog input[name=saved]').check();
   await page.locator('dialog[open] button[type=submit]').click();
@@ -66,7 +68,7 @@ async function main(){
   await page.waitForFunction(()=>document.querySelector('#access701message')?.textContent.includes('غير صحيح'));
   await openPin('739182');assert.equal(await page.evaluate(()=>db.settings.name),'Independent synthetic workspace');
   assert.equal(await page.evaluate(()=>access705entry.id),local);
-  await locked();await page.getByText('إنشاء حساب جديد',{exact:true}).click();await page.getByRole('button',{name:'العمل المؤسسي',exact:true}).click();await createPassword();await page.waitForFunction(()=>access701state()==='enrollment');
+  await accountSettings();await page.getByText('إنشاء حساب جديد',{exact:true}).click();await page.getByRole('button',{name:'العمل المؤسسي',exact:true}).click();await createPassword();await page.waitForFunction(()=>access701state()==='enrollment');
   assert.equal(await page.evaluate(()=>db.families.length),0);
   await page.evaluate(()=>{
    cloud663ready=true;cloud663auth={currentUser:null};window.selectedTestUid='old-owner';
@@ -85,7 +87,7 @@ async function main(){
   assert.equal(await page.evaluate(()=>db.settings.name),'مؤسسة آمالنا الاجتماعية التنموية');
   await page.evaluate(()=>{cloud663user={uid:'old-owner'};access701screen(true)});
   assert.equal(await page.evaluate(()=>access701state()),'wrong');
-  assert.equal(await page.evaluate(()=>document.querySelector('.layout').inert),true);
+  assert.equal(await page.evaluate(()=>document.querySelector('.layout').inert),true);assert.equal(await page.locator('#access701gate #access706create').count(),0);
   assert.deepEqual(errors,[]);
   console.log('Workspace UI: independent mode, encrypted restart, distinct PINs, legacy recovery, explicit enrollment and mismatched-account denial passed.');
  }finally{await browser.close();server.close()}
