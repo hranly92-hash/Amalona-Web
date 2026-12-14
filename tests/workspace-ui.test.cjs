@@ -25,8 +25,8 @@ async function main(){
   },{uid,email});
   async function setPin(pin){await page.locator('#access701gate input[name=pin]').fill(pin);await page.locator('#access701gate input[name=repeat]').fill(pin);await page.locator('#access701gate button[type=submit]').click();await page.waitForFunction(()=>access701state()==='active')}
   async function openPin(pin){await page.locator('#access701gate input[name=pin]').fill(pin);await page.locator('#access701gate button[type=submit]').click();await page.waitForFunction(()=>access701state()==='active')}
-  async function createPassword(){await page.locator('dialog input[name=pw]').fill(pw);await page.locator('dialog input[name=repeat]').fill(pw);await page.locator('dialog button[type=submit]').click()}
-  async function unlockPassword(){await page.locator('dialog input[aria-label="كلمة مرور قاعدة البيانات"]').fill(pw);await page.locator('dialog button[type=submit]').click()}
+  async function createPassword(){await page.locator('dialog input[name=pw]').fill(pw);await page.locator('dialog input[name=repeat]').fill(pw);await page.locator('dialog[open] button[type=submit]').click()}
+  async function unlockPassword(){await page.locator('dialog input[aria-label="كلمة مرور قاعدة البيانات"]').fill(pw);await page.locator('dialog[open] button[type=submit]').click()}
   async function locked(){await page.evaluate(()=>{access701unlocked='';access701screen(true)});await page.waitForFunction(()=>access701state()==='pin')}
   async function pick(label){await page.getByText('تبديل الحساب / مساحة العمل',{exact:true}).click();await page.getByRole('button',{name:label,exact:true}).click()}
   await page.goto('http://127.0.0.1:'+server.address().port);
