@@ -3,7 +3,7 @@ const root=path.join(__dirname,'..'),file=fs.existsSync(path.join(root,'index.ht
 const start=html.indexOf('const access701key='),end=html.indexOf('function access701handle(',start);assert.ok(start>0&&end>start);
 const mem=html.split('\n').find(l=>l.startsWith('function mem665state('));
 const storage=new Map(),t=Date.now(),db={families:[],staff:[],areas:[],stock:[],campaigns:[],logs:[],requests:[]};
-const c=vm.createContext({window:{},navigator:{onLine:true},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},crypto:require('node:crypto').webcrypto,TextEncoder,TextDecoder,console,db,x32b64:b=>Buffer.from(b).toString('base64'),x32un:b=>new Uint8Array(Buffer.from(b,'base64')),cloud663user:{uid:'u'},access701screen:()=>{},t});
+const c=vm.createContext({window:{},navigator:{onLine:true},localStorage:{getItem:k=>storage.get(k),setItem:(k,v)=>storage.set(k,v)},crypto:require('node:crypto').webcrypto,TextEncoder,TextDecoder,console,db,x32b64:b=>Buffer.from(b).toString('base64'),x32un:b=>new Uint8Array(Buffer.from(b,'base64')),cloud663user:{uid:'u'},gov664record:null,mem665owner:()=>false,access701screen:()=>{},t});
 vm.runInContext(mem+'\n'+html.slice(start,end),c);
 const run=s=>vm.runInContext(s,c);
 run("access701ready=true;access701cache={};access701fresh=true");
@@ -44,5 +44,9 @@ assert.equal(run('access701state()'),'setup');
  assert.equal(run("access701policy({mode:'active',checked:t+1,end:t+2000},t)"),'expired');
  assert.equal(run("access701policy({mode:'limited',checked:t-1,end:t+1},t)"),'limited');
  assert.equal(run("access701policy({mode:'active',checked:t-1,end:t},t)"),'expired');
+ run("access701cache={};access701fresh=true;access701record('u',{role:'accountant',active:true,startsAt:{toMillis:()=>t-10000},endsAt:{toMillis:()=>t+86400000}})");
+ assert.equal(run('access701state()'),'staff');
+ run("gov664record={pendingUid:'u'}");assert.equal(run('access701state()'),'transfer');
+ run("gov664record=null;access701forgetSession()");assert.equal(run('access701state()'),'verify');
  console.log('AMALONA LOCAL ACCOUNT, PIN, LEASE AND AREA POLICY PASSED');
 })().catch(e=>{console.error(e);process.exitCode=1});
