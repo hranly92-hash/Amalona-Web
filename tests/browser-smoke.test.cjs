@@ -14,7 +14,7 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.42'));
+ await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.43'));
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
@@ -28,6 +28,7 @@ async function main(){
  assert.equal(await page.locator('.simple686links [data-simple686]').count(),4);
  assert.equal(await page.evaluate(()=>typeof field689inbox),'function');
  assert.equal(await page.evaluate(()=>field690distinct([{areaId:'a'},{areaId:'a'},{areaId:'b'}]).length),2);
+ assert.deepEqual(await page.evaluate(()=>{const d=blank(),p={id:'r1',dispatch:'d1'},result=[];result.push(fix693status(d,'a',p).kind);d.exchange32={dispatches:[{id:'d1',area:'a',year:d.year,state:'open'}],receipts:[]};result.push(fix693status(d,'a',p).kind);d.exchange32.dispatches[0].state='merged';result.push(fix693status(d,'a',p).kind);d.exchange32.receipts.push({id:'r1',dispatch:'d1',area:'a'});result.push(fix693status(d,'a',p).kind);return result}),['missing','ready','closed','done']);
  assert.ok(await page.evaluate(async()=>{const d=blank(),c={dispatch:'d1',receipt:'r1',recipient:'synthetic'};d.exchange32={dispatches:[{id:'d1',area:'a',state:'merged'}],receipts:[{id:'r1',dispatch:'d1',area:'a',held:0}]};if(!field691canContinue(d,'a',c))return false;d.exchange32.dispatches[0].next691={id:'d2'};if(field691canContinue(d,'a',c))return false;const s=await field691snapshot(d,'r1','d1','synthetic');d.exchange32.field={id:'d1',sent691:s};return field691matches(d,c,'synthetic')&&!field691matches(d,c,'other')}));
  assert.ok(await page.evaluate(()=>{const old=db;try{db=blank();db.exchange32={field:{area:'a',id:'test',base:{}},dispatches:[],receipts:[]};return dashboard().includes('أسر حارتي')&&dashboard().includes('إرسال تحديثاتي')}finally{db=old}}));
  assert.equal(await page.locator('[data-auto688="setup"]:visible').count(),1);
@@ -107,7 +108,7 @@ async function main(){
  await page.evaluate(()=>window.AmalonaWeb.flush());
  await page.evaluate(async()=>{await window.u6offline()});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:60000});
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.42'));
+ await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.43'));
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
  await page.evaluate(async()=>{
