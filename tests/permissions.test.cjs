@@ -1,6 +1,6 @@
 const fs=require('node:fs');
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require('@firebase/rules-unit-testing');
-const {doc,getDoc,getDocs,collection,setDoc,writeBatch,serverTimestamp,Timestamp}=require('firebase/firestore');
+const {doc,getDoc,getDocs,collection,setDoc,updateDoc,writeBatch,serverTimestamp,Timestamp}=require('firebase/firestore');
 async function main(){
  const env=await initializeTestEnvironment({projectId:'demo-amalona',firestore:{rules:fs.readFileSync('firestore.permissions.candidate.rules','utf8')}});
  try{
@@ -103,6 +103,21 @@ async function main(){
  await assertSucceeds(getDoc(nextLink(alice)));
  await assertFails(getDoc(nextLink(legacy)));
  await assertFails(setDoc(nextLink(owner),linkData));
+
+ const assignment=(db,id='legacy')=>doc(db,'institution/governance/assignments',id,'areas','a','items','task1');
+ const task={member:'legacy',area:'a',title:'Synthetic assignment',note:'No family data',due:'',priority:'عادية',state:'sent',progress:'',createdAt:serverTimestamp(),updatedAt:serverTimestamp(),createdBy:'owner',updatedBy:'owner'};
+ await assertFails(setDoc(assignment(legacy),task));
+ await assertFails(setDoc(assignment(owner,'bob'),{...task,member:'bob'}));
+ await assertSucceeds(setDoc(assignment(owner),task));
+ await assertSucceeds(getDoc(assignment(legacy)));
+ await assertFails(getDoc(assignment(alice)));
+ await assertSucceeds(getDocs(collection(legacy,'institution/governance/assignments/legacy/areas/a/items')));
+ await assertFails(updateDoc(assignment(legacy),{title:'Changed',state:'received',progress:'',updatedAt:serverTimestamp(),updatedBy:'legacy'}));
+ await assertFails(updateDoc(assignment(legacy),{state:'done',progress:'',updatedAt:serverTimestamp(),updatedBy:'legacy'}));
+ for(const state of ['received','working','done'])await assertSucceeds(updateDoc(assignment(legacy),{state,progress:'Synthetic',updatedAt:serverTimestamp(),updatedBy:'legacy'}));
+ await assertFails(updateDoc(assignment(legacy),{state:'working',updatedAt:serverTimestamp(),updatedBy:'legacy'}));
+ await assertSucceeds(getDoc(assignment(owner)));
+ console.log('INDEPENDENT ASSIGNMENT SCOPES AND STATUS TRANSITIONS PASSED');
  console.log('AMALONA ACCOUNT KEY AND MERGE RECEIPT RULES PASSED');
  console.log('AMALONA BULLETIN AND ATOMIC ACCOUNT AUDIT PASSED');
  console.log('AMALONA VERIFIED JOIN REQUEST AND REVOCATION PASSED');
