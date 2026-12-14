@@ -3733,7 +3733,7 @@ function access701policy(grant,t=Date.now()){
  return ['active','limited','stopped'].includes(grant.mode)?grant.mode:'stopped'
 }
 function access701saveCache(next){localStorage.setItem(access701key,JSON.stringify(next));access701cache=next}
-function access701forgetSession(){if(!access701ready)return;access701fresh=false;access701unlocked='';const next={...access701cache};delete next.grant;access701saveCache(next)}
+function access701forgetSession(){if(!access701ready)return;access701fresh=false;access701unlocked='';const next={...access701cache};delete next.grant;access701cache=next;access701saveCache(next)}
 function access701readCache(){try{const c=JSON.parse(localStorage.getItem(access701key)||'{}');return c&&typeof c==='object'?c:{}}catch{return {}}}
 function access701empty(d=db){return !d.exchange32?.field&&!d.families.length&&!d.staff.length&&!d.areas.length&&!d.stock.length&&!d.campaigns.length&&!d.logs.length&&!d.exchange32?.dispatches?.length}
 function access701scope(g,d=db){
@@ -3963,8 +3963,8 @@ async function access701rebindOwner(){
  if(!navigator.onLine||!cloud663user||!mem665owner()||db.exchange32?.field)throw Error('يلزم حساب المدير المعتمد وقاعدة المؤسسة');
  const who=cloud663user.uid;if(!confirm('ربط قاعدة الإدارة المحلية بحساب المدير المعتمد الحالي وإلغاء رمز الدخول والبصمة السابقين؟ لن تُحذف بيانات المؤسسة.'))return;
  const provider=new cloud663sdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
- await cloud663sdk.reauthenticateWithPopup(cloud663user,provider);await gov664refresh();
- if(cloud663user?.uid!==who||!mem665owner()||db.exchange32?.field)throw Error('تعذر تأكيد ملكية الإدارة');
+ await cloud663sdk.reauthenticateWithPopup(cloud663user,provider);const root=await gov664connect(),snap=await gov664sdk.getDocFromServer(root);
+ if(cloud663user?.uid!==who||!snap.exists()||snap.data().ownerUid!==who||db.exchange32?.field)throw Error('تعذر تأكيد ملكية الإدارة');gov664record=snap.data();
  access701saveCache({bound:who});access701unlocked='';access701record(who,null,true);access701screen(true)
 }
 function access701screen(force=false){
