@@ -24,7 +24,7 @@ async function main(){
   syntheticMode('active');
  });
  assert.equal(await page.locator('#access701gate .a702brand img').count(),1);
- assert.equal(await page.locator('#access701gate .a702role').textContent(),'مندوب');
+ assert.equal(await page.locator('#access701gate .a703role').textContent(),'مندوب');
  assert.equal(await page.locator('#access702update').count(),1);
  await page.setViewportSize({width:320,height:568});
  assert.ok(await page.evaluate(()=>document.querySelector('#access701gate').scrollWidth<=innerWidth));
@@ -70,7 +70,17 @@ async function main(){
  assert.equal(await page.locator('#access701new').count(),0);
  await page.evaluate(()=>syntheticMode('active'));
  assert.equal(await page.evaluate(()=>access701state()),'pin');
- await page.evaluate(()=>access701pin('527194'));
+ await page.evaluate(()=>{access701fresh=false;access701screen(true)});
+ assert.equal(await page.evaluate(()=>access701state()),'verify');
+ assert.equal(await page.locator('#access701gate h2').textContent(),'مرحبًا بعودتك');
+ assert.equal(await page.locator('#access701gate button[type=submit]').isDisabled(),true);
+ await page.locator('#access701gate input[name=pin]').fill('٥٢٧١٩٤');
+ await page.evaluate(()=>syntheticMode('active'));
+ assert.equal(await page.locator('#access701gate h2').textContent(),'مرحبًا بعودتك');
+ assert.equal(await page.locator('#access701gate input[name=pin]').inputValue(),'527194');
+ assert.equal(await page.locator('#access701gate button[type=submit]').isEnabled(),true);
+ await page.locator('#access701gate button[type=submit]').click();
+ await page.waitForFunction(()=>access701state()==='active');
  assert.equal(await page.evaluate(()=>access701state()),'active');
  assert.equal(await page.evaluate(()=>access701scopedDrafts().length),2);
  assert.equal(await page.evaluate(()=>db.families.length),1);
