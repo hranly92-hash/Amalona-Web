@@ -21,8 +21,7 @@ async function main(){
  await page.locator('#access704join').click();
  await page.waitForFunction(()=>window.joinEntryCalled===1);
  await page.evaluate(()=>{access701login=window.originalEntryLogin});
- await page.locator('#access704offline').click();
- await page.waitForFunction(()=>document.querySelector('#access701message')?.textContent.includes('معتمدًا'));
+ assert.equal(await page.locator('#access704offline').count(),0);
  await page.evaluate(async()=>{
   hub668refresh=async()=>{};access701lastCheck=Date.now();
   cloud663user={uid:'synthetic-delegate',email:'synthetic@example.test',emailVerified:true};
@@ -88,19 +87,17 @@ async function main(){
  await page.locator('#access704join').click();
  await page.waitForFunction(()=>document.querySelector('#access701message')?.textContent.includes('لن يتم فصل الحساب'));
  assert.equal(await page.evaluate(()=>cloud663user.uid),'synthetic-delegate');
- await page.locator('#access704offline').click();
- await page.waitForFunction(()=>document.querySelector('#access701message')?.textContent.includes('أنت متصل'));
+ assert.equal(await page.locator('#access704offline').count(),0);
  assert.equal(await page.evaluate(()=>access701state()),'pin');
  await page.evaluate(()=>{Object.defineProperty(navigator,'onLine',{configurable:true,value:false});access701screen(true)});
  await page.locator('#access701gate input[name=pin]').fill('٥٢٧١٩٤');
- await page.locator('#access704offline').click();
+ await page.locator('#access701gate button[type=submit]').click();
  await page.waitForFunction(()=>access701state()==='active');
  assert.equal(await page.evaluate(()=>access701state()),'active');
  assert.equal(await page.evaluate(()=>access701scopedDrafts().length),2);
  assert.equal(await page.evaluate(()=>db.families.length),1);
  await page.evaluate(()=>syntheticMode('stopped'));
- await page.locator('#access704offline').click();
- await page.waitForFunction(()=>document.querySelector('#access701message')?.textContent.includes('غير مسموح'));
+ assert.equal(await page.locator('#access701gate input[name=pin]').count(),0);
  assert.equal(await page.evaluate(()=>access701state()),'stopped');
  await page.evaluate(()=>{delete navigator.onLine;syntheticMode('limited','different')});
  assert.equal(await page.evaluate(()=>access701state()),'scope');
