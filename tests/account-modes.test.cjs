@@ -14,6 +14,6 @@ for(const [d,want] of [
  [{active:false,operationMode:'limited',startsAt:ts(now+60000)},'لم يبدأ']
 ])assert.equal(fn({...base,...d}),want);
 assert.ok(html.includes("active:v.active==='yes',operationMode:v.active==='limited'?'limited':v.active==='yes'?'active':'stopped'"));
-assert.ok(html.includes('active:v.active,operationMode:v.operationMode,permissions:v.permissions'));
+assert.ok(html.includes('active:v.active,operationMode:v.operationMode,draftLimit:v.draftLimit,pinResetRevision:v.pinResetRevision,permissions:v.permissions'));
 assert.ok(html.includes("mem665state(m)==='نشط'"));
 console.log('Account state checks passed. Local workspace enforcement, PIN and biometrics are not covered.');
