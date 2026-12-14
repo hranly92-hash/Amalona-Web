@@ -1,0 +1,7 @@
+{
+  "name": "amalona-build-tools",
+  "private": true,
+  "overrides": {
+    "google-auth-library@^11.0.0": "11.4.0"
+  }
+}
