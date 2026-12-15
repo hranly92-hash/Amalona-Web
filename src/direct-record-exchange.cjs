@@ -26,7 +26,7 @@ function directRecordExchange() {
     if (typeof validateBundle !== 'function') fail('Bundle validator required');
     const seen = new Set();
     for (const ch of op.changes) {
-      if (!exact(ch,['familyId','baseRevision','bundle']) || !id(ch.familyId) || !validRev(ch.baseRevision) ||
+      if (!exact(ch,['familyId','baseRevision','bundle']) || !id(ch.familyId) || !(ch.baseRevision===null || validRev(ch.baseRevision)) ||
           seen.has(ch.familyId) || !plain(ch.bundle) || ch.bundle.family?.id !== ch.familyId || ch.bundle.family?.area !== op.area) fail('Invalid or out-of-area family change');
       seen.add(ch.familyId);
       if (encode(ch.bundle).length > 200000 || validateBundle(ch.bundle) !== true) fail('Invalid family bundle');
@@ -49,6 +49,12 @@ function directRecordExchange() {
       const old = current.get(ch.familyId);
       if (old && (!validRev(old.revision) || old.revision === 0 || old.bundle?.family?.id !== ch.familyId)) fail('Invalid authoritative record');
       if (old && old.bundle.family.area !== op.area) { conflicts.push({familyId:ch.familyId,reason:'area-conflict'}); continue; }
+      // A legacy delegate may have no verified baseline at all. Exact matches need
+      // no write; any other change requires explicit administrator review.
+      if (ch.baseRevision===null) {
+        if (old && encode(old.bundle)===encode(ch.bundle)) continue;
+        conflicts.push({familyId:ch.familyId,reason:'unverified-baseline'}); continue;
+      }
       if ((old?.revision || 0) !== ch.baseRevision) { conflicts.push({familyId:ch.familyId,reason:'revision-conflict'}); continue; }
       if (old && old.bundle.family.number !== ch.bundle.family.number) { conflicts.push({familyId:ch.familyId,reason:'number-conflict'}); continue; }
       if (old && encode(old.bundle) === encode(ch.bundle)) continue;
