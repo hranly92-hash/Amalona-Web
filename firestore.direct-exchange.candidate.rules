@@ -344,7 +344,9 @@ service cloud.firestore {
               d.keys().hasAll(['digest','actor','device','createdAt']) && d.keys().hasOnly(['digest','actor','device','createdAt']) &&
               d.device is string && validIdDirect(d.device)) ||
              (receipt == 'merged' && p.direction == 'toAdmin' && owner() &&
-              d.keys().hasAll(['digest','actor','device','createdAt']) && d.keys().hasOnly(['digest','actor','device','createdAt']) &&
+              d.keys().hasAll(['digest','actor','device','createdAt']) &&
+              d.keys().hasOnly(['digest','actor','device','createdAt','results']) &&
+              (!('results' in d) || (d.results is list && d.results.size() <= 100)) &&
               exists(claimPathDirect()) && get(claimPathDirect()).data.device == d.device &&
               get(claimPathDirect()).data.digest == d.digest));
         }
