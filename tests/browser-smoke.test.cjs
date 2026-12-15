@@ -17,6 +17,14 @@ async function main(){
  await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.63'));
 
  if(process.env.DIRECT_EXCHANGE_CANDIDATE==='1'){
+  assert.deepEqual(await page.evaluate(()=>{
+   const d=blank();d.areas=[{id:'a',name:'Synthetic'}];d.families=[{id:'f',name:'Synthetic family',area:'a'}];d.staff=[{id:'s'}];
+   d.exchange32={dispatches:[{id:'old',state:'open'}],receipts:[{id:'r'}],field:{id:'old',area:'a',base:{f:'oldhash'},sent691:{id:'sent'}}};
+   d.cloud673outbox=[{id:'pending',encrypted:'synthetic'}];d.cloud673history=[{id:'previous'}];
+   const original=JSON.stringify(d),next=direct64migrationPlan(d),m=next.directExchange64;
+   return [JSON.stringify(d)===original,JSON.stringify(next.families)===JSON.stringify(d.families),JSON.stringify(next.staff)===JSON.stringify(d.staff),next.exchange32.dispatches.length,next.cloud673outbox.length,m.legacyArchive.outbox[0].id,m.legacyArchive.field.sent691.id,next.exchange32.field.sent691===undefined,direct64migrationPlan(next)===next,field689inbox.toString().includes('direct64menu')];
+  }),[true,true,true,0,0,'pending','sent',true,true,true]);
+
   assert.deepEqual(await page.evaluate(async()=>{
    const d=blank();d.areas=[{id:'a',name:'Synthetic'}];
    const meta=direct64ensure(d);
@@ -57,7 +65,7 @@ async function main(){
   {members:false,requests:true,admin:false,transfer:false},
   {members:true,requests:false,admin:false,transfer:true}
  ]);
- assert.equal(await page.evaluate(()=>field689inbox.toString().includes('inbox712retry')&&field689inbox.toString().includes('العدد غير متحقق منه')),true);
+ assert.equal(await page.evaluate(()=>(typeof direct64oldInbox==='function'?direct64oldInbox:field689inbox).toString().includes('inbox712retry')&&(typeof direct64oldInbox==='function'?direct64oldInbox:field689inbox).toString().includes('العدد غير متحقق منه')),true);
  assert.deepEqual(await page.evaluate(async()=>{
   const d=blank();d.areas=[{id:'a',name:'Test'}];d.exchange32={dispatches:[],receipts:[],field:null};d.cloud673outbox=[];
   const snapshot=blank();snapshot.year=d.year;snapshot.areas=[{id:'a',name:'Test'}];snapshot.work36=[];
