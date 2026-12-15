@@ -23,6 +23,9 @@ function selfTest(core, assert) {
   p=plan(op([ch('c',0,b('c','A'))]));assert(p.status==='conflict'&&p.writes.length===0,'duplicate family');
   p=plan(op([ch('a',1,a)]));assert(p.status==='ready'&&p.writes.length===0,'unchanged family');
   assert(core.buildChanges(new Map([['a',a2]]),state,'area1').length===1,'changed family');
+  p=plan(op([ch('a',null,a)]));assert(p.status==='ready'&&p.writes.length===0,'legacy record identical without baseline');
+  p=plan(op([ch('a',null,a2)]));assert(p.status==='conflict'&&p.conflicts[0].reason==='unverified-baseline'&&p.writes.length===0,'unknown baseline cannot overwrite');
+  p=plan(op([ch('c',null,c)]));assert(p.status==='conflict'&&p.writes.length===0,'unknown record needs review');
   assert(core.buildChanges(empty,state,'area1').length===0,'omission not deletion');
   assert(core.buildChanges(new Map([['a',a]]),state,'area1').length===0,'unchanged not sent');
 }
