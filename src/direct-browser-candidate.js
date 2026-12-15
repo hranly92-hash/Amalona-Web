@@ -50,6 +50,7 @@ async function direct64send(t){
  const who=cloud663user?.uid,owner=mem665owner(),direction=owner?'toMember':'toAdmin';
  const makeMeta=()=>direct64metaFor(t,direction,who),m=makeMeta();
  direct64scope(m,who,true);
+ if(!owner)await direct64status();
  const prior=db,stamp=JSON.stringify(prior),next=clone(prior),state=direct64ensure(next);
  const pending=state.outbox.filter(p=>p.meta.sender===who&&p.meta.member===m.member&&p.meta.area===m.area&&p.meta.direction===direction);
  if(pending.length){
@@ -67,15 +68,16 @@ async function direct64send(t){
   const moved=next.families.filter(f=>f.area!==m.area);
   if(moved.some(f=>!direct64Core.validMove(x32bundle(next,f.id),m.area)||!state.baseline[f.id]&&!Object.hasOwn(next.exchange32?.field?.base||{},f.id)))throw Error('توجد حركة خارج نطاق الحارة تحتاج مراجعة؛ لم تُستبعد سجلاتك');
   const work=a36scope(next,m.area).filter(t=>t.events?.length);
-  const changes=[];
+  const changes=[],waiting=new Set(state.history.filter(h=>h.sender===who&&h.status!=='confirmed').flatMap(h=>(h.submitted||[]).map(x=>x.familyId)));
   for(const b of next.families.map(f=>x32bundle(next,f.id))){
    const id=b.family.id,hash=await direct64Hash(b),base=state.baseline[id];
-   if(base?.hash===hash)continue;
+   if(base?.hash===hash||waiting.has(id))continue;
+   if(base?.needsRefresh)throw Error('استقبل بيانات الإدارة المحدثة أولًا؛ يوجد سجل يحتاج مطابقة الرقم أو البيانات');
    const fresh=!base&&b.requests.some(r=>r.kind==='new'&&r.area===m.area&&r.state==='approved')&&!Object.hasOwn(next.exchange32?.field?.base||{},id);
    changes.push({familyId:id,baseRevision:base?base.revision:(fresh?0:null),bundle:b})
   }
   const aid=a33deltas(next);
-  if(!changes.length&&!aid.length&&!work.length){toast('لا توجد تعديلات جديدة للإرسال');return true}
+  if(!changes.length&&!aid.length&&!work.length){toast(waiting.size?'توجد تحديثات بانتظار اعتماد الإدارة':'لا توجد تعديلات جديدة للإرسال');return true}
   prepared=changes.length?await direct64Transport.prepareBatches(changes,100,makeMeta,(meta,group)=>{
    const payload={protocol:4,operationId:meta.operationId,sender:who,area:m.area,changes:group};
    direct64Core.validateOperation(payload,{uid:who,area:m.area,active:true,exchange:true},b=>!!x32checkBundle(b,next));return payload
@@ -98,9 +100,14 @@ async function direct64retry(p){
  const root=await gov664connect(),sdk=gov664sdk;
  await direct64Transport.upload(sdk,gov664db,root,p,meta=>direct64scope(meta,who,true));
  direct64scope(m,who,true);
- const prior=db,next=clone(prior),state=direct64ensure(next);
+ const prior=db,stamp=JSON.stringify(prior),next=clone(prior),state=direct64ensure(next);
+ const payload=await direct64Transport.open(p,m.recipient),submitted=[];
+ if(m.direction==='toAdmin'&&Array.isArray(payload.changes)){
+  for(const ch of payload.changes)submitted.push({familyId:ch.familyId,hash:await direct64Hash(ch.bundle),number:ch.bundle.family.number,area:ch.bundle.family.area});
+ }
+ if(db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت البيانات أثناء تأكيد الإرسال');
  if(!state.outbox.some(q=>q.meta.operationId===m.operationId&&q.digest===p.digest))throw Error('تغير الصادر أثناء الإرسال');
- state.outbox=state.outbox.filter(q=>q.meta.operationId!==m.operationId);state.history.unshift({id:m.operationId,area:m.area,direction:m.direction,member:m.member,sender:m.sender,digest:p.digest,date:now(),status:'sent'});
+ state.outbox=state.outbox.filter(q=>q.meta.operationId!==m.operationId);state.history.unshift({id:m.operationId,area:m.area,direction:m.direction,member:m.member,sender:m.sender,digest:p.digest,date:now(),status:'sent',...(submitted.length?{submitted}:{})});
  direct64save(next,prior);await direct64flush();toast('تم تأكيد الإرسال إلى الخادم');render()
 }
 function direct64device(){
@@ -139,7 +146,8 @@ async function direct64ack(m,digest){
  await sdk.runTransaction(gov664db,async tx=>{
   const snap=await tx.get(p);direct64scope(m,who,false);
   if(snap.exists()){if(snap.data().digest!==digest)throw Error('تعارض تأكيد الاستلام');return}
-  tx.set(p,{digest,actor:who,...(owner?{device:direct64device()}:{}),createdAt:sdk.serverTimestamp()})
+  const results=owner?db.directExchange64?.receipts?.[m.sender+':'+m.operationId]?.results:undefined;
+  tx.set(p,{digest,actor:who,...(owner?{device:direct64device()}:{}),...(Array.isArray(results)?{results}:{}),createdAt:sdk.serverTimestamp()})
  })
 }
 async function direct64snapshotReceive(payload,m,digest){
@@ -223,6 +231,14 @@ async function direct64merge(payload,m,digest,review=null){
  const base=new Map(op.writes.map(w=>[w.familyId,current.get(w.familyId)?.bundle||null]));
  const applied=direct64DB.apply(next,m.area,op.writes,base,{id:m.operationId,sender:m.sender,digest});
  for(const area of new Set([m.area,...op.writes.map(w=>w.bundle.family.area)]))await direct64revisions(applied.next,area);
+ const resultRows=[];
+ for(const ch of payload.changes){
+  const final=x32bundle(applied.next,ch.familyId),revision=applied.next.directExchange64.revisions[ch.familyId];
+  if(!final||!revision)throw Error('تعذر تحديد مراجعة الأسرة بعد الدمج');
+  const normalized=clone(ch.bundle);normalized.family.number=final.family.number;
+  resultRows.push({familyId:ch.familyId,submittedHash:await direct64Hash(ch.bundle),revision:revision.revision,hash:revision.hash,number:final.family.number,area:final.family.area,compatible:await direct64Hash(normalized)===revision.hash});
+ }
+ applied.next.directExchange64.receipts[key].results=resultRows;
  direct64scope(m,cloud663user?.uid,false);
  if(db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت البيانات أثناء الدمج');
  // Local database is authoritative for this candidate. Claim the operation on
@@ -307,6 +323,29 @@ function direct64retire(){
  const prior=db,next=direct64migrationPlan(prior);
  if(next!==prior)direct64save(next,prior)
 }
+function direct64confirmRows(d,history,results){
+ if(!Array.isArray(history.submitted)||!history.submitted.length)return;
+ if(!Array.isArray(results)||results.length!==history.submitted.length||new Set(results.map(x=>x?.familyId)).size!==results.length)throw Error('تأكيد الدمج لا يتضمن مراجعات الأسر');
+ const state=direct64ensure(d);
+ // Validate all metadata before making any local changes.
+ for(const sent of history.submitted){
+  const r=results.find(x=>x.familyId===sent.familyId);
+  if(!r||r.submittedHash!==sent.hash||!Number.isSafeInteger(r.revision)||r.revision<1||!Number.isSafeInteger(r.number)||r.number<1||typeof r.hash!=='string'||r.hash.length<32||r.hash.length>128||r.area!==sent.area||typeof r.compatible!=='boolean')throw Error('تأكيد سجل غير مطابق');
+ }
+ for(const sent of history.submitted){
+  const r=results.find(x=>x.familyId===sent.familyId),old=state.baseline[sent.familyId];
+  if(old?.revision>r.revision)continue;
+  const family=d.families.find(f=>f.id===sent.familyId);
+  if(!family)continue;
+  if(!r.compatible||(family.number!==sent.number&&family.number!==r.number)||d.families.some(f=>f.id!==family.id&&f.number===r.number)){
+   state.baseline[sent.familyId]={...(old||{}),needsRefresh:true};continue
+  }
+  // Change only the provisional number; retain field edits performed after upload.
+  family.number=r.number;
+  state.baseline[sent.familyId]={revision:r.revision,hash:r.hash};
+  d.seq=Math.max(Number(d.seq)||0,r.number);
+ }
+}
 async function direct64status(){
  const who=cloud663user?.uid,prior=db,stamp=JSON.stringify(prior),root=await gov664connect(),sdk=gov664sdk;
  const next=clone(prior),state=direct64ensure(next),rows=state.history.filter(x=>x.sender===who&&x.member&&x.status!=='confirmed').slice(0,30);
@@ -319,6 +358,7 @@ async function direct64status(){
    const receipt=await sdk.getDocFromServer(p);direct64scope(m,who,true);
    if(receipt.exists()){
     if(receipt.data().digest!==row.digest)throw Error('تعارض تأكيد العملية');
+    direct64confirmRows(next,row,receipt.data().results);
     row.status='confirmed';row.confirmedAt=now()
    }
    checked++
