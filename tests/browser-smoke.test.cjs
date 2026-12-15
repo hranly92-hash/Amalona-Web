@@ -15,6 +15,16 @@ async function main(){
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
  await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.63'));
+
+ if(process.env.DIRECT_EXCHANGE_CANDIDATE==='1'){
+  assert.deepEqual(await page.evaluate(async()=>{
+   const d=blank();d.areas=[{id:'a',name:'Synthetic'}];
+   const meta=direct64ensure(d);
+   const rows=await direct64revisions(d,'a');
+   const ui=document.createElement('div');ui.innerHTML=direct64UI();
+   return [typeof direct64Transport.upload,typeof direct64Core.planMerge,typeof direct64DB.receive,rows.length,meta.outbox.length,ui.querySelectorAll('[data-direct64action]').length]
+  }),['function','function','function',0,0,3]);
+ }
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
