@@ -82,7 +82,7 @@ async function direct64retry(p){
  direct64scope(m,who,true);
  const prior=db,next=clone(prior),state=direct64ensure(next);
  if(!state.outbox.some(q=>q.meta.operationId===m.operationId&&q.digest===p.digest))throw Error('تغير الصادر أثناء الإرسال');
- state.outbox=state.outbox.filter(q=>q.meta.operationId!==m.operationId);state.history.unshift({id:m.operationId,area:m.area,direction:m.direction,digest:p.digest,date:now()});
+ state.outbox=state.outbox.filter(q=>q.meta.operationId!==m.operationId);state.history.unshift({id:m.operationId,area:m.area,direction:m.direction,member:m.member,sender:m.sender,digest:p.digest,date:now(),status:'sent'});
  direct64save(next,prior);await direct64flush();toast('تم تأكيد الإرسال إلى الخادم');render()
 }
 function direct64device(){
@@ -240,6 +240,27 @@ function direct64retire(){
  const prior=db,next=direct64migrationPlan(prior);
  if(next!==prior)direct64save(next,prior)
 }
+async function direct64status(){
+ const who=cloud663user?.uid,prior=db,stamp=JSON.stringify(prior),root=await gov664connect(),sdk=gov664sdk;
+ const next=clone(prior),state=direct64ensure(next),rows=state.history.filter(x=>x.sender===who&&x.member&&x.status!=='confirmed').slice(0,30);
+ let checked=0,errors=0;
+ for(const row of rows){
+  const m={operationId:row.id,direction:row.direction,sender:row.sender,member:row.member,area:row.area,recipient:row.direction==='toMember'?row.member:'owner'};
+  try{
+   direct64scope(m,who,true);
+   const p=sdk.doc(root,'directExchange',m.member,'areas',m.area,'operations',m.operationId,'receipts',m.direction==='toMember'?'received':'merged');
+   const receipt=await sdk.getDocFromServer(p);direct64scope(m,who,true);
+   if(receipt.exists()){
+    if(receipt.data().digest!==row.digest)throw Error('تعارض تأكيد العملية');
+    row.status='confirmed';row.confirmedAt=now()
+   }
+   checked++
+  }catch(e){errors++}
+ }
+ if(cloud663user?.uid!==who||db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت البيانات أثناء التحقق');
+ if(rows.some(x=>x.status==='confirmed')){direct64save(next,prior);await direct64flush()}
+ return {checked,errors}
+}
 async function direct64menu(kind){
  if(!navigator.onLine)throw Error('اتصل بالإنترنت؛ بياناتك محفوظة محليًا');
  await hub668refresh();
@@ -247,8 +268,10 @@ async function direct64menu(kind){
  const owner=mem665owner(),m=parcel672member(),targets=owner?parcel672targets():m?[m]:[];
  if(!targets.length)throw Error('لا يوجد حساب أو حارة معتمدة');
  if(kind==='outbox'){
+ const check=await direct64status();
  const rows=(db.directExchange64?.outbox||[]).filter(p=>p.meta.sender===cloud663user?.uid);
- modal('الصادر','<p>العمليات المحفوظة محليًا: '+rows.length+'</p>'+rows.map((p,i)=>'<button type="button" data-direct64retry="'+i+'">إعادة إرسال '+esc(areaName(p.meta.area))+'</button>').join(''));
+ const history=(db.directExchange64?.history||[]).filter(p=>p.sender===cloud663user?.uid).slice(0,50);
+ modal('الصادر','<p>العمليات المحفوظة محليًا: '+rows.length+'</p>'+rows.map((p,i)=>'<button type="button" data-direct64retry="'+i+'">إعادة إرسال '+esc(areaName(p.meta.area))+'</button>').join('')+(check.errors?'<p class="notice">تعذر التحقق من بعض العمليات؛ حالتها غير مؤكدة.</p>':'')+'<h3>سجل العمليات</h3>'+table(['الحارة','التاريخ','الحالة'],history.map(x=>[esc(areaName(x.area)),esc(x.date),x.status==='confirmed'?(x.direction==='toAdmin'?'تم الدمج':'تم الاستلام'):'تم الإرسال — بانتظار التأكيد'])));
  document.querySelectorAll('[data-direct64retry]').forEach(b=>b.onclick=()=>direct64run(async()=>{close();await direct64retry(rows[Number(b.dataset.direct64retry)])}));return
  }
  if(kind==='receive'&&!owner){await direct64inbox(m);return}
@@ -260,7 +283,7 @@ async function direct64menu(kind){
  },kind==='send'?'إرسال':'عرض الوارد')
 }
 function direct64UI(){
- return panel('<h2>إرسال واستقبال</h2><p class="notice">التبادل عبر الحساب المعتمد دون مفاتيح يدوية.</p><div class="simple686grid">'+['send','receive','outbox'].map((k,i)=>'<button type="button" data-direct64action="'+k+'">'+['إرسال البيانات','استقبال البيانات','الصادر'][i]+'</button>').join('')+'</div>')
+ return panel('<h2>إرسال واستقبال</h2><p class="notice">التبادل عبر الحساب المعتمد دون مفاتيح يدوية.</p><div class="simple686grid">'+['send','receive','outbox'].map((k,i)=>'<button type="button" data-direct64action="'+k+'">'+['إرسال البيانات','استقبال البيانات','الصادر وسجل العمليات'][i]+'</button>').join('')+'</div>')
 }
 // Candidate cutover: institutional accounts use the new route exclusively.
  // Standalone workspaces retain their separate local file feature pending its own migration.
