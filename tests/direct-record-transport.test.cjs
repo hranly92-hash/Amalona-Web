@@ -13,6 +13,18 @@ async function main(){
  await assert.rejects(api.prepare({...meta,member:'other'},payload));
  const large=await api.prepare(meta,{text:'ع😀'.repeat(160000)});
  assert.equal((await api.open(large,'owner')).text.length,480000);
+ let sequence=0;
+ const makeMeta=()=>({...meta,operationId:'batch-'+(++sequence)});
+ const groups=await api.prepareBatches(Array.from({length:305},(_,i)=>({familyId:'f'+i})),100,makeMeta,(m,changes)=>({operationId:m.operationId,changes}));
+ assert.equal(groups.length,4);
+ const decoded=await Promise.all(groups.map(p=>api.open(p,'owner')));
+ assert.deepEqual(decoded.flatMap(p=>p.changes.map(x=>x.familyId)),Array.from({length:305},(_,i)=>'f'+i));
+ const oversized=await api.prepareBatches(Array.from({length:4},(_,i)=>({id:i,text:'ع😀'.repeat(150000)})),100,makeMeta,(_m,records)=>({records}));
+ assert.ok(oversized.length>1);
+ assert.deepEqual((await Promise.all(oversized.map(p=>api.open(p,'owner')))).flatMap(p=>p.records.map(x=>x.id)),[0,1,2,3]);
+ const empty=await api.prepareBatches([],100,makeMeta,(_m,records)=>({records}));
+ assert.deepEqual(await api.open(empty[0],'owner'),{records:[]});
+ await assert.rejects(api.prepareBatches([{text:'a'.repeat(3600000)}],100,makeMeta,(_m,records)=>({records})));
  const records=new Map();
  const sdk={doc:(root,...path)=>[root,...path].join('/'),serverTimestamp:()=>123,
  getDocFromServer:async key=>({exists:()=>records.has(key),data:()=>records.get(key)}),
