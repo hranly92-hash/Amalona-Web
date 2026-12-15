@@ -14,7 +14,7 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.61'));
+ await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.62'));
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
@@ -28,6 +28,13 @@ async function main(){
  assert.equal(await page.locator('.simple686links [data-simple686]').count(),4);
  assert.equal(await page.evaluate(()=>typeof field689inbox),'function');
  assert.equal(await page.evaluate(()=>typeof recovery711run),'function');
+ assert.deepEqual(await page.evaluate(()=>[compact712visibility(true,false,false),compact712visibility(false,true,false),compact712visibility(false,false,false),compact712visibility(false,true,true)]),[
+  {members:true,requests:true,admin:true,transfer:false},
+  {members:true,requests:false,admin:false,transfer:false},
+  {members:false,requests:true,admin:false,transfer:false},
+  {members:true,requests:false,admin:false,transfer:true}
+ ]);
+ assert.equal(await page.evaluate(()=>field689inbox.toString().includes('inbox712retry')&&field689inbox.toString().includes('العدد غير متحقق منه')),true);
  assert.deepEqual(await page.evaluate(async()=>{
   const d=blank();d.areas=[{id:'a',name:'Test'}];d.exchange32={dispatches:[],receipts:[],field:null};d.cloud673outbox=[];
   const snapshot=blank();snapshot.year=d.year;snapshot.areas=[{id:'a',name:'Test'}];snapshot.work36=[];
@@ -126,7 +133,7 @@ async function main(){
  await page.evaluate(()=>window.AmalonaWeb.flush());
  await page.evaluate(async()=>{await window.u6offline()});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:60000});
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.61'));
+ await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.62'));
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
  await page.evaluate(async()=>{
