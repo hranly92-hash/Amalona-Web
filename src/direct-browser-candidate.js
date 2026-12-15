@@ -85,13 +85,43 @@ async function direct64retry(p){
  state.outbox=state.outbox.filter(q=>q.meta.operationId!==m.operationId);state.history.unshift({id:m.operationId,area:m.area,direction:m.direction,digest:p.digest,date:now()});
  direct64save(next,prior);await direct64flush();toast('تم تأكيد الإرسال إلى الخادم');render()
 }
+function direct64device(){
+ const key=access705storageKey('amalona.direct64.device');
+ let device=localStorage.getItem(key);
+ if(!device){device=crypto.randomUUID();localStorage.setItem(key,device);}
+ if(!x32id(device))throw Error('تعذر تحديد جهاز الدمج');
+ return device
+}
+async function direct64claim(m,digest){
+ const who=cloud663user?.uid,device=direct64device();
+ direct64scope(m,who,false);
+ if(!mem665owner())throw Error('الدمج للإدارة فقط');
+ const root=await gov664connect(),sdk=gov664sdk;
+ const claim=sdk.doc(root,'directExchange',m.member,'areas',m.area,'operations',m.operationId,'receipts','claim');
+ const merged=sdk.doc(root,'directExchange',m.member,'areas',m.area,'operations',m.operationId,'receipts','merged');
+ return sdk.runTransaction(gov664db,async tx=>{
+  const [c,r]=await Promise.all([tx.get(claim),tx.get(merged)]);
+  direct64scope(m,who,false);
+  if(r.exists()){
+   if(r.data().digest!==digest)throw Error('تعارض تأكيد الدمج');
+   return 'merged'
+  }
+  if(c.exists()){
+   if(c.data().digest!==digest||c.data().device!==device)throw Error('بدأ دمج هذا التحديث على جهاز إداري آخر؛ استكمل العملية على ذلك الجهاز');
+   return 'claimed'
+  }
+  tx.set(claim,{digest,actor:who,device,createdAt:sdk.serverTimestamp()});
+  return 'claimed'
+ })
+}
 async function direct64ack(m,digest){
  const who=cloud663user?.uid;direct64scope(m,who,false);
- const root=await gov664connect(),sdk=gov664sdk,p=sdk.doc(root,'directExchange',m.member,'areas',m.area,'operations',m.operationId,'receipts',m.direction==='toMember'?'received':'merged');
+ const root=await gov664connect(),sdk=gov664sdk,owner=mem665owner();
+ const p=sdk.doc(root,'directExchange',m.member,'areas',m.area,'operations',m.operationId,'receipts',m.direction==='toMember'?'received':'merged');
  await sdk.runTransaction(gov664db,async tx=>{
   const snap=await tx.get(p);direct64scope(m,who,false);
   if(snap.exists()){if(snap.data().digest!==digest)throw Error('تعارض تأكيد الاستلام');return}
-  tx.set(p,{digest,actor:who,createdAt:sdk.serverTimestamp()})
+  tx.set(p,{digest,actor:who,...(owner?{device:direct64device()}:{}),createdAt:sdk.serverTimestamp()})
  })
 }
 async function direct64snapshotReceive(payload,m,digest){
@@ -171,6 +201,12 @@ async function direct64merge(payload,m,digest,review=null){
  await direct64revisions(applied.next,m.area);
  direct64scope(m,cloud663user?.uid,false);
  if(db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت البيانات أثناء الدمج');
+ // Local database is authoritative for this candidate. Claim the operation on
+ // the server before saving; if a local save fails, only this device can retry.
+ const claim=await direct64claim(m,digest);
+ if(claim==='merged'){toast('تم دمج هذا التحديث مسبقًا؛ تحقق من قاعدة الإدارة الأصلية');return}
+ direct64scope(m,cloud663user?.uid,false);
+ if(db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت البيانات أثناء تأمين الدمج؛ أعد المحاولة على هذا الجهاز');
  direct64save(applied.next,prior);await direct64flush();await direct64ack(m,digest);toast('تم دمج التحديثات بنجاح');render()
 }
 async function direct64open(m){
