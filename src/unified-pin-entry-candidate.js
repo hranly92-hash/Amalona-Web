@@ -1,5 +1,5 @@
 /* PIN-first entry candidate: no change to exchange data or institutional policy. */
-let pin65newDatabase=false,pin65stageOpen=false,pin65stageAt=0,pin65busy=false,pin65stageKey='';
+let pin65stageOpen=false,pin65stageAt=0,pin65busy=false,pin65stageKey='';
 function pin65key(){return access705storageKey('amalona.fresh.entry6565.pin')}
 function pin65read(){try{return JSON.parse(localStorage.getItem(pin65key())||'null')}catch{return null}}
 function pin65write(x){localStorage.setItem(pin65key(),JSON.stringify(x))}
@@ -9,14 +9,26 @@ function pin65eligible(){
 }
 const pin65originalStart=access701start;
 access701start=function(){
- // Only a genuinely new, empty database may be adopted. Never relabel an existing
- // institutional workspace or turn a stopped account into a local administrator.
- if(pin65newDatabase&&access705entry?.kind==='unclaimed'&&access701empty(db)&&!access701readCache().bound&&!access701readCache().grant){
-  access705entry=access705dir.adoptLocal(access705entry.id);
-  db.workspace705=access705marker();
+ const result=pin65originalStart();
+ // A new local workspace can inherit its creator's PIN hash, not cloud rights.
+ if(access705local()&&!access701cache.pin&&access701state()==='setup'){
+  const stage=pin65read();
+  if(stage&&typeof stage.hash==='string'&&typeof stage.salt==='string'){
+   const uid=access705entry.id;
+   access701saveCache({...access701cache,pin:{uid,salt:stage.salt,hash:stage.hash},attempts:0,retryAt:0});
+   localStorage.removeItem(pin65key());access701screen(true);
+  }
  }
- return pin65originalStart()
+ return result
 };
+async function pin65createLocal(){
+ if(!pin65eligible()||!pin65stageOpen||access705entry.kind!=='unclaimed'||cloud663user)throw Error('افتح إعدادات المساحة الجديدة أولًا');
+ if(!confirm('إنشاء مساحة محلية مستقلة؟ لن تُنقل إليها أي بيانات مؤسسية.'))return;
+ const stage=pin65read();if(!stage)throw Error('رمز الدخول غير محفوظ');
+ const e=access705dir.add('local',{});
+ localStorage.setItem('amalona.fresh.entry6565.pin.'+e.id,JSON.stringify(stage));
+ await access705switch(e.id);
+}
 const pin65originalResume=session694resume;
 session694resume=async function(...args){
  if(access705local()||pin65eligible()&&!pin65stageOpen)return;
@@ -79,6 +91,7 @@ access701screen=function(force=false){
   }else if(req667self){const p=document.createElement('p');p.textContent='طلبك بانتظار اعتماد الإدارة';host.append(p)}
   button('تحديث حالة الاعتماد',()=>hub668refresh(true));
  }else button('ربط البريد الإلكتروني — Google',()=>access705entry.kind==='enrollment'?access705google():access701login());
+ if(access705entry.kind==='unclaimed'&&!cloud663user)button('بدء العمل المستقل على هذا الجهاز',pin65createLocal);
  if(access705dir.read().entries.length>1)access705picker(host);
  button('قفل',()=>{pin65stageOpen=false;access701screen(true)})
 };
