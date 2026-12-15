@@ -17,7 +17,7 @@ async function main(){
  function send(db,sender,member,area,operation,direction,extra={},part='0'){
  const b=writeBatch(db),p=ref(db,member,area,operation);
  b.set(p,{protocol:4,direction,sender,member,area,parts:1,digest,createdAt:serverTimestamp(),...extra});
- b.set(doc(p,'chunks',part),{index:0,cipher:'synthetic-cipher'});return b.commit();
+ b.set(doc(p,'chunks',part),{index:0,content:'synthetic-test'});return b.commit();
  }
  function receipt(db,actor,operation,type,d=digest){return setDoc(doc(ref(db,'alice','a',operation),'receipts',type),{digest:d,actor,createdAt:serverTimestamp()})}
  // Delegate can submit before any initial dispatch or previous delivery.
@@ -37,7 +37,7 @@ async function main(){
  await assertFails(send(owner,'owner','alice','a','op2','toMember',{},'1'));
  await assertSucceeds(send(owner,'owner','alice','a','op2','toMember'));
  await assertSucceeds(getDoc(ref(alice,'alice','a','op2')));
- await assertFails(setDoc(doc(ref(owner),'chunks','1'),{index:1,cipher:'late'}));
+ await assertFails(setDoc(doc(ref(owner),'chunks','1'),{index:1,content:'late'}));
  await assertFails(receipt(alice,'alice','op1','merged'));
  await assertFails(receipt(owner,'owner','op2','received'));
  await assertFails(receipt(owner,'owner','op1','merged','b'.repeat(64)));
