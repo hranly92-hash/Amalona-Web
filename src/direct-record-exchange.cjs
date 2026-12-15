@@ -19,6 +19,15 @@ function directRecordExchange() {
   const exact = (v,keys) => plain(v) && Object.keys(v).length === keys.length && keys.every(k => Object.hasOwn(v,k));
   const fail = m => { throw Error(m); };
   const validRev = v => Number.isSafeInteger(v) && v >= 0 && v < Number.MAX_SAFE_INTEGER;
+  // A transfer is a change to an existing record from the authenticated source
+  // area, never a permission to read or overwrite a record in a destination area.
+  function validMove(b,area){
+    const f=b?.family;
+    return !!f && id(f.area) && f.area!==area && Array.isArray(b.requests) &&
+      b.requests.some(r=>r.fid===f.id && id(r.id) && r.kind==='move' && r.state==='approved' &&
+        r.area===area && r.before?.area===area && r.data?.area===f.area &&
+        typeof r.reason==='string' && r.reason.trim().length>0);
+  }
   function validateOperation(op, scope, validateBundle) {
     if (!exact(op,['protocol','operationId','sender','area','changes']) || op.protocol !== 4 || !id(op.operationId) || !id(op.sender) || !id(op.area) ||
         !Array.isArray(op.changes) || op.changes.length < 1 || op.changes.length > 100) fail('Invalid direct operation');
@@ -27,7 +36,7 @@ function directRecordExchange() {
     const seen = new Set();
     for (const ch of op.changes) {
       if (!exact(ch,['familyId','baseRevision','bundle']) || !id(ch.familyId) || !(ch.baseRevision===null || validRev(ch.baseRevision)) ||
-          seen.has(ch.familyId) || !plain(ch.bundle) || ch.bundle.family?.id !== ch.familyId || ch.bundle.family?.area !== op.area) fail('Invalid or out-of-area family change');
+          seen.has(ch.familyId) || !plain(ch.bundle) || ch.bundle.family?.id !== ch.familyId || (ch.bundle.family?.area !== op.area && !(ch.baseRevision!==0 && validMove(ch.bundle,op.area)))) fail('Invalid or out-of-area family change');
       seen.add(ch.familyId);
       if (encode(ch.bundle).length > 200000 || validateBundle(ch.bundle) !== true) fail('Invalid family bundle');
     }
@@ -49,6 +58,13 @@ function directRecordExchange() {
       const old = current.get(ch.familyId);
       if (old && (!validRev(old.revision) || old.revision === 0 || old.bundle?.family?.id !== ch.familyId)) fail('Invalid authoritative record');
       if (old && old.bundle.family.area !== op.area) { conflicts.push({familyId:ch.familyId,reason:'area-conflict'}); continue; }
+      if (ch.bundle.family.area!==op.area) {
+        if(!old || !validMove(ch.bundle,op.area)) {conflicts.push({familyId:ch.familyId,reason:'transfer-source-missing'});continue;}
+        const previousIds=new Set((old.bundle.requests||[]).map(r=>r.id));
+        if(!ch.bundle.requests.some(r=>!previousIds.has(r.id)&&r.fid===ch.familyId&&r.kind==='move'&&r.state==='approved'&&r.area===op.area&&r.before?.area===op.area&&r.data?.area===ch.bundle.family.area&&typeof r.reason==='string'&&r.reason.trim())) {
+          conflicts.push({familyId:ch.familyId,reason:'transfer-not-new'});continue;
+        }
+      }
       // A legacy delegate may have no verified baseline at all. Exact matches need
       // no write; any other change requires explicit administrator review.
       if (ch.baseRevision===null) {
@@ -80,6 +96,6 @@ function directRecordExchange() {
     }
     return out;
   }
-  return {validateOperation,planMerge,buildChanges};
+  return {validateOperation,planMerge,buildChanges,validMove};
 }
 module.exports = directRecordExchange();
