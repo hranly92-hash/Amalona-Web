@@ -38,11 +38,15 @@ for(const [oldKey,newKey] of [
 ])html=html.split(oldKey).join(newKey);
 // The new edition has a different client session and visible release identifier.
 html=html.replaceAll('amalona-cloud-pilot','amalona-fresh-cloud-v1').replaceAll('amalona.direct64.device','amalona.fresh.direct64.device').replaceAll('V6.5.63','V6.5.64');
+if(process.env.PIN_ENTRY_CANDIDATE==='1'){
+ const entry=fs.readFileSync('src/unified-pin-entry-candidate.js','utf8');
+ html=html.replace(marker,()=>entry+'\n'+marker).replaceAll('V6.5.64','V6.5.65').replaceAll('6.5.63','6.5.65');
+}
 fs.writeFileSync(path,html);
 for(const [file,changes] of [
  ['workspace-registry.js',[['amalona.workspaces.directory.v1','amalona.fresh.workspaces.directory.v1']]],
  ['browser.js',[['amalona-universal-journal-v1','amalona-fresh-journal-v1'],['amalona-universal-v1','amalona-fresh-db-v1']]],
- ['sw.js',[['amalona-universal-v6563-exchange-reconciliation','amalona-universal-v6564-fresh-start']]]
+ ['sw.js',[['amalona-universal-v6563-exchange-reconciliation',(process.env.PIN_ENTRY_CANDIDATE==='1'?'amalona-universal-v6565-pin-entry':'amalona-universal-v6564-fresh-start')]]]
 ]){
  const p='dist/'+file;if(!fs.existsSync(p))continue;
  let data=fs.readFileSync(p,'utf8');for(const [from,to] of changes){if(!data.includes(from))throw Error('Missing storage marker '+from);data=data.split(from).join(to)}fs.writeFileSync(p,data);

@@ -1,0 +1,87 @@
+const {chromium}=require('playwright'),assert=require('node:assert/strict'),http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const root=path.resolve('dist');
+const server=http.createServer((req,res)=>{
+ const p=path.resolve(root,decodeURIComponent(new URL(req.url,'http://localhost').pathname).replace(/^\/+/,'')||'index.html');
+ if(!p.startsWith(root+path.sep)||!fs.existsSync(p)||!fs.statSync(p).isFile()){res.writeHead(404);return res.end()}
+ res.writeHead(200,{'Content-Type':p.endsWith('.html')?'text/html; charset=utf-8':p.endsWith('.js')?'application/javascript':p.endsWith('.mjs')?'application/javascript':'application/octet-stream'});
+ if(p.endsWith('/index.html')){
+  let s=fs.readFileSync(p,'utf8');
+  const gate="if(!cloud663supported)return; // localhost smoke tests and standalone unsupported hosts remain separate from institutional deployment";
+  const enabled="const access705enabled=!!window.AmalonaNative?.workspaceId||";
+  assert.ok(s.includes(gate)&&s.includes(enabled));
+  s=s.replace(gate,'/* local test gate */').replace(enabled,'const access705enabled=true||');
+  return res.end(s)
+ }fs.createReadStream(p).pipe(res)
+});
+async function main(){
+ await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({headless:true});
+ try{
+ const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+ const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
+ const url='http://127.0.0.1:'+server.address().port;
+ await page.goto(url);await page.waitForSelector('#access701gate input[name=pin]');
+ assert.equal(await page.locator('#access701gate h2').textContent(),'أنشئ رمز الدخول');
+ assert.ok(!(await page.locator('#access701controls').innerText()).includes('Google'));
+ assert.equal(await page.evaluate(()=>document.querySelector('.layout').inert),true);
+ await page.locator('[name=pin]').fill('527194');await page.locator('[name=repeat]').fill('527195');await page.locator('#access701controls button[type=submit]').click();
+ await page.waitForFunction(()=>document.querySelector('#access701message')?.textContent.includes('مطابقته'));
+ await page.locator('[name=repeat]').fill('527194');await page.locator('#access701controls button[type=submit]').click();
+ await page.waitForFunction(()=>pin65stageOpen===true);
+ assert.equal(await page.locator('#access701gate h2').textContent(),'إعدادات الحساب');
+ assert.ok((await page.locator('#access701controls').innerText()).includes('Google'));
+ assert.ok(await page.evaluate(()=>document.querySelector('.layout').inert));
+ assert.ok(await page.evaluate(()=>{try{doAction('addFamily');return false}catch{return true}}));
+ await page.reload();await page.waitForSelector('#access701gate input[name=pin]');
+ assert.equal(await page.locator('#access701gate input[name=repeat]').count(),0);
+ await page.locator('[name=pin]').fill('527195');await page.locator('#access701controls button[type=submit]').click();
+ await page.waitForFunction(()=>document.querySelector('#access701message')?.textContent.includes('غير صحيح'));
+ await page.locator('[name=pin]').fill('527194');await page.locator('#access701controls button[type=submit]').click();
+ await page.waitForFunction(()=>pin65stageOpen);
+ await page.evaluate(()=>{
+  cloud663user={uid:'pin65-test-delegate',email:'synthetic@example.test',emailVerified:true};
+  hub668refresh=async()=>{};access701lastCheck=Date.now();
+  const t=Date.now();
+  access701record(cloud663user.uid,{role:'delegate',areaId:'synthetic-area',active:true,operationMode:'active',startsAt:{toMillis:()=>t-1000},endsAt:{toMillis:()=>t+86400000}});
+  access701screen(true)
+ });
+ assert.equal(await page.evaluate(()=>access701state()),'pin');
+ assert.equal(await page.evaluate(()=>access701cache.pin.uid),'pin65-test-delegate');
+ assert.equal(await page.evaluate(()=>pin65read()),null);
+ await page.locator('#access701gate input[name=pin]').fill('527194');
+ await page.locator('#access701gate button[type=submit]').click();
+ await page.waitForFunction(()=>access701state()==='onboard');
+ await page.evaluate(()=>{
+ const t=Date.now();access701record(cloud663user.uid,{role:'delegate',areaId:'synthetic-area',active:false,operationMode:'stopped',startsAt:{toMillis:()=>t-1000},endsAt:{toMillis:()=>t+86400000}});access701screen(true)
+ });
+ assert.equal(await page.evaluate(()=>access701state()),'stopped');
+ assert.equal(await page.evaluate(()=>pin65eligible()),false);
+ assert.equal(await page.locator('#access701gate input[name=pin]').count(),0);
+ assert.ok(await page.evaluate(()=>document.querySelector('.layout').inert));
+ // A separate new installation can work locally without any cloud login.
+ const localCtx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+ const lp=await localCtx.newPage();lp.on('dialog',d=>{if(d.type()==='confirm')d.accept()});lp.on('pageerror',e=>errors.push(e.message));
+ await lp.goto(url);await lp.waitForSelector('#access701gate input[name=pin]');
+ await lp.locator('[name=pin]').fill('482716');await lp.locator('[name=repeat]').fill('482716');await lp.locator('#access701controls button[type=submit]').click();
+ await lp.waitForFunction(()=>pin65stageOpen);
+ await lp.getByRole('button',{name:'بدء العمل المستقل على هذا الجهاز',exact:true}).click();
+
+ await lp.waitForFunction(()=>access705local()&&access701state()==='pin');
+ assert.equal(await lp.locator('#access701gate input[name=repeat]').count(),0);
+ await lp.locator('#access701gate input[name=pin]').fill('482716');await lp.locator('#access701gate button[type=submit]').click();
+ await lp.waitForFunction(()=>access701state()==='active');
+ await lp.evaluate(()=>{db.settings.name='Synthetic independent workspace';if(!persist())throw Error('save failed')});
+ await lp.evaluate(()=>AmalonaWeb.finishWrites());
+ await lp.reload();
+
+ await lp.waitForFunction(()=>access701state()==='pin');
+ await lp.locator('#access701gate input[name=pin]').fill('482716');await lp.locator('#access701gate button[type=submit]').click();
+ await lp.waitForFunction(()=>access701state()==='active');
+ assert.equal(await lp.evaluate(()=>db.settings.name),'Synthetic independent workspace');
+ assert.equal(await lp.evaluate(()=>AmalonaWeb.encrypted()),true);
+ assert.equal(await lp.locator('dialog[open]').count(),0);
+ await localCtx.close();
+ assert.deepEqual(errors,[]);
+ console.log('PIN FIRST: SETUP, RELOAD, WRONG PIN, VERIFIED BINDING, REVOKED ACCESS PASSED');
+ }finally{await browser.close();server.close()}
+}
+main().catch(e=>{console.error(e);process.exitCode=1;server.close()});
