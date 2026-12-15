@@ -26,9 +26,9 @@ function directAid({copy=structuredClone,scope,validateScope,mergeAid,validId}){
   for(const c of db.campaigns)if(!seen.has(c.id)){
    // Retain retired campaign history locally, but do not authorize new delivery.
    if(c.deliveries.some(x=>!x.baseline33))throw Error('Unsent aid in withdrawn campaign');
-   const retired=copy(c);retired.direct64Retired=true;target.campaigns.push(retired);
+   next.directExchange64??={};next.directExchange64.retiredAid??={};next.directExchange64.retiredAid[c.id]=copy(c);
   }
-  for(const s of target.stock)s.qty=target.campaigns.filter(c=>!c.direct64Retired&&c.stock===s.id).reduce((n,c)=>n+c.qty-c.deliveries.reduce((z,d)=>z+d.qty,0),0);
+  for(const s of target.stock)s.qty=target.campaigns.filter(c=>c.stock===s.id).reduce((n,c)=>n+c.qty-c.deliveries.reduce((z,d)=>z+d.qty,0),0);
   next.campaigns=target.campaigns;next.stock=target.stock;return next;
  }
  function apply(db,area,deltas){
