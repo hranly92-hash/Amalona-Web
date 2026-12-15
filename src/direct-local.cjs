@@ -60,7 +60,7 @@ function directLocal({copy=structuredClone,validId,validWorkspace,hash,validateB
   if(review.length&&!approved)return {next:d,conflicts:review};
   // The UI checks the full original database stamp before approval.
   const baseline=new Map(changes.map(x=>[x.familyId,x.current]));
-  const result=database.apply(next,p.area,changes,baseline,{id:p.id,sender:p.source,digest:'0'.repeat(64)});
+  const result=database.apply(next,p.area,changes,baseline,{id:p.id,sender:p.source,digest:await (async()=>{const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(digest));return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('')})()});
   next=result.next;
   if(p.deltas?.length)next=aid.apply(next,p.area,p.deltas).next;
   next.directExchange64??={};next.directExchange64.localReceipts??={};next.directExchange64.localReceipts[key]=digest;
