@@ -67,6 +67,37 @@ async function main(){
  await assertSucceeds(getDoc(doc(ref(alice,'alice','a','op3'),'receipts','merged')));
  await assertFails(getDoc(doc(ref(bob,'alice','a','op3'),'receipts','merged')));
 
+
+ // Full transport round trip using the actual Firebase SDK and the rules emulator.
+ // Separate authenticated clients and actual immutable chunk writes, not mock SDK.
+ const assert=require('node:assert/strict'),sdk=require('firebase/firestore');
+ const transport=require('../src/direct-record-transport.cjs')(require('node:crypto').webcrypto);
+ const core=require('../src/direct-record-exchange.cjs');
+ const ownRoot=doc(owner,'institution/governance'),memberRoot=doc(alice,'institution/governance');
+ const makeMeta=(direction,id)=>({operationId:id,direction,sender:direction==='toAdmin'?'alice':'owner',member:'alice',area:'a',recipient:direction==='toAdmin'?'owner':'alice'});
+ const initial={family:{id:'synthetic-family',name:'Initial',area:'a',number:1,active:true},tasks:{},requests:[]};
+ const down=makeMeta('toMember','real-snapshot');
+ const prepared=await transport.prepare(down,{protocol:4,kind:'snapshot',records:[{familyId:initial.family.id,revision:1,bundle:initial}]});
+ const guard=()=>{};
+ assert.equal(await transport.upload(sdk,owner,ownRoot,prepared,guard),'sent');
+ assert.equal(await transport.upload(sdk,owner,ownRoot,prepared,guard),'already-sent');
+ const loaded=await transport.open(await transport.fetchPrepared(sdk,memberRoot,down,guard),'alice');
+ assert.deepEqual(loaded.records[0].bundle,initial);
+ await assertFails(transport.fetchPrepared(sdk,doc(other,'institution/governance'),down,guard));
+ const up=makeMeta('toAdmin','real-update');
+ const update={protocol:4,operationId:up.operationId,sender:'alice',area:'a',changes:[{familyId:initial.family.id,baseRevision:1,bundle:{...initial,family:{...initial.family,name:'Updated'}}}]};
+ const envelope=await transport.prepare(up,update);
+ assert.equal(await transport.upload(sdk,alice,memberRoot,envelope,guard),'sent');
+ const incoming=await transport.open(await transport.fetchPrepared(sdk,ownRoot,up,guard),'owner');
+ const plan=core.planMerge(incoming,{uid:'alice',area:'a',active:true,exchange:true},new Map([[initial.family.id,loaded.records[0]]]),null,()=>true,()=>false);
+ assert.equal(plan.status,'ready');assert.equal(plan.writes[0].revision,2);
+ assert.equal(plan.writes[0].bundle.family.name,'Updated');
+ await assertSucceeds(receipt(owner,'owner',up.operationId,'claim',envelope.digest));
+ await assertSucceeds(receipt(owner,'owner',up.operationId,'merged',envelope.digest));
+ const confirmation=await getDoc(doc(ref(alice,'alice','a',up.operationId),'receipts','merged'));
+ assert.equal(confirmation.data().digest,envelope.digest);
+ assert.equal(await transport.upload(sdk,alice,memberRoot,envelope,guard),'already-sent');
+ console.log('ACTUAL FIREBASE SDK DIRECT EXCHANGE ROUND TRIP PASSED');
  console.log('DIRECT EXCHANGE RULES PASSED');
  }finally{await env.cleanup()}
 }
