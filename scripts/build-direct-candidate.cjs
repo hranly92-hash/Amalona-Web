@@ -11,6 +11,7 @@ const source=[
  factory('src/direct-record-exchange.cjs'),
  factory('src/direct-record-transport.cjs'),
  factory('src/direct-database-bridge.cjs'),
+ factory('src/direct-aid.cjs'),
  fs.readFileSync('src/direct-browser-candidate.js','utf8')
 ].join('\n');
 new vm.Script(source,{filename:'direct-browser-candidate.js'});
