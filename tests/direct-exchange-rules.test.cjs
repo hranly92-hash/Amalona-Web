@@ -19,7 +19,7 @@ async function main(){
  b.set(p,{protocol:4,direction,sender,member,area,parts:1,digest,createdAt:serverTimestamp(),...extra});
  b.set(doc(p,'chunks',part),{index:0,content:'synthetic-test'});return b.commit();
  }
- function receipt(db,actor,operation,type,d=digest){return setDoc(doc(ref(db,'alice','a',operation),'receipts',type),{digest:d,actor,createdAt:serverTimestamp()})}
+ function receipt(db,actor,operation,type,d=digest,device='device1'){return setDoc(doc(ref(db,'alice','a',operation),'receipts',type),{digest:d,actor,...(type==='received'?{}:{device}),createdAt:serverTimestamp()})}
  // Retired cloud handovers are read-only; no old pending cycle can create a new write.
  const legacy=(db,id)=>doc(db,'institution/governance/mailboxes','alice','areas','a','parcels',id);
  await env.withSecurityRulesDisabled(async c=>{await setDoc(legacy(c.firestore(),'old'),{kind:'return',dispatch:'oldbase',sender:'alice',protocol:3,parts:1,createdAt:Timestamp.fromMillis(now)})});
@@ -47,6 +47,12 @@ async function main(){
  await assertFails(receipt(alice,'alice','op1','merged'));
  await assertFails(receipt(owner,'owner','op2','received'));
  await assertFails(receipt(owner,'owner','op1','merged','b'.repeat(64)));
+ await assertFails(receipt(owner,'owner','op1','merged'));
+ await assertFails(receipt(alice,'alice','op1','claim'));
+ await assertSucceeds(receipt(owner,'owner','op1','claim'));
+ await assertFails(receipt(owner,'owner','op1','claim',digest,'device2'));
+ await assertFails(receipt(owner,'owner','op1','merged',digest,'device2'));
+ await assertFails(getDoc(doc(ref(alice),'receipts','claim')));
  await assertSucceeds(receipt(owner,'owner','op1','merged'));
  await assertFails(receipt(owner,'owner','op1','merged'));
  await assertSucceeds(receipt(alice,'alice','op2','received'));
