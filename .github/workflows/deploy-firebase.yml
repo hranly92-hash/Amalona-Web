@@ -21,7 +21,7 @@ jobs:
   verify:
     if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.AMALONA_AUTO_DEPLOY == 'true')
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -51,6 +51,12 @@ jobs:
       - run: bash scripts/build-firebase.sh
       - run: npx playwright install --with-deps chromium
       - run: node tests/browser-smoke.test.cjs && node tests/access-gate-browser.test.cjs && node tests/workspace-storage.test.cjs && node tests/workspace-ui.test.cjs
+      - run: node tests/direct-record-exchange.test.cjs && node tests/direct-record-transport.test.cjs && node tests/direct-database-bridge.test.cjs && node tests/direct-aid.test.cjs && node tests/direct-local.test.cjs && node tests/direct-work.test.cjs
+      - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.direct-exchange.test.json "node tests/direct-exchange-rules.test.cjs"
+      - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.fresh-start.test.json "node tests/fresh-start-rules.test.cjs"
+      - run: node scripts/build-direct-candidate.cjs
+      - run: node scripts/build-fresh-start.cjs
+      - run: FRESH_START=1 DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
   publish:
     needs: verify
     runs-on: ubuntu-latest

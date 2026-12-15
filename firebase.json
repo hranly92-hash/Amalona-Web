@@ -3,7 +3,9 @@
     "site": "amalona-3c58f",
     "public": "dist",
     "predeploy": [
-      "bash scripts/build-firebase.sh"
+      "bash scripts/build-firebase.sh",
+      "node scripts/build-direct-candidate.cjs",
+      "node scripts/build-fresh-start.cjs"
     ],
     "ignore": [
       "**/.*",

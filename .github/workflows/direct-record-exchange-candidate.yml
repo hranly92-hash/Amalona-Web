@@ -1,0 +1,77 @@
+name: Direct record exchange candidate
+on:
+  push:
+    branches: [feat/direct-record-exchange-6564]
+  pull_request:
+    paths:
+      - 'src/direct-record-exchange.cjs'
+      - 'src/direct-aid.cjs'
+      - 'src/direct-local.cjs'
+      - 'src/direct-work.cjs'
+      - 'tests/direct-work.test.cjs'
+      - 'tests/direct-local.test.cjs'
+      - 'tests/direct-aid.test.cjs'
+      - 'src/direct-browser-candidate.js'
+      - 'scripts/build-direct-candidate.cjs'
+      - 'tests/browser-smoke.test.cjs'
+      - 'src/direct-database-bridge.cjs'
+      - 'tests/direct-database-bridge.test.cjs'
+      - 'src/direct-record-transport.cjs'
+      - 'tests/direct-record-transport.test.cjs'
+      - 'tests/direct-record-exchange.test.cjs'
+      - '.github/workflows/direct-record-exchange-candidate.yml'
+      - 'firestore.direct-exchange.candidate.rules'
+      - 'tests/direct-exchange-rules.test.cjs'
+      - 'firebase.direct-exchange.test.json'
+      - 'firestore.fresh-start.rules'
+      - 'firebase.fresh-start.test.json'
+      - 'tests/fresh-start-rules.test.cjs'
+      - 'scripts/build-fresh-start.cjs'
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/direct-record-exchange.test.cjs && node tests/direct-record-transport.test.cjs && node tests/direct-database-bridge.test.cjs && node tests/direct-aid.test.cjs && node tests/direct-local.test.cjs && node tests/direct-work.test.cjs
+  rules:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-save --package-lock=false firebase@12.19.0 @firebase/rules-unit-testing@5.0.2 firebase-tools@15.39.0
+      - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.direct-exchange.test.json "node tests/direct-exchange-rules.test.cjs"
+
+      - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.fresh-start.test.json "node tests/fresh-start-rules.test.cjs"
+
+  browser-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash scripts/build-firebase.sh
+      - run: node scripts/build-direct-candidate.cjs
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
+      - run: node scripts/build-fresh-start.cjs
+      - run: FRESH_START=1 DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Amalona-fresh-start-web-candidate
+          path: dist/
+          if-no-files-found: error

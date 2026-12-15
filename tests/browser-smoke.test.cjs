@@ -14,7 +14,106 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.63'));
+ await page.waitForFunction(version=>document.querySelector('.appfoot')?.textContent.includes(version),process.env.FRESH_START==='1'?'V6.5.64':'V6.5.63');
+
+ if(process.env.DIRECT_EXCHANGE_CANDIDATE==='1'){
+  assert.deepEqual(await page.evaluate(()=>{
+   const d=blank();d.areas=[{id:'a',name:'Synthetic'}];d.families=[{id:'f',name:'Synthetic family',area:'a'}];d.staff=[{id:'s'}];
+   d.exchange32={dispatches:[{id:'old',state:'open'}],receipts:[{id:'r'}],field:{id:'old',area:'a',base:{f:'oldhash'},sent691:{id:'sent'}}};
+   d.cloud673outbox=[{id:'pending',encrypted:'synthetic'}];d.cloud673history=[{id:'previous'}];
+   const original=JSON.stringify(d),next=direct64migrationPlan(d),m=next.directExchange64;
+   return [JSON.stringify(d)===original,JSON.stringify(next.families)===JSON.stringify(d.families),JSON.stringify(next.staff)===JSON.stringify(d.staff),next.exchange32.dispatches.length,next.cloud673outbox.length,m.legacyArchive.outbox[0].id,m.legacyArchive.field.sent691.id,next.exchange32.field.sent691===undefined,direct64migrationPlan(next)===next,field689inbox.toString().includes('direct64menu')];
+  }),[true,true,true,0,0,'pending','sent',true,true,true]);
+
+  assert.deepEqual(await page.evaluate(async()=>{
+   const d=blank();d.areas=[{id:'a',name:'Synthetic'}];
+   const meta=direct64ensure(d);
+   const rows=await direct64revisions(d,'a');
+   const ui=document.createElement('div');ui.innerHTML=direct64UI();
+   return [typeof direct64Transport.upload,typeof direct64Core.planMerge,typeof direct64DB.receive,rows.length,meta.outbox.length,ui.querySelectorAll('[data-direct64action]').length]
+  }),['function','function','function',0,0,3]);
+  // Exercise the real app's validators, local data engine and encrypted file
+  // format together; fixtures contain no real institution data.
+  assert.deepEqual(await page.evaluate(async()=>{
+   const owner='ws-'+'a'.repeat(32),delegate='ws-'+'b'.repeat(32),d=blank();
+   d.areas=[{id:'a',name:'Synthetic A'},{id:'b',name:'Synthetic B'}];
+   d.families=[{id:'f',name:'Synthetic family',area:'a',number:1,count:2,active:true,history:[]}];
+   d.seq=1;d.stock=[{id:'s',name:'Synthetic stock',qty:10}];
+   d.campaigns=[{id:'c',name:'Synthetic aid',stock:'s',area:'',qty:10,deliveries:[],aid33:{quotas:{a:5,b:5},plans:{},type:''}}];
+   const p=await direct64Local.snapshot(d,owner,'a','test-snapshot');
+   const encrypted=await backup675seal(JSON.stringify(p),'synthetic-test-password-2026');
+   const packet=JSON.parse(await backup675open(encrypted,'synthetic-test-password-2026'));
+   let wrong=false;try{await backup675open(encrypted,'wrong-password-2026')}catch(e){wrong=true}
+   const local=await direct64Local.receive(blank(),packet,delegate);
+   const receivedQty=local.stock[0].qty;
+   local.families[0].name='Updated synthetic family';
+   const delta={campaign:'c',delivery:{id:'delivery1',fid:'f',area:'a',qty:2,original33:2,returned33:0,returns33:[],date:'2026-12-15',receiver:'Synthetic recipient'}};
+   const update={format:'amalona-local-direct-v2',kind:'update',source:delegate,target:owner,area:'a',id:'test-update',records:[{familyId:'f',baseHash:p.records[0].baseHash,bundle:x32bundle(local,'f')}],deltas:[delta]};
+   const merged=await direct64Local.merge(d,update,owner);
+   const replay=await direct64Local.merge(merged.next,update,owner);
+   const originalQty=d.stock[0].qty;
+   return [wrong,receivedQty,local.families.length,merged.next.families[0].name,merged.next.stock[0].qty,originalQty,replay.alreadyApplied,merged.next.campaigns[0].deliveries.length,p.aid.campaigns[0].aid33.quotas.b===undefined];
+  }),[true,5,1,'Updated synthetic family',8,10,true,1,true]);
+  assert.deepEqual(await page.evaluate(()=>{
+   const d=blank();d.families=[{id:'f',number:11,area:'a',name:'Edited after send'}];d.seq=11;
+   const h={submitted:[{familyId:'f',hash:'sent',number:11,area:'a'}]},result=[{familyId:'f',submittedHash:'sent',revision:2,hash:'h'.repeat(44),number:22,area:'a',compatible:true}];
+   direct64confirmRows(d,h,result);
+   const first=[d.families[0].name,d.families[0].number,d.seq,d.directExchange64.baseline.f.revision];
+   let rejected=false;try{direct64confirmRows(d,h,[{...result[0],submittedHash:'bad'}])}catch(e){rejected=true}
+   direct64confirmRows(d,h,[{...result[0],revision:1,number:33}]);
+   d.families.push({id:'other',number:33,area:'a'});
+   direct64confirmRows(d,h,[{...result[0],revision:3,number:33}]);
+   return [...first,rejected,d.families[0].number,d.directExchange64.baseline.f.needsRefresh];
+  }),['Edited after send',22,22,2,true,22,true]);
+  // Two independent synthetic local databases; real application exchange code,
+  // with an in-memory Firestore adapter. No production account or network writes.
+  assert.deepEqual(await page.evaluate(async()=>{
+   const saved={db,cloud663user,gov664record,gov664sdk,gov664db,mem665rows,mem665self,access701cache,access701state,access705local,gov664connect,direct64save,direct64flush,render,toast,screen:access701screen,confirm:window.confirm};
+   const docs=new Map(),root='institution/governance',get=key=>({exists:()=>docs.has(key),data:()=>clone(docs.get(key))});
+   const sdk={
+    doc:(base,...parts)=>[base,...parts].join('/'),
+    collection:(base,...parts)=>[base,...parts].join('/'),
+    serverTimestamp:()=>Date.now(),
+    getDocFromServer:async key=>get(key),
+    getDocsFromServer:async path=>({docs:[...docs].filter(([k])=>k.startsWith(path+'/')&&!k.slice(path.length+1).includes('/')).map(([k,v])=>({id:k.split('/').pop(),data:()=>clone(v)}))}),
+    writeBatch:()=>{const rows=[];return {set:(k,v)=>rows.push([k,v]),commit:async()=>{for(const [k,v] of rows)docs.set(k,clone(v))}}},
+    runTransaction:async (_db,fn)=>{const rows=[];const result=await fn({get:async k=>get(k),set:(k,v)=>rows.push([k,v])});for(const [k,v] of rows)docs.set(k,clone(v));return result}
+   };
+   try{
+    access701state=()=> 'active';access705local=()=>false;gov664connect=async()=>{gov664sdk=sdk;gov664db={};return root};
+    direct64save=(next,prior)=>{if(db!==prior)throw Error('changed database');db=next};direct64flush=async()=>{};
+    render=()=>{};toast=()=>{};access701screen=()=>{};window.confirm=()=>true;
+    const member={uid:'synthetic-delegate',areaId:'a',role:'delegate',active:true,operationMode:'active',permissions:{exchange:true},startsAt:{toMillis:()=>Date.now()-10000},endsAt:{toMillis:()=>Date.now()+1000000}};
+    gov664record={ownerUid:'synthetic-owner'};mem665rows=[member];
+    let administration=blank(),delegate=blank();
+    administration.areas=[{id:'a',name:'Synthetic A'}];administration.families=[{id:'f',number:1,name:'Initial',area:'a',active:true,count:2,history:[]}];administration.seq=1;
+    const asOwner=()=>{db=administration;cloud663user={uid:'synthetic-owner'};mem665self=null;access701cache={grant:{role:'owner'}}};
+    const asDelegate=()=>{db=delegate;cloud663user={uid:member.uid};mem665self=member;access701cache={grant:{role:'delegate',area:'a'}}};
+    const operations=direction=>[...docs].filter(([k,v])=>k.includes('/operations/')&&k.split('/').length===8&&v.direction===direction).map(([k,v])=>({operationId:k.split('/').pop(),direction,sender:v.sender,member:v.member,area:v.area,recipient:direction==='toMember'?member.uid:'owner'}));
+    asOwner();await direct64send(member);administration=db;
+    asDelegate();const inbound=operations('toMember');for(const m of inbound)await direct64open(m);
+    delegate=db;delegate.families[0].name='First update';
+    await direct64send(member);delegate=db;
+    const first=operations('toAdmin')[0];if(!first)throw Error('No update queued');
+    asOwner();await direct64open(first);administration=db;
+    asDelegate();await direct64status();delegate=db;
+    const baseline=delegate.directExchange64.baseline.f.revision;
+    delegate.families[0].name='Second update';
+    await direct64send(member);delegate=db;
+    const second=operations('toAdmin').find(x=>x.operationId!==first.operationId);if(!second)throw Error('Second update missing');
+    asOwner();await direct64open(second);administration=db;
+    await direct64open(second);administration=db;
+    asDelegate();await direct64status();delegate=db;
+    let denied=false;try{direct64scope({...second,area:'wrong'},member.uid,true)}catch(e){denied=true}
+    return [inbound.length,administration.families[0].name,administration.families.length,baseline,delegate.directExchange64.baseline.f.revision,delegate.directExchange64.history.filter(x=>x.status==='confirmed').length,denied];
+   }finally{
+    db=saved.db;cloud663user=saved.cloud663user;gov664record=saved.gov664record;gov664sdk=saved.gov664sdk;gov664db=saved.gov664db;mem665rows=saved.mem665rows;mem665self=saved.mem665self;access701cache=saved.access701cache;access701state=saved.access701state;access705local=saved.access705local;gov664connect=saved.gov664connect;direct64save=saved.direct64save;direct64flush=saved.direct64flush;render=saved.render;toast=saved.toast;access701screen=saved.screen;window.confirm=saved.confirm;
+   }
+  }),[3,'Second update',1,2,3,2,true]);
+
+
+
+ }
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
@@ -47,7 +146,7 @@ async function main(){
   {members:false,requests:true,admin:false,transfer:false},
   {members:true,requests:false,admin:false,transfer:true}
  ]);
- assert.equal(await page.evaluate(()=>field689inbox.toString().includes('inbox712retry')&&field689inbox.toString().includes('العدد غير متحقق منه')),true);
+ assert.equal(await page.evaluate(()=>(typeof direct64oldInbox==='function'?direct64oldInbox:field689inbox).toString().includes('inbox712retry')&&(typeof direct64oldInbox==='function'?direct64oldInbox:field689inbox).toString().includes('العدد غير متحقق منه')),true);
  assert.deepEqual(await page.evaluate(async()=>{
   const d=blank();d.areas=[{id:'a',name:'Test'}];d.exchange32={dispatches:[],receipts:[],field:null};d.cloud673outbox=[];
   const snapshot=blank();snapshot.year=d.year;snapshot.areas=[{id:'a',name:'Test'}];snapshot.work36=[];
@@ -146,22 +245,23 @@ async function main(){
  await page.evaluate(()=>window.AmalonaWeb.flush());
  await page.evaluate(async()=>{await window.u6offline()});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:60000});
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.63'));
+ await page.reload();await page.waitForFunction(version=>document.querySelector('.appfoot')?.textContent.includes(version),process.env.FRESH_START==='1'?'V6.5.64':'V6.5.63');
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
- await page.evaluate(async()=>{
+ const fresh=process.env.FRESH_START==='1',storageNames={db:fresh?'amalona-fresh-db-v1':'amalona-universal-v1',journal:fresh?'amalona-fresh-journal-v1':'amalona-universal-journal-v1'};
+ await page.evaluate(async names=>{
   await window.AmalonaWeb.enableEncryption('synthetic-local-password');
-  const dbOpen=await new Promise((resolve,reject)=>{const r=indexedDB.open('amalona-universal-v1',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+  const dbOpen=await new Promise((resolve,reject)=>{const r=indexedDB.open(names.db,1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
   try{
    const stored=await new Promise((resolve,reject)=>{const r=dbOpen.transaction('state','readonly').objectStore('state').get('database');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
    if(!stored.startsWith('AMALONA-LOCAL-V1:')||stored.includes('Synthetic persistence test'))throw Error('plaintext found in database');
   }finally{dbOpen.close()}
   db.settings.name='Synthetic encrypted update';
   if(!persist())throw Error('encrypted save failed');
-  const journal=localStorage.getItem('amalona-universal-journal-v1');
+  const journal=localStorage.getItem(names.journal);
   if(!journal?.startsWith('AMALONA-LOCAL-V1:')||journal.includes('Synthetic encrypted update'))throw Error('plaintext found in journal');
- });
- await page.waitForFunction(()=>localStorage.getItem('amalona-universal-journal-v1')===null);
+ },storageNames);
+ await page.waitForFunction(key=>localStorage.getItem(key)===null,storageNames.journal);
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  await ctx.setOffline(true);
  await page.reload();

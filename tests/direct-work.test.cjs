@@ -1,0 +1,16 @@
+'use strict';
+const assert=require('node:assert/strict');
+const copy=structuredClone;
+const task={id:'t',area:'a',title:'Synthetic',staff:'',priority:'عادية',due:'',note:'',created:'date',state:'جديدة',progress:'',events:[]};
+const completed={...task,state:'مكتملة',progress:'done',events:[{id:'e',state:'مكتملة',note:'done'}]};
+const api=require('../src/direct-work.cjs')({copy,scope:(d,a)=>copy(d.work36.filter(t=>t.area===a)),validate:(t,a)=>!!t.id&&t.area===a&&Array.isArray(t.events),history:(a,b)=>b.events.length>=a.events.length&&JSON.stringify(b.events.slice(b.events.length-a.events.length))===JSON.stringify(a.events)&&b.events[0]?.state===b.state&&b.events[0]?.note===b.progress});
+const d={work36:[task,{...task,id:'other',area:'b'}]};
+let next=api.apply(d,'a',[completed]);assert.equal(next.work36[0].state,'مكتملة');assert.equal(d.work36[0].state,'جديدة');
+assert.deepEqual(api.apply(next,'a',[completed]),next);
+assert.throws(()=>api.apply(d,'a',[{...completed,title:'Altered'}]));
+assert.throws(()=>api.apply(d,'a',[{...completed,id:'other'}]));
+assert.throws(()=>api.apply(next,'a',[task]));
+assert.equal(api.receive(next,'a',[task]).work36.find(t=>t.id==='t').state,'مكتملة');
+assert.equal(api.receive(d,'a',[completed]).work36.find(t=>t.id==='t').state,'مكتملة');
+assert.equal(api.receive(next,'a',[]).work36.find(t=>t.id==='t').state,'مكتملة');
+console.log('Direct work checks passed');
