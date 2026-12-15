@@ -248,19 +248,20 @@ async function main(){
  await page.reload();await page.waitForFunction(version=>document.querySelector('.appfoot')?.textContent.includes(version),process.env.FRESH_START==='1'?'V6.5.64':'V6.5.63');
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
- await page.evaluate(async()=>{
+ const fresh=process.env.FRESH_START==='1',storageNames={db:fresh?'amalona-fresh-db-v1':'amalona-universal-v1',journal:fresh?'amalona-fresh-journal-v1':'amalona-universal-journal-v1'};
+ await page.evaluate(async names=>{
   await window.AmalonaWeb.enableEncryption('synthetic-local-password');
-  const dbOpen=await new Promise((resolve,reject)=>{const r=indexedDB.open('amalona-universal-v1',1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+  const dbOpen=await new Promise((resolve,reject)=>{const r=indexedDB.open(names.db,1);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
   try{
    const stored=await new Promise((resolve,reject)=>{const r=dbOpen.transaction('state','readonly').objectStore('state').get('database');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
    if(!stored.startsWith('AMALONA-LOCAL-V1:')||stored.includes('Synthetic persistence test'))throw Error('plaintext found in database');
   }finally{dbOpen.close()}
   db.settings.name='Synthetic encrypted update';
   if(!persist())throw Error('encrypted save failed');
-  const journal=localStorage.getItem('amalona-universal-journal-v1');
+  const journal=localStorage.getItem(names.journal);
   if(!journal?.startsWith('AMALONA-LOCAL-V1:')||journal.includes('Synthetic encrypted update'))throw Error('plaintext found in journal');
- });
- await page.waitForFunction(()=>localStorage.getItem('amalona-universal-journal-v1')===null);
+ },storageNames);
+ await page.waitForFunction(key=>localStorage.getItem(key)===null,storageNames.journal);
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
  await ctx.setOffline(true);
  await page.reload();
