@@ -59,8 +59,10 @@ async function direct64send(t){
   for(const b of direct64DB.snapshot(next,m.area)){
    const id=b.family.id,hash=await direct64Hash(b),base=state.baseline[id];
    if(base?.hash===hash)continue;
-   if(!base&&Object.hasOwn(next.exchange32?.field?.base||{},id))throw Error('استقبل أحدث بيانات الحارة مرة واحدة لتثبيت مراجعة هذا السجل؛ لا يلزم أصل تسليم');
-   changes.push({familyId:id,baseRevision:base?.revision||0,bundle:b})
+   // Existing legacy records without a verified direct baseline are submitted
+   // for administrator review, not blocked by the old delivery record.
+   const fresh=!base&&b.requests.some(r=>r.kind==='new'&&r.area===m.area&&r.state==='approved')&&!Object.hasOwn(next.exchange32?.field?.base||{},id);
+   changes.push({familyId:id,baseRevision:base?base.revision:(fresh?0:null),bundle:b})
   }
   if(!changes.length){toast('لا توجد تعديلات جديدة للإرسال');return true}
   if(changes.length>100)throw Error('تحتاج التحديثات إلى تقسيم آمن؛ لم تُحذف أو تُرسل جزئيًا');
@@ -108,14 +110,20 @@ async function direct64snapshotReceive(payload,m,digest){
   if(!x32id(id)||seen.has(id)||b?.family?.id!==id||b.family.area!==m.area||!Number.isSafeInteger(row.revision)||row.revision<1)throw Error('مراجعة سجل غير صالحة');
   seen.add(id);x32checkBundle(b,next);
   const h=await direct64Hash(b),old=next.families.find(f=>f.id===id),base=state.baseline[id];
-  if(base&&(row.revision<base.revision||row.revision===base.revision&&base.hash!==h))throw Error('وصلت مراجعة أقدم أو متعارضة');
+  if(base&&Number.isSafeInteger(base.revision)&&(row.revision<base.revision||row.revision===base.revision&&base.hash!==h))throw Error('وصلت مراجعة أقدم أو متعارضة');
   if(old){
    const current=x32bundle(next,id),currentHash=await direct64Hash(current);
    if(currentHash===h){baseline.set(id,current)}
    else if(base?.hash===currentHash){baseline.set(id,current)}
    else if(base?.hash===h||!base&&next.exchange32?.field?.base?.[id]===await x32hash(b)){
     state.baseline[id]={revision:row.revision,hash:h};preserved.push(id);continue
-   }else throw Error('توجد تعديلات محلية متعارضة؛ لم تُستبدل بياناتك');
+   }else{
+    // Preserve local edits and keep the verified old baseline, or mark unknown
+    // legacy records for explicit review. Never rebase conflicting local edits
+    // automatically onto a newer administration record.
+    if(!base)state.baseline[id]={revision:null,hash:null};
+    preserved.push(id);continue
+   }
   }
   state.baseline[id]={revision:row.revision,hash:h};incoming.push(b)
  }
@@ -130,18 +138,34 @@ async function direct64snapshotReceive(payload,m,digest){
  access701installing=true;try{direct64save(result,prior)}finally{access701installing=false}
  await direct64flush();await direct64ack(m,digest);access701screen(true);toast('تم حفظ بيانات الحارة'+(preserved.length?' مع الحفاظ على تعديلاتك المحلية':''))
 }
-async function direct64merge(payload,m,digest){
+async function direct64merge(payload,m,digest,review=null){
  const prior=db,stamp=JSON.stringify(prior),next=clone(prior),state=direct64ensure(next),key=m.sender+':'+m.operationId;
  if(state.receipts[key]){if(state.receipts[key].digest!==digest)throw Error('تعارض معرف العملية');await direct64ack(m,digest);return}
  if(payload?.operationId!==m.operationId||payload.sender!==m.sender||payload.area!==m.area)throw Error('هوية التحديث غير مطابقة');
  const rows=await direct64revisions(next,m.area),current=new Map(rows.map(x=>[x.familyId,x]));
  // Include other areas for cross-area ID collision and duplicate detection, without sending them.
  for(const f of next.families)if(f.area!==m.area)current.set(f.id,{familyId:f.id,revision:1,bundle:x32bundle(next,f.id)});
- const op=direct64Core.planMerge(payload,{uid:m.sender,area:m.area,active:true,exchange:true},current,null,b=>!!x32checkBundle(b,next),(w,map)=>{
+ const scope={uid:m.sender,area:m.area,active:true,exchange:true};
+ direct64Core.validateOperation(payload,scope,b=>!!x32checkBundle(b,next));
+ const unknown=payload.changes.filter(ch=>ch.baseRevision===null&&(!current.has(ch.familyId)||JSON.stringify(x32canon(current.get(ch.familyId).bundle))!==JSON.stringify(x32canon(ch.bundle))));
+ if(unknown.length&&!review){
+  const differences=unknown.map(ch=>{
+   const old=current.get(ch.familyId)?.bundle;
+   return '<details style="margin:10px 0"><summary>'+esc(ch.bundle.family.name)+' — '+(old?'سجل موجود يحتاج مقارنة':'سجل غير موجود في الإدارة')+'</summary>'+
+    '<p>بيانات الإدارة</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(old?JSON.stringify(old,null,2):'لا يوجد سجل مطابق')+'</pre>'+
+    '<p>بيانات المندوب</p><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(JSON.stringify(ch.bundle,null,2))+'</pre></details>'
+  }).join('');
+  modal('مراجعة تحديثات سابقة','<p>لا يلزم أصل تسليم. راجع الاختلافات التالية قبل السماح بالدمج. لا يتم حذف أي سجل بسبب غيابه.</p>'+differences,async()=>{
+   await direct64merge(payload,m,digest,{stamp,ids:unknown.map(x=>x.familyId)});return true
+  },'اعتماد البيانات المراجعة');return
+ }
+ if(review&&(review.stamp!==stamp||unknown.length!==review.ids.length||unknown.some(x=>!review.ids.includes(x.familyId))))throw Error('تغيرت البيانات بعد المراجعة؛ افتح التحديث مرة أخرى');
+ const checked={...payload,changes:payload.changes.map(ch=>ch.baseRevision===null&&review?.ids.includes(ch.familyId)?{...ch,baseRevision:current.get(ch.familyId)?.revision||0}:ch)};
+ const op=direct64Core.planMerge(checked,scope,current,null,b=>!!x32checkBundle(b,next),(w,map)=>{
  const f=w.bundle.family;return [...map.values()].some(x=>x.familyId!==w.familyId&&((f.doc&&norm(f.doc)===norm(x.bundle.family.doc))||(f.phone&&norm(f.phone)===norm(x.bundle.family.phone)&&norm(f.name)===norm(x.bundle.family.name))))
  });
  if(op.status!=='ready')throw Error('توجد '+op.conflicts.length+' تعارضات في السجلات؛ لم يتم استبدال بيانات الإدارة');
- if(!confirm('دمج '+op.writes.length+' سجلًا في بيانات الحارة؟'))return;
+ if(!review&&!confirm('دمج '+op.writes.length+' سجلًا في بيانات الحارة؟'))return;
  const base=new Map(op.writes.map(w=>[w.familyId,current.get(w.familyId)?.bundle||null]));
  const applied=direct64DB.apply(next,m.area,op.writes,base,{id:m.operationId,sender:m.sender,digest});
  await direct64revisions(applied.next,m.area);
@@ -171,7 +195,7 @@ function direct64retire(){
  if(access705local()||access701state()!=='active')return;
  const prior=db;if(prior.directExchange64?.legacyRetired)return;
  const next=clone(prior),m=direct64ensure(next),old=x32meta(next);
- m.legacyArchive={date:now(),dispatches:clone(old.dispatches||[]),receipts:clone(old.receipts||[]),outbox:clone(next.cloud673outbox||[]),history:clone(next.cloud673history||[])};
+ m.legacyArchive={date:now(),dispatches:clone(old.dispatches||[]),receipts:clone(old.receipts||[]),outbox:clone(next.cloud673outbox||[]),history:clone(next.cloud673history||[]),field:old.field?clone(old.field):null};
  old.dispatches=[];old.receipts=[];next.cloud673outbox=[];next.cloud673history=[];
  if(old.field){old.field.direct64=true;delete old.field.sent691;}
  m.legacyRetired=true;direct64save(next,prior)
