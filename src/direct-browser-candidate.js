@@ -191,14 +191,18 @@ async function direct64inbox(t){
  }))
 }
 function direct64run(fn){return access701handle(async()=>{if(direct64busy)throw Error('توجد عملية جارية');direct64busy=true;try{await fn()}finally{direct64busy=false}})}
-function direct64retire(){
- if(access705local()||access701state()!=='active')return;
- const prior=db;if(prior.directExchange64?.legacyRetired)return;
+function direct64migrationPlan(prior){
+ if(prior.directExchange64?.legacyRetired)return prior;
  const next=clone(prior),m=direct64ensure(next),old=x32meta(next);
  m.legacyArchive={date:now(),dispatches:clone(old.dispatches||[]),receipts:clone(old.receipts||[]),outbox:clone(next.cloud673outbox||[]),history:clone(next.cloud673history||[]),field:old.field?clone(old.field):null};
  old.dispatches=[];old.receipts=[];next.cloud673outbox=[];next.cloud673history=[];
  if(old.field){old.field.direct64=true;delete old.field.sent691;}
- m.legacyRetired=true;direct64save(next,prior)
+ m.legacyRetired=true;return next
+}
+function direct64retire(){
+ if(access705local()||access701state()!=='active')return;
+ const prior=db,next=direct64migrationPlan(prior);
+ if(next!==prior)direct64save(next,prior)
 }
 async function direct64menu(kind){
  if(!navigator.onLine)throw Error('اتصل بالإنترنت؛ بياناتك محفوظة محليًا');
