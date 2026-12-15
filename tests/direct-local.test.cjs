@@ -1,0 +1,32 @@
+'use strict';
+const assert=require('node:assert/strict'),crypto=require('node:crypto');
+const copy=structuredClone,core=require('../src/direct-record-exchange.cjs');
+const hash=async x=>crypto.createHash('sha256').update(JSON.stringify(x)).digest('hex');
+const validId=s=>typeof s==='string'&&/^[a-zA-Z0-9_-]+$/.test(s),validWorkspace=s=>typeof s==='string'&&/^ws-[a-f0-9]{32}$/.test(s);
+const owner='ws-'+'a'.repeat(32),delegate='ws-'+'b'.repeat(32);
+const blank=()=>({year:2026,seq:0,areas:[],families:[],staff:[],campaigns:[],stock:[],logs:[],requests:[],cycles:{2026:{tasks:{}}}});
+const d=blank();d.areas=[{id:'a',name:'A'},{id:'b',name:'B'}];d.families=[{id:'f',name:'Family',area:'a',number:1,active:true}];d.seq=1;
+const bundle=(d,id)=>{const f=d.families.find(x=>x.id===id);return f?{family:copy(f),tasks:{},requests:copy(d.requests.filter(r=>r.fid===id))}:null};
+const validateBundle=(b,d)=>!!b.family?.name&&d.areas.some(a=>a.id===b.family.area)&&Array.isArray(b.requests);
+const database=require('../src/direct-database-bridge.cjs')({bundle,validate:validateBundle,copy,allowMove:core.validMove});
+const aid={scope:()=>({campaigns:[],stock:[]}),receive:d=>d,apply:d=>({next:d})};
+const api=require('../src/direct-local.cjs')({copy,validId,validWorkspace,hash,validateBundle,core,database,aid});
+async function main(){
+ const snap=await api.snapshot(d,owner,'a','s1');
+ let field=await api.receive(blank(),snap,delegate);
+ assert.equal(field.families.length,1);assert.equal(field.exchange32.field.local705,owner);
+ assert.equal(await api.receive(field,snap,delegate),field);
+ field.families[0].name='Changed';
+ const p={format:'amalona-local-direct-v2',kind:'update',source:delegate,target:owner,area:'a',id:'u1',records:[{familyId:'f',baseHash:snap.records[0].baseHash,bundle:bundle(field,'f')}],deltas:[]};
+ let m=await api.merge(d,p,owner);assert.equal(m.next.families[0].name,'Changed');assert.equal(d.families[0].name,'Family');
+ assert.equal((await api.merge(m.next,p,owner)).alreadyApplied,true);
+ await assert.rejects(api.merge(d,p,delegate));
+ const conflict=copy(d);conflict.families[0].name='Owner change';
+ m=await api.merge(conflict,p,owner);assert.equal(m.conflicts.length,1);assert.equal(m.next,conflict);
+ m=await api.merge(conflict,p,owner,true);assert.equal(m.next.families[0].name,'Changed');
+ const again=await api.snapshot(d,owner,'a','s2');
+ field=await api.receive(field,again,delegate);assert.equal(field.families[0].name,'Changed');
+ await assert.rejects(api.receive(field,{...again,id:'s3',source:'ws-'+'c'.repeat(32)},delegate));
+ console.log('Local direct exchange checks passed');
+}
+main().catch(e=>{console.error(e);process.exitCode=1});
