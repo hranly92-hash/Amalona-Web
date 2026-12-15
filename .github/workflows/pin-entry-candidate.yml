@@ -20,6 +20,7 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
       - run: FRESH_START=1 DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
+      - run: node tests/pin-entry-browser.test.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: PIN-first-entry-candidate
