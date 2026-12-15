@@ -69,7 +69,7 @@ jobs:
       - run: npx playwright install --with-deps chromium
       - run: DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
       - run: node scripts/build-fresh-start.cjs
-      - run: DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
+      - run: FRESH_START=1 DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
       - uses: actions/upload-artifact@v4
         with:
           name: Amalona-fresh-start-web-candidate
