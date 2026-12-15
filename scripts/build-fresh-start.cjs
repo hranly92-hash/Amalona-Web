@@ -28,5 +28,22 @@ gov664refresh=async function(){
 };
 `;
 html=html.replace(marker,()=>bootstrap+'\n'+marker);
+// An existing installation must not accidentally load its previous local data.
+for(const [oldKey,newKey] of [
+ ['amalona.access701.v1','amalona.fresh.access701.v1'],
+ ['amalona.notice695.seen','amalona.fresh.notice695.seen'],
+ ['amalona_field_preferences_','amalona_fresh_field_preferences_'],
+ ['amalona_free_preview_v5','amalona_fresh_preview_v1'],
+ ['amalona-exchange-keys-v1','amalona-fresh-exchange-keys-v1']
+])html=html.split(oldKey).join(newKey);
 fs.writeFileSync(path,html);
+for(const [file,changes] of [
+ ['workspace-registry.js',[['amalona.workspaces.directory.v1','amalona.fresh.workspaces.directory.v1']]],
+ ['browser.js',[['amalona-universal-journal-v1','amalona-fresh-journal-v1'],['amalona-universal-v1','amalona-fresh-db-v1']]],
+ ['sw.js',[['amalona-universal-v6563-exchange-reconciliation','amalona-universal-v6564-fresh-start']]]
+]){
+ const p='dist/'+file;if(!fs.existsSync(p))continue;
+ let data=fs.readFileSync(p,'utf8');for(const [from,to] of changes){if(!data.includes(from))throw Error('Missing storage marker '+from);data=data.split(from).join(to)}fs.writeFileSync(p,data);
+}
+
 console.log('Fresh institution build assembled; separate cloud namespace, no migration of prior institution data.');
