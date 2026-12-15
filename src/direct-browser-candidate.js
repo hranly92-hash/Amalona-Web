@@ -3,7 +3,8 @@
  * Requires independently tested production rules, verified account-based routing,
  * and verified multi-device ownership/legacy migration before release. */
 const direct64Core=directRecordExchange(),direct64Transport=directTransport(),direct64DB=directDatabase({
- bundle:x32bundle,validate:(b,d)=>!!x32checkBundle(b,d),copy:clone,normalize:norm,now
+ bundle:x32bundle,validate:(b,d)=>!!x32checkBundle(b,d),copy:clone,normalize:norm,now,
+ allowMove:(b,area,current)=>direct64Core.validMove(b,area)&&b.requests.some(r=>!current.requests.some(x=>x.id===r.id)&&r.kind==='move'&&r.state==='approved'&&r.area===area&&r.before?.area===area&&r.data?.area===b.family.area&&r.reason?.trim())
 });
 let direct64busy=false;
 function direct64state(d){
@@ -56,12 +57,13 @@ async function direct64send(t){
  let prepared;
  if(owner){
   const records=await direct64revisions(next,m.area);
-  prepared=await direct64Transport.prepareBatches(records,100,makeMeta,(_meta,group)=>({protocol:4,kind:'snapshot',year:next.year,area:m.area,areaName:areaName(m.area),years:Object.keys(next.cycles),records:group}));
+  prepared=await direct64Transport.prepareBatches(records,100,makeMeta,(_meta,group)=>({protocol:4,kind:'snapshot',year:next.year,area:m.area,areaName:areaName(m.area),areas:next.areas.map(a=>({id:a.id,name:a.name})),years:Object.keys(next.cycles),records:group}));
  }else{
-  if(next.families.some(f=>f.area!==m.area))throw Error('توجد حركة نقل بين الحارات تحتاج معالجة؛ لم تُستبعد سجلاتك');
+  const moved=next.families.filter(f=>f.area!==m.area);
+  if(moved.some(f=>!direct64Core.validMove(x32bundle(next,f.id),m.area)||!state.baseline[f.id]&&!Object.hasOwn(next.exchange32?.field?.base||{},f.id)))throw Error('توجد حركة خارج نطاق الحارة تحتاج مراجعة؛ لم تُستبعد سجلاتك');
   if(a33deltas(next).length||a36tasks(next).some(t=>!a36open(t)))throw Error('توجد بيانات صرف أو تكليفات محلية تحتاج مسار ترحيل؛ لم تُحذف');
   const changes=[];
-  for(const b of direct64DB.snapshot(next,m.area)){
+  for(const b of next.families.map(f=>x32bundle(next,f.id))){
    const id=b.family.id,hash=await direct64Hash(b),base=state.baseline[id];
    if(base?.hash===hash)continue;
    const fresh=!base&&b.requests.some(r=>r.kind==='new'&&r.area===m.area&&r.state==='approved')&&!Object.hasOwn(next.exchange32?.field?.base||{},id);
@@ -139,6 +141,10 @@ async function direct64snapshotReceive(payload,m,digest){
  const prior=db,stamp=JSON.stringify(prior),next=clone(prior),state=direct64ensure(next);
  if(state.received[m.operationId]){if(state.received[m.operationId]!==digest)throw Error('تعارض العملية');await direct64ack(m,digest);return}
  if(!next.exchange32?.field&&!access701empty(next))throw Error('مساحة العمل ليست فارغة');
+ if(payload.areas!==undefined){
+  if(!Array.isArray(payload.areas)||payload.areas.length>5000||payload.areas.some(a=>!x32id(a?.id)||typeof a.name!=='string'||!a.name.trim()||a.name.length>300)||new Set(payload.areas.map(a=>a.id)).size!==payload.areas.length)throw Error('قائمة الحارات غير صالحة');
+  for(const a of payload.areas){if(!next.areas.some(x=>x.id===a.id))next.areas.push({id:a.id,name:a.name})}
+ }
  if(!next.areas.some(x=>x.id===m.area))next.areas.push({id:m.area,name:payload.areaName});
  for(const y of payload.years)next.cycles[y]??={year:Number(y),started:today(),tasks:{}};
  next.year=payload.year;
@@ -170,7 +176,9 @@ async function direct64snapshotReceive(payload,m,digest){
  const result=plan.next,state2=direct64ensure(result);
  const field=x32meta(result).field??{id:'direct64-'+m.area,area:m.area,base:{},created:now(),exported:false};
  if(field.area!==m.area)throw Error('الحارة غير مطابقة');
- x32meta(result).field=field;field.direct64=true;state2.received[m.operationId]=digest;
+ x32meta(result).field=field;field.direct64=true;
+ field.base??={};for(const row of payload.records){if(state2.baseline[row.familyId]?.revision===row.revision)field.base[row.familyId]=await x32hash(row.bundle)}
+ state2.received[m.operationId]=digest;
  direct64scope(m,cloud663user?.uid,false);
  if(db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت البيانات أثناء الاستقبال');
  access701installing=true;try{direct64save(result,prior)}finally{access701installing=false}
@@ -206,7 +214,7 @@ async function direct64merge(payload,m,digest,review=null){
  if(!review&&!confirm('دمج '+op.writes.length+' سجلًا في بيانات الحارة؟'))return;
  const base=new Map(op.writes.map(w=>[w.familyId,current.get(w.familyId)?.bundle||null]));
  const applied=direct64DB.apply(next,m.area,op.writes,base,{id:m.operationId,sender:m.sender,digest});
- await direct64revisions(applied.next,m.area);
+ for(const area of new Set([m.area,...op.writes.map(w=>w.bundle.family.area)]))await direct64revisions(applied.next,area);
  direct64scope(m,cloud663user?.uid,false);
  if(db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت البيانات أثناء الدمج');
  // Local database is authoritative for this candidate. Claim the operation on
