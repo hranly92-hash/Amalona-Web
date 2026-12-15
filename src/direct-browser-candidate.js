@@ -44,14 +44,19 @@ function direct64metaFor(t,direction,who){
  return {operationId:crypto.randomUUID(),direction,sender:who,member:t.uid,area:t.areaId,recipient:direction==='toMember'?t.uid:'owner'}
 }
 async function direct64send(t){
- const who=cloud663user?.uid,owner=mem665owner();const m=direct64metaFor(t,owner?'toMember':'toAdmin',who);
+ const who=cloud663user?.uid,owner=mem665owner(),direction=owner?'toMember':'toAdmin';
+ const makeMeta=()=>direct64metaFor(t,direction,who),m=makeMeta();
  direct64scope(m,who,true);
  const prior=db,stamp=JSON.stringify(prior),next=clone(prior),state=direct64ensure(next);
- let payload;
+ const pending=state.outbox.filter(p=>p.meta.sender===who&&p.meta.member===m.member&&p.meta.area===m.area&&p.meta.direction===direction);
+ if(pending.length){
+  for(const p of pending)await direct64retry(p);
+  toast('تم استئناف الإرسال المعلق. أرسل التعديلات الجديدة عند الحاجة');return true
+ }
+ let prepared;
  if(owner){
   const records=await direct64revisions(next,m.area);
-  if(records.length>1000)throw Error('تحتاج هذه الحارة إلى إرسال مجزأ؛ لم تُرسل البيانات');
-  payload={protocol:4,kind:'snapshot',year:next.year,area:m.area,areaName:areaName(m.area),years:Object.keys(next.cycles),records};
+  prepared=await direct64Transport.prepareBatches(records,100,makeMeta,(_meta,group)=>({protocol:4,kind:'snapshot',year:next.year,area:m.area,areaName:areaName(m.area),years:Object.keys(next.cycles),records:group}));
  }else{
   if(next.families.some(f=>f.area!==m.area))throw Error('توجد حركة نقل بين الحارات تحتاج معالجة؛ لم تُستبعد سجلاتك');
   if(a33deltas(next).length||a36tasks(next).some(t=>!a36open(t)))throw Error('توجد بيانات صرف أو تكليفات محلية تحتاج مسار ترحيل؛ لم تُحذف');
@@ -59,21 +64,24 @@ async function direct64send(t){
   for(const b of direct64DB.snapshot(next,m.area)){
    const id=b.family.id,hash=await direct64Hash(b),base=state.baseline[id];
    if(base?.hash===hash)continue;
-   // Existing legacy records without a verified direct baseline are submitted
-   // for administrator review, not blocked by the old delivery record.
    const fresh=!base&&b.requests.some(r=>r.kind==='new'&&r.area===m.area&&r.state==='approved')&&!Object.hasOwn(next.exchange32?.field?.base||{},id);
    changes.push({familyId:id,baseRevision:base?base.revision:(fresh?0:null),bundle:b})
   }
   if(!changes.length){toast('لا توجد تعديلات جديدة للإرسال');return true}
-  if(changes.length>100)throw Error('تحتاج التحديثات إلى تقسيم آمن؛ لم تُحذف أو تُرسل جزئيًا');
-  payload={protocol:4,operationId:m.operationId,sender:who,area:m.area,changes};
-  direct64Core.validateOperation(payload,{uid:who,area:m.area,active:true,exchange:true},b=>!!x32checkBundle(b,next))
+  prepared=await direct64Transport.prepareBatches(changes,100,makeMeta,(meta,group)=>{
+   const payload={protocol:4,operationId:meta.operationId,sender:who,area:m.area,changes:group};
+   direct64Core.validateOperation(payload,{uid:who,area:m.area,active:true,exchange:true},b=>!!x32checkBundle(b,next));return payload
+  })
  }
- const prepared=await direct64Transport.prepare(m,payload);
  direct64scope(m,who,true);
  if(db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت البيانات أثناء تجهيز الإرسال');
- state.outbox.push(prepared);direct64save(next,prior);await direct64flush();
- await direct64retry(prepared);return true
+ state.outbox.push(...prepared);direct64save(next,prior);await direct64flush();
+ let sent=0;
+ for(const p of prepared){
+  try{await direct64retry(p);sent++}
+  catch(e){throw Error('تم إرسال '+sent+' من '+prepared.length+' عمليات. الباقي محفوظ في الصادر للاستئناف. '+String(e.message||e))}
+ }
+ toast('تم إرسال جميع البيانات إلى الخادم');return true
 }
 async function direct64retry(p){
  const m=p.meta,who=cloud663user?.uid;direct64scope(m,who,true);
