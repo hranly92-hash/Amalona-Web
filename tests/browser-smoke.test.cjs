@@ -14,7 +14,7 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.63'));
+ await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.64'));
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
@@ -28,10 +28,15 @@ async function main(){
  assert.equal(await page.locator('.simple686links [data-simple686]').count(),4);
  assert.equal(await page.evaluate(()=>typeof field689inbox),'function');
  assert.equal(await page.evaluate(()=>typeof recovery711run),'function');
+ assert.deepEqual(await page.evaluate(()=>{
+  const d=blank();d.exchange32={dispatches:[{id:'old',state:'open'}],receipts:[{id:'oldr'}],field:null};d.cloud673outbox=[{id:'q',protocol:3}];d.cloud673history=[{id:'h',protocol:3}];d.families=[{id:'f',name:'preserve'}];
+  const before=JSON.stringify(d),next=exchange714ownerPlan(d),again=exchange714ownerPlan(next);
+  return [JSON.stringify(d)===before,next.families[0].name==='preserve',next.exchange32.dispatches.length===0,next.exchange32.receipts.length===0,next.cloud673outbox.length===0,next.exchange714retired.exchange.dispatches[0].id==='old',next.exchange714retired.outbox[0].id==='q',JSON.stringify(next)===JSON.stringify(again),exchange714legacyField({exchange32:{field:{id:'old'}}}),!exchange714legacyField({exchange32:{field:{protocol:4}}})]
+ }),Array(10).fill(true));
  assert.equal(await page.evaluate(()=>typeof exchange713backupForm==='function'&&typeof exchange713review==='function'&&typeof exchange713beforeHandover==='function'),true);
  assert.deepEqual(await page.evaluate(async()=>{
   const d=blank();d.areas=[{id:'a',name:'Test'}];d.exchange32={dispatches:[],receipts:[],field:null};
-  const meta={id:'r1',dispatch:'d1',kind:'return',protocol:3};
+  const meta={id:'r1',dispatch:'d1',kind:'return',protocol:4};
   const backup=clone(d);backup.exchange32.dispatches.push({id:'d1',area:'a',year:d.year,created:'2026-01-01T00:00:00Z',state:'open',base:{},count:0,aid33:{campaigns:[],stock:[]},work36:[]});
   const prior=JSON.stringify(d),result=[];const recovered=await exchange713backupRecord(d,'a',meta,backup);
   result.push(recovered.id==='d1'&&recovered.recovered713&&JSON.stringify(d)===prior);
@@ -51,7 +56,7 @@ async function main(){
  assert.deepEqual(await page.evaluate(async()=>{
   const d=blank();d.areas=[{id:'a',name:'Test'}];d.exchange32={dispatches:[],receipts:[],field:null};d.cloud673outbox=[];
   const snapshot=blank();snapshot.year=d.year;snapshot.areas=[{id:'a',name:'Test'}];snapshot.work36=[];
-  const meta={id:'r1',dispatch:'d1',kind:'return',protocol:3},original={id:'d1',kind:'handover',area:'a',created:'2026-01-01T00:00:00Z',database:snapshot,base:{}};
+  const meta={id:'r1',dispatch:'d1',kind:'return',protocol:4},original={id:'d1',kind:'handover',area:'a',created:'2026-01-01T00:00:00Z',database:snapshot,base:{}};
   const result=[];try{result.push((await recovery711record(d,'a',meta,original)).state)}catch(e){result.push(e.message)}
   for(const mutation of [
    d=>{d.exchange32.receipts.push({id:'r1',dispatch:'d1'})},
@@ -61,7 +66,7 @@ async function main(){
   ]){const changed=clone(d);mutation(changed);try{await recovery711record(changed,'a',meta,original);result.push('unsafe')}catch(e){result.push('blocked')}}
   return result;
  }),['open','blocked','blocked','blocked','blocked']);
- assert.ok(await page.evaluate(()=>{const d=new Date('2026-01-01T00:00:00Z').getTime(),id='newest-handover',rows=[{id:'older-handover',dispatch:'older-handover',kind:'handover',protocol:3,createdAt:{toMillis:()=>d-10}},{id,dispatch:id,kind:'handover',protocol:3,createdAt:{toMillis:()=>d+10}},{id:'wrong-dispatch',dispatch:'another-dispatch',kind:'handover',protocol:3,createdAt:{toMillis:()=>d+100}},{id:'purged-handover',dispatch:'purged-handover',kind:'handover',protocol:3,purgedAt:1,createdAt:{toMillis:()=>d+200}}];return field709select(rows,{id:'current-handover',created:new Date(d).toISOString()})?.id===id&&field709select(rows,{id,created:new Date(d+10).toISOString()})===null}));
+ assert.ok(await page.evaluate(()=>{const d=new Date('2026-01-01T00:00:00Z').getTime(),id='newest-handover',rows=[{id:'older-handover',dispatch:'older-handover',kind:'handover',protocol:4,createdAt:{toMillis:()=>d-10}},{id,dispatch:id,kind:'handover',protocol:4,createdAt:{toMillis:()=>d+10}},{id:'wrong-dispatch',dispatch:'another-dispatch',kind:'handover',protocol:4,createdAt:{toMillis:()=>d+100}},{id:'purged-handover',dispatch:'purged-handover',kind:'handover',protocol:4,purgedAt:1,createdAt:{toMillis:()=>d+200}}];return field709select(rows,{id:'current-handover',created:new Date(d).toISOString()})?.id===id&&field709select(rows,{id,created:new Date(d+10).toISOString()})===null}));
  assert.equal(await page.evaluate(()=>typeof field709receiveAll),'function');
  assert.ok(await page.evaluate(()=>{const v=JSON.parse(direct710encode('synthetic','owner','alice','a','p1','handover','p1'));if(direct710decode(v,'owner','alice','a','p1','handover','p1')!=='synthetic')return false;try{direct710decode(v,'owner','bob','a','p1','handover','p1');return false}catch{return true}}));
  assert.ok(await page.evaluate(async()=>{const d=blank();d.areas=[{id:'a',name:'A'}];d.exchange32={field:{area:'a',base:{}},dispatches:[],receipts:[]};const c=await field708counts(d);return c.fresh===0&&c.changed===0&&c.moved===0&&c.excluded===0&&c.aid===0&&c.work===0}));
@@ -146,7 +151,7 @@ async function main(){
  await page.evaluate(()=>window.AmalonaWeb.flush());
  await page.evaluate(async()=>{await window.u6offline()});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:60000});
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.63'));
+ await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.64'));
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
  await page.evaluate(async()=>{
