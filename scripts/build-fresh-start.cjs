@@ -38,6 +38,10 @@ for(const [oldKey,newKey] of [
 ])html=html.split(oldKey).join(newKey);
 // The new edition has a different client session and visible release identifier.
 html=html.replaceAll('amalona-cloud-pilot','amalona-fresh-cloud-v1').replaceAll('amalona.direct64.device','amalona.fresh.direct64.device').replaceAll('V6.5.63','V6.5.64');
+if(process.env.PIN_ENTRY_CANDIDATE==='1'){
+ const entry=fs.readFileSync('src/unified-pin-entry-candidate.js','utf8');
+ html=html.replace(marker,()=>entry+'\n'+marker);
+}
 fs.writeFileSync(path,html);
 for(const [file,changes] of [
  ['workspace-registry.js',[['amalona.workspaces.directory.v1','amalona.fresh.workspaces.directory.v1']]],
