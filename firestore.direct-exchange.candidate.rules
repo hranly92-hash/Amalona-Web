@@ -330,17 +330,25 @@ service cloud.firestore {
         function parentPathDirect() {
           return /databases/$(database)/documents/institution/governance/directExchange/$(member)/areas/$(area)/operations/$(operation);
         }
+        function claimPathDirect() {
+          return /databases/$(database)/documents/institution/governance/directExchange/$(member)/areas/$(area)/operations/$(operation)/receipts/claim;
+        }
         function validDirectReceipt() {
           let d = request.resource.data;
           let p = get(parentPathDirect()).data;
           return exists(parentPathDirect()) &&
-            d.keys().hasAll(['digest','actor','createdAt']) &&
-            d.keys().hasOnly(['digest','actor','createdAt']) &&
             d.digest == p.digest && d.actor == request.auth.uid && d.createdAt == request.time &&
-            ((receipt == 'received' && p.direction == 'toMember' && memberDirect()) ||
-             (receipt == 'merged' && p.direction == 'toAdmin' && owner()));
+            ((receipt == 'received' && p.direction == 'toMember' && memberDirect() &&
+              d.keys().hasAll(['digest','actor','createdAt']) && d.keys().hasOnly(['digest','actor','createdAt'])) ||
+             (receipt == 'claim' && p.direction == 'toAdmin' && owner() &&
+              d.keys().hasAll(['digest','actor','device','createdAt']) && d.keys().hasOnly(['digest','actor','device','createdAt']) &&
+              d.device is string && validIdDirect(d.device)) ||
+             (receipt == 'merged' && p.direction == 'toAdmin' && owner() &&
+              d.keys().hasAll(['digest','actor','device','createdAt']) && d.keys().hasOnly(['digest','actor','device','createdAt']) &&
+              exists(claimPathDirect()) && get(claimPathDirect()).data.device == d.device &&
+              get(claimPathDirect()).data.digest == d.digest));
         }
-        allow get: if receipt in ['received','merged'] && canReadDirect();
+        allow get: if (receipt in ['received','merged'] && canReadDirect()) || (receipt == 'claim' && owner());
         allow create: if verified() && validDirectReceipt();
         allow list, update, delete: if false;
       }
