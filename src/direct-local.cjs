@@ -1,7 +1,7 @@
 'use strict';
 // Independent local workspaces exchange encrypted files, not cloud mailboxes.
 // The workspace binding is a recipient check, not a delivery-cycle dependency.
-function directLocal({copy=structuredClone,validId,validWorkspace,hash,validateBundle,core,database,aid,now=()=>new Date().toISOString()}){
+function directLocal({copy=structuredClone,validId,validWorkspace,hash,validateBundle,core,database,aid,work=null,now=()=>new Date().toISOString()}){
  function check(p){
   if(!p||p.format!=='amalona-local-direct-v2'||!validWorkspace(p.source)||!validId(p.area)||!validId(p.id)||!['snapshot','update'].includes(p.kind)||!Array.isArray(p.records)||p.records.length>10000)throw Error('Invalid local exchange');
   if(p.kind==='snapshot'?p.target!==null:!validWorkspace(p.target))throw Error('Invalid destination');
@@ -10,7 +10,7 @@ function directLocal({copy=structuredClone,validId,validWorkspace,hash,validateB
  async function snapshot(d,source,area,id){
   if(d.exchange32?.field||!d.areas.some(a=>a.id===area))throw Error('Owner workspace required');
   const records=[];for(const b of database.snapshot(d,area))records.push({familyId:b.family.id,baseHash:await hash(b),bundle:b});
-  const p={format:'amalona-local-direct-v2',kind:'snapshot',source,target:null,area,id,year:d.year,areas:d.areas.map(a=>({id:a.id,name:a.name})),years:Object.keys(d.cycles),records,aid:aid.scope(d,area)};
+  const p={format:'amalona-local-direct-v2',kind:'snapshot',source,target:null,area,id,year:d.year,areas:d.areas.map(a=>({id:a.id,name:a.name})),years:Object.keys(d.cycles),records,aid:aid.scope(d,area),...(work?{work:work.scope(d,area)}:{})};
   check(p);return p
  }
  async function receive(d,p,workspace){
@@ -36,7 +36,8 @@ function directLocal({copy=structuredClone,validId,validWorkspace,hash,validateB
   }
   const plan=database.receive(next,p.area,incoming,baseline);
   if(plan.conflicts.length)throw Error('Conflicting local family records');
-  const result=aid.receive(plan.next,p.area,p.aid);
+  let result=aid.receive(plan.next,p.area,p.aid);
+  if(work&&p.work!==undefined)result=work.receive(result,p.area,p.work);
   result.exchange32??={dispatches:[],receipts:[],field:null};
   result.exchange32.field={...(old||{}),id:'local-direct-'+p.area,area:p.area,local705:p.source,base:copy(result.directExchange64.localBaseline),created:now(),exported:false,direct64:true};
   result.directExchange64.localReceived[p.id]=digest;return result
@@ -63,6 +64,7 @@ function directLocal({copy=structuredClone,validId,validWorkspace,hash,validateB
   const result=database.apply(next,p.area,changes,baseline,{id:p.id,sender:p.source,digest:await (async()=>{const bytes=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(digest));return Array.from(new Uint8Array(bytes),x=>x.toString(16).padStart(2,'0')).join('')})()});
   next=result.next;
   if(p.deltas?.length)next=aid.apply(next,p.area,p.deltas).next;
+  if(work&&p.work!==undefined)next=work.apply(next,p.area,p.work);
   next.directExchange64??={};next.directExchange64.localReceipts??={};next.directExchange64.localReceipts[key]=digest;
   return {next,conflicts:[],added:changes.length}
  }
