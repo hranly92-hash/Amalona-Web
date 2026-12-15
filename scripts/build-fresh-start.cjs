@@ -56,4 +56,26 @@ for(const [file,changes] of [
  let data=fs.readFileSync(p,'utf8');for(const [from,to] of changes){if(!data.includes(from))throw Error('Missing storage marker '+from);data=data.split(from).join(to)}fs.writeFileSync(p,data);
 }
 
+
+/* Bind the offline cache to the actual generated application bytes. A patch
+ * to an existing displayed release must still install a new service worker.
+ * Only CacheStorage app assets are rotated; IndexedDB and user data are untouched. */
+const crypto=require('node:crypto');
+const revision=crypto.createHash('sha256');
+function hashAssets(dir){
+ for(const name of fs.readdirSync(dir).sort()){
+  const file=dir+'/'+name;
+  if(fs.statSync(file).isDirectory()){hashAssets(file);continue;}
+  revision.update(file+'\0');revision.update(fs.readFileSync(file));revision.update('\0');
+ }
+}
+hashAssets('dist');
+const swFile='dist/sw.js';
+const worker=fs.readFileSync(swFile,'utf8');
+const cachePattern=/const CACHE='(amalona-universal-[^']+)'/;
+if(!cachePattern.test(worker))throw Error('Missing offline cache identifier');
+const fingerprint=revision.digest('hex').slice(0,16);
+fs.writeFileSync(swFile,worker.replace(cachePattern,(_m,name)=>"const CACHE='"+name+'-'+fingerprint+"'"));
+console.log('Offline asset revision: '+fingerprint);
+
 console.log('Fresh institution build assembled; separate cloud namespace, no migration of prior institution data.');
