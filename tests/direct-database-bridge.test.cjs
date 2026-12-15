@@ -22,4 +22,10 @@ assert.throws(()=>api.apply(d,'a',[{familyId:'f',bundle:changed}],new Map([['f',
 const fresh={family:make('new','New family',1),tasks:{},requests:[]};
 p=api.apply(d,'a',[{familyId:'new',bundle:fresh}],new Map([['new',null]]),op);assert.equal(p.next.families[2].number,3);
 assert.equal(p.next.families.length,3);
+const moved={...initial,family:{...initial.family,area:'b'},requests:[{id:'move1',fid:'f',kind:'move',state:'approved',area:'a',before:{area:'a'},data:{area:'b'},reason:'Relocation'}]};
+assert.throws(()=>api.apply(d,'a',[{familyId:'f',bundle:moved}],new Map([['f',initial]]),op));
+const scoped=require('../src/direct-database-bridge.cjs')({bundle,validate:b=>!!b.family.name&&Array.isArray(b.requests),copy,allowMove:(b,area)=>require('../src/direct-record-exchange.cjs').validMove(b,area)});
+p=scoped.apply(d,'a',[{familyId:'f',bundle:moved}],new Map([['f',initial]]),op);
+assert.equal(p.next.families.length,2);assert.equal(p.next.families[0].area,'b');assert.equal(p.next.families[0].number,1);assert.equal(d.families[0].area,'a');
+assert.throws(()=>scoped.apply(d,'b',[{familyId:'f',bundle:moved}],new Map([['f',initial]]),op));
 console.log('Direct database bridge checks passed');
