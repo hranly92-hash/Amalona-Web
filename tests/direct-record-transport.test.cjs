@@ -3,7 +3,7 @@ const assert=require('node:assert/strict');
 const {webcrypto}=require('node:crypto');
 const api=require('../src/direct-record-transport.cjs')(webcrypto);
 async function main(){
- const recipient=await webcrypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},false,['wrapKey','unwrapKey']);
+ const recipient=await webcrypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},false,['encrypt','decrypt']);
  const meta={operationId:'operation1',direction:'toAdmin',sender:'delegate1',member:'delegate1',area:'area1',recipient:'owner'};
  const payload={protocol:4,changes:[{familyId:'synthetic',name:'test only'}]};
  const p=await api.prepare(meta,payload,recipient.publicKey);
@@ -13,7 +13,7 @@ async function main(){
  await assert.rejects(api.open({...p,meta:{...meta,area:'area2'}},recipient.privateKey,'owner'));
  await assert.rejects(api.open({...p,chunks:[p.chunks[0]+'x']},recipient.privateKey,'owner'));
  await assert.rejects(api.prepare({...meta,member:'other'},payload,recipient.publicKey));
- const other=await webcrypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},false,['wrapKey','unwrapKey']);
+ const other=await webcrypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},false,['encrypt','decrypt']);
  await assert.rejects(api.open(p,other.privateKey,'owner'));
  const records=new Map();
  const sdk={doc:(root,...path)=>[root,...path].join('/'),serverTimestamp:()=>123,
