@@ -158,79 +158,17 @@ service cloud.firestore {
       allow update: if owner() && keyId == 'owner' && resource.data.uid != request.auth.uid && validKey();
       allow list, delete: if false;
     }
-    // Encrypted package mailbox, scoped to a single approved recipient and area.
+    // Legacy mailbox is read-only in the candidate. Existing documents are NOT deleted.
     match /institution/governance/mailboxes/{uid}/areas/{area}/parcels/{parcel} {
-      function recipient() { return verified() && request.auth.uid == uid && scopedMember(area) && capability(uid,'exchange'); }
-      function validParcel() {
-        let d = request.resource.data;
-        return area.matches('^[A-Za-z0-9_-]{1,100}$') && parcel.matches('^[A-Za-z0-9_-]{1,100}$') &&
-          d.keys().hasAll(['kind','dispatch','parts','createdAt','sender']) &&
-          d.keys().hasOnly(['kind','dispatch','parts','createdAt','sender','protocol']) &&
-          (!('protocol' in d) || d.protocol == 3) &&
-          d.kind in ['handover','return'] && d.dispatch is string &&
-          d.dispatch.matches('^[A-Za-z0-9_-]{1,100}$') &&
-          d.parts is int && d.parts >= 1 && d.parts <= 12 &&
-          d.createdAt == request.time && d.sender == request.auth.uid;
+      function legacyReader() {
+        return owner() || (verified() && request.auth.uid == uid &&
+          scopedMember(area) && capability(uid,'exchange'));
       }
-      function assigned() {
-        let m = get(/databases/$(database)/documents/institution/governance/members/$(uid)).data;
-        return m.active == true && m.role in ['delegate','researcher'] &&
-          m.areaId == area && request.time >= m.startsAt && request.time < m.endsAt && capability(uid,'exchange');
-      }
-      allow get, list: if owner() || recipient();
-      allow create: if verified() && validParcel() &&
-        ((owner() && assigned() && request.resource.data.kind == 'handover' && request.resource.data.dispatch == parcel) ||
-         (recipient() && request.resource.data.kind == 'return'));
-      // Retain a tombstone; only the recently authenticated institution owner can purge.
-      allow update: if owner() && recent() && !('purgedAt' in resource.data) &&
-        request.resource.data.diff(resource.data).affectedKeys().hasOnly(['purgedAt','purgedBy']) &&
-        request.resource.data.purgedAt == request.time &&
-        request.resource.data.purgedBy == request.auth.uid;
-      allow delete: if false;
-
-      match /receipts/{receipt} {
-        function receiptParcelPath() {
-          return /databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(parcel);
-        }
-        allow get: if receipt in ['merged','next'] && (owner() || recipient());
-        allow create: if receipt == 'merged' && owner() && exists(receiptParcelPath()) &&
-          get(receiptParcelPath()).data.kind == 'return' &&
-          request.resource.data.keys().hasAll(['mergedAt','mergedBy']) &&
-          request.resource.data.keys().hasOnly(['mergedAt','mergedBy']) &&
-          request.resource.data.mergedAt == request.time && request.resource.data.mergedBy == request.auth.uid;
-        allow create: if receipt == 'next' && owner() &&
-          exists(/databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(parcel)/receipts/merged) &&
-          request.resource.data.keys().hasAll(['handover','createdAt','createdBy']) &&
-          request.resource.data.keys().hasOnly(['handover','createdAt','createdBy']) &&
-          request.resource.data.handover is string && request.resource.data.handover.matches('^[A-Za-z0-9_-]{1,100}$') &&
-          get(/databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(request.resource.data.handover)).data.kind == 'handover' &&
-          get(/databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(request.resource.data.handover)).data.sender == request.auth.uid &&
-          request.resource.data.createdAt == request.time && request.resource.data.createdBy == request.auth.uid;
-        allow list, update, delete: if false;
-      }
-      match /chunks/{part} {
-        function parentPath() {
-          return /databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(parcel);
-        }
-        function parentNew() { return getAfter(parentPath()).data; }
-        function validChunk() {
-          let d = request.resource.data;
-          return !exists(parentPath()) && existsAfter(parentPath()) &&
-            parentNew().sender == request.auth.uid &&
-            d.keys().hasAll(['index','cipher']) && d.keys().hasOnly(['index','cipher']) &&
-            d.index is int && d.index >= 0 && d.index < parentNew().parts &&
-            part.matches('^[0-9]{1,2}$') && d.cipher is string &&
-            d.cipher.size() > 0 && d.cipher.size() <= 450000;
-        }
-        allow get, list: if owner() || recipient();
-        allow create: if verified() && validChunk() &&
-          ((owner() && assigned() && parentNew().kind == 'handover') ||
-           (recipient() && parentNew().kind == 'return'));
-        allow update: if false;
-        allow delete: if owner() && recent() &&
-          !('purgedAt' in get(parentPath()).data) &&
-          getAfter(parentPath()).data.purgedAt == request.time &&
-          getAfter(parentPath()).data.purgedBy == request.auth.uid;
+      allow get, list: if legacyReader();
+      allow create, update, delete: if false;
+      match /{rest=**} {
+        allow get, list: if legacyReader();
+        allow create, update, delete: if false;
       }
     }
     // A fixed, bounded encrypted backup slot, institution owner only.
