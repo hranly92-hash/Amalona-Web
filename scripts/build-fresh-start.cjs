@@ -36,6 +36,8 @@ for(const [oldKey,newKey] of [
  ['amalona_free_preview_v5','amalona_fresh_preview_v1'],
  ['amalona-exchange-keys-v1','amalona-fresh-exchange-keys-v1']
 ])html=html.split(oldKey).join(newKey);
+// The new edition has a different client session and visible release identifier.
+html=html.replaceAll('amalona-cloud-pilot','amalona-fresh-cloud-v1').replaceAll('amalona.direct64.device','amalona.fresh.direct64.device').replaceAll('V6.5.63','V6.5.64');
 fs.writeFileSync(path,html);
 for(const [file,changes] of [
  ['workspace-registry.js',[['amalona.workspaces.directory.v1','amalona.fresh.workspaces.directory.v1']]],
