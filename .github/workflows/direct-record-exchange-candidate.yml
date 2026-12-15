@@ -23,6 +23,10 @@ on:
       - 'firestore.direct-exchange.candidate.rules'
       - 'tests/direct-exchange-rules.test.cjs'
       - 'firebase.direct-exchange.test.json'
+      - 'firestore.fresh-start.rules'
+      - 'firebase.fresh-start.test.json'
+      - 'tests/fresh-start-rules.test.cjs'
+      - 'scripts/build-fresh-start.cjs'
 permissions:
   contents: read
 jobs:
@@ -49,6 +53,8 @@ jobs:
       - run: npm install --no-save --package-lock=false firebase@12.19.0 @firebase/rules-unit-testing@5.0.2 firebase-tools@15.39.0
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.direct-exchange.test.json "node tests/direct-exchange-rules.test.cjs"
 
+      - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.fresh-start.test.json "node tests/fresh-start-rules.test.cjs"
+
   browser-candidate:
     runs-on: ubuntu-latest
     timeout-minutes: 15
@@ -62,3 +68,10 @@ jobs:
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
       - run: DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
+      - run: node scripts/build-fresh-start.cjs
+      - run: DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Amalona-fresh-start-web-candidate
+          path: dist/
+          if-no-files-found: error
