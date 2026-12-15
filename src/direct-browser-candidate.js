@@ -167,9 +167,19 @@ async function direct64inbox(t){
  }))
 }
 function direct64run(fn){return access701handle(async()=>{if(direct64busy)throw Error('توجد عملية جارية');direct64busy=true;try{await fn()}finally{direct64busy=false}})}
+function direct64retire(){
+ if(access705local()||access701state()!=='active')return;
+ const prior=db;if(prior.directExchange64?.legacyRetired)return;
+ const next=clone(prior),m=direct64ensure(next),old=x32meta(next);
+ m.legacyArchive={date:now(),dispatches:clone(old.dispatches||[]),receipts:clone(old.receipts||[]),outbox:clone(next.cloud673outbox||[]),history:clone(next.cloud673history||[])};
+ old.dispatches=[];old.receipts=[];next.cloud673outbox=[];next.cloud673history=[];
+ if(old.field){old.field.direct64=true;delete old.field.sent691;}
+ m.legacyRetired=true;direct64save(next,prior)
+}
 async function direct64menu(kind){
  if(!navigator.onLine)throw Error('اتصل بالإنترنت؛ بياناتك محفوظة محليًا');
  await hub668refresh();
+ direct64retire();
  const owner=mem665owner(),m=parcel672member(),targets=owner?parcel672targets():m?[m]:[];
  if(!targets.length)throw Error('لا يوجد حساب أو حارة معتمدة');
  if(kind==='outbox'){
@@ -186,10 +196,34 @@ async function direct64menu(kind){
  },kind==='send'?'إرسال':'عرض الوارد')
 }
 function direct64UI(){
- return panel('<h2>تبادل البيانات المباشر — اختبار</h2><p class="notice">مرشح تطوير غير معتمد للنشر العام.</p><div class="simple686grid">'+['send','receive','outbox'].map((k,i)=>'<button type="button" data-direct64action="'+k+'">'+['إرسال البيانات','استقبال البيانات','الصادر'][i]+'</button>').join('')+'</div>')
+ return panel('<h2>إرسال واستقبال</h2><p class="notice">التبادل عبر الحساب المعتمد دون مفاتيح يدوية.</p><div class="simple686grid">'+['send','receive','outbox'].map((k,i)=>'<button type="button" data-direct64action="'+k+'">'+['إرسال البيانات','استقبال البيانات','الصادر'][i]+'</button>').join('')+'</div>')
 }
-// Candidate entry only: no replacement of existing live screens yet.
-// This makes the browser integration testable without switching production accounts.
-const direct64oldExchange=exchange;
-exchange=function(){return direct64oldExchange()+(!access705local()&&cloud663user?direct64UI():'')};
+// Candidate cutover: institutional accounts use the new route exclusively.
+ // Standalone workspaces retain their separate local file feature pending its own migration.
+function direct64enabled(){return !access705local()&&!!cloud663user}
+const direct64oldExchange=exchange,direct64oldQuick=simple686quick,direct64oldTransfer=simple686transfer,
+ direct64oldInbox=field689inbox,direct64oldFieldSend=field708send,direct64oldFieldInbox=field708inbox,
+ direct64oldReceiveAll=field709receiveAll,direct64oldForeground=final692foreground,
+ direct64oldCheck=field690check,direct64oldResume=sync683resume,direct64oldTransmit=cloud673transmit,
+ direct64oldDispatch=x32dispatch,direct64oldReturn=x32return,direct64oldInstall=x32install,direct64oldMerge=x32merge;
+exchange=function(){return direct64enabled()?simple686css+heading('تبادل البيانات','الإرسال والاستقبال المباشر')+direct64UI():direct64oldExchange()};
+simple686quick=function(){return direct64enabled()?direct64UI():direct64oldQuick()};
+simple686transfer=async function(kind){return direct64enabled()?direct64run(()=>direct64menu(kind)):direct64oldTransfer(kind)};
+field689inbox=async function(){return direct64enabled()?direct64run(()=>direct64menu('receive')):direct64oldInbox()};
+field708send=async function(){return direct64enabled()?direct64run(()=>direct64menu('send')):direct64oldFieldSend()};
+field708inbox=function(){return direct64enabled()?direct64run(()=>direct64menu('receive')):direct64oldFieldInbox()};
+field709receiveAll=async function(){if(!direct64enabled())return direct64oldReceiveAll();return direct64run(async()=>{await direct64menu('receive');if(access701state()==='active')await task696refresh(false,true)})};
+final692foreground=async function(...args){if(!direct64enabled())return direct64oldForeground(...args);if(navigator.onLine&&access701state()==='active'&&Date.now()-task696last>=60000)void task696refresh(false,true)};
+field690check=async function(...args){if(!direct64enabled())return direct64oldCheck(...args)};
+sync683resume=async function(...args){if(!direct64enabled())return direct64oldResume(...args)};
+cloud673transmit=async function(...args){if(direct64enabled())throw Error('تم إيقاف الإرسال القديم؛ استخدم تبادل البيانات المباشر');return direct64oldTransmit(...args)};
+x32dispatch=async function(...args){if(direct64enabled())throw Error('استخدم إرسال بيانات الحارة المباشر');return direct64oldDispatch(...args)};
+x32return=async function(...args){if(direct64enabled())throw Error('استخدم إرسال بيانات حارتي المباشر');return direct64oldReturn(...args)};
+x32install=async function(...args){if(direct64enabled())throw Error('استخدم استقبال البيانات المباشر');return direct64oldInstall(...args)};
+x32merge=async function(...args){if(direct64enabled())throw Error('استخدم التحديثات الواردة في النظام الجديد');return direct64oldMerge(...args)};
+const direct64oldRender=render;
+render=function(){direct64oldRender();if(!direct64enabled())return;
+ for(const el of document.querySelectorAll('[data-field690],#cloud673direct,#parcel672inbox,#sync683resume,#sync683toggle,#field685toggle,[data-field708="outbox"],[data-act="x32dispatch"],[data-act="x32return"],[data-act="x32merge"],[data-act="x32install"]'))el.hidden=true;
+ const label=document.getElementById('field690receipt');if(label){const history=db.directExchange64?.history||[];label.textContent=history.length?'تم الإرسال إلى الخادم — تحقق من حالة الدمج من الوارد':'لا توجد عمليات إرسال جديدة'}
+};
 document.addEventListener('click',e=>{const b=e.target.closest('[data-direct64action]');if(!b)return;direct64run(()=>direct64menu(b.dataset.direct64action))});
