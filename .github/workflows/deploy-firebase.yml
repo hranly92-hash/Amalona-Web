@@ -13,6 +13,8 @@ on:
       - 'scripts/build-firebase.sh'
       - 'scripts/build-fresh-start.cjs'
       - 'src/direct-notifications-candidate.js'
+      - 'src/direct-browser-candidate.js'
+      - 'tests/fresh-start-rules.test.cjs'
       - 'tests/direct-notifications.test.cjs'
       - '.github/workflows/deploy-firebase.yml'
 concurrency:
