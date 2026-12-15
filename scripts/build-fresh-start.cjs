@@ -42,6 +42,10 @@ if(process.env.PIN_ENTRY_CANDIDATE==='1'){
  const entry=fs.readFileSync('src/unified-pin-entry-candidate.js','utf8');
  html=html.replace(marker,()=>entry+'\n'+marker).replaceAll('V6.5.64','V6.5.65').replaceAll('6.5.63','6.5.65');
 }
+if(process.env.NOTIFICATIONS_CANDIDATE==='1'){
+ const notice=fs.readFileSync('src/direct-notifications-candidate.js','utf8');
+ html=html.replace(marker,()=>notice+'\n'+marker);
+}
 fs.writeFileSync(path,html);
 for(const [file,changes] of [
  ['workspace-registry.js',[['amalona.workspaces.directory.v1','amalona.fresh.workspaces.directory.v1']]],
