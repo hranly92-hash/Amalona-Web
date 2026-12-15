@@ -15,6 +15,23 @@ function n67bell(){
  let badge=b.querySelector('.n67count');if(!badge){badge=document.createElement('span');badge.className='n67count';badge.style.cssText='position:absolute;top:-3px;right:-4px;min-width:18px;border-radius:20px;background:#a91d63;color:white;font-size:11px;padding:2px 4px;line-height:1.1';b.style.position='relative';b.append(badge)}
  badge.hidden=!n;badge.textContent=n>99?'99+':String(n);b.setAttribute('aria-label','الإشعارات — '+n+' غير مقروء')
 }
+let n67audio=null;
+function n67soundKey(who){return n67key(who)+'.sound'}
+function n67soundEnabled(){const who=n67identity();return !!who&&localStorage.getItem(n67soundKey(who))==='1'}
+function n67audioPrepare(){
+ if(!n67soundEnabled())return;
+ try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;n67audio??=new AC();if(n67audio.state==='suspended')void n67audio.resume().catch(()=>{})}catch(e){}
+}
+function n67chime(){
+ if(!n67soundEnabled()||!n67audio||n67audio.state!=='running'||document.hidden)return;
+ try{const t=n67audio.currentTime,o=n67audio.createOscillator(),g=n67audio.createGain();o.type='sine';o.frequency.setValueAtTime(660,t);o.frequency.setValueAtTime(880,t+.10);g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.08,t+.015);g.gain.exponentialRampToValueAtTime(.0001,t+.24);o.connect(g);g.connect(n67audio.destination);o.start(t);o.stop(t+.25)}catch(e){}
+}
+function n67soundToggle(){
+ const who=n67identity();if(!who)return;
+ localStorage.setItem(n67soundKey(who),n67soundEnabled()?'0':'1');
+ if(n67soundEnabled()){n67audioPrepare();if(n67audio?.state==='running')n67chime()}
+}
+document.addEventListener('pointerdown',n67audioPrepare,{passive:true,capture:true});
 function n67add(id,title,action='',priority='normal'){
  const who=n67identity();if(!who||typeof id!=='string'||!id||id.length>500)return false;
  const rows=n67read(who);if(rows.some(r=>r.id===id))return false;
@@ -31,7 +48,7 @@ function n67open(action){
  if(action==='work'){view='work';filters={};render()}
  else if(action==='inbox'||action==='receive')void field689inbox();
  else if(action==='outbox')void simple686transfer('outbox');
- else if(action==='account'){view='settings';filters={};render()}
+ else if(action==='account'){view='settings';filters={};render()}else if(action==='dashboard'){view='dashboard';filters={};render()}
 }
 const n67oldAdd=notice695add;
 notice695add=function(scope,ids,title,action=''){
@@ -39,11 +56,24 @@ notice695add=function(scope,ids,title,action=''){
  if(!who||!notice695scopes().includes(scope))return;
  const fresh=[];
  for(const id of new Set(ids)){if(n67add(scope+':'+id,typeof title==='function'?title(1):title,action))fresh.push(id)}
- if(fresh.length)n67oldAdd(scope,fresh,title,action);
+ if(fresh.length){n67oldAdd(scope,fresh,title,action);n67chime()}
  if(fresh.length&&view==='notifications'&&!$('#dlg').open)render()
 };
 const n67oldPaint=notice695paint;
-notice695paint=function(){n67oldPaint();const bar=$('#notice695bar');if(bar&&!n67identity())bar.style.display='none';n67bell()};
+notice695paint=function(){
+ n67oldPaint();const bar=$('#notice695bar');if(!bar)return;
+ const who=n67identity();if(!who){bar.style.display='none';n67bell();return}
+ const n=notice695queue.find(x=>notice695scopes().includes(x.scope));
+ if(n&&n.action){
+  const b=bar.querySelector('button.primary');
+  if(b){b.textContent='عرض التفاصيل';b.onclick=()=>{
+   if(n67identity()!==who)return;
+   for(const id of n.keys)n67mark(id);
+   bar.querySelector('button:not(.primary)')?.click();n67open(n.action)
+  }}
+ }
+ n67bell()
+};
 const n67oldStart=notice695start;
 notice695start=function(){/* No repeated welcome or installation banner. */notice695tasks();notice695paint()};
 const n67oldAlerts=a36alerts;
@@ -52,14 +82,15 @@ const n67oldCenter=a36notifications;
 a36notifications=function(){
  const rows=n67read(),unread=rows.filter(r=>!r.read).length;
  return heading('الإشعارات','الواردة والمقروءة — '+unread+' غير مقروء')+
- panel('<div class="tools"><button type="button" data-n67="refresh">تحديث الإشعارات</button><button type="button" data-n67="all">تحديد الكل كمقروء</button></div><p class="sub">'+esc(n67error?'تعذر التحقق من بعض الإشعارات. أعد التحديث.':n67partial?'بعض قوائم الوارد كبيرة؛ افتح الوارد لرؤية المزيد.':'الإشعارات تتجدد أثناء فتح التطبيق واتصاله.')+'</p>')+
- (rows.length?rows.map((r,i)=>panel('<div class="row"><b>'+esc(r.title)+'</b>'+tag(r.read?'مقروء':'جديد',r.read?'':'wait')+'</div><p class="sub">'+esc(new Date(r.date).toLocaleString('ar'))+'</p><div class="tools"><button type="button" data-n67="read" data-n67index="'+i+'">تحديد كمقروء</button>'+(r.action?'<button type="button" class="primary" data-n67="open" data-n67index="'+i+'">عرض التفاصيل</button>':'')+'</div>')).join(''):panel('<p>لا توجد إشعارات محفوظة.</p>'))+
+ panel('<div class="tools"><button type="button" data-n67="refresh">تحديث الإشعارات</button><button type="button" data-n67="all">تحديد الكل كمقروء</button><button type="button" data-n67="sound">الصوت: '+(n67soundEnabled()?'مفعّل':'متوقف')+'</button></div><p class="sub">'+esc(n67error?'تعذر التحقق من بعض الإشعارات. أعد التحديث.':n67partial?'بعض قوائم الوارد كبيرة؛ افتح الوارد لرؤية المزيد.':'الإشعارات تتجدد أثناء فتح التطبيق واتصاله.')+'</p>')+
+ (rows.length?rows.map((r,i)=>panel('<div class="row"><b>'+esc(r.title)+'</b>'+tag(r.read?'مقروء':'جديد',r.read?'':'wait')+'</div><p class="sub">'+esc(new Date(r.date).toLocaleString('ar'))+'</p><div class="tools"><button type="button" data-n67="read" data-n67id="'+esc(r.id)+'">تحديد كمقروء</button>'+(r.action?'<button type="button" class="primary" data-n67="open" data-n67id="'+esc(r.id)+'">عرض التفاصيل</button>':'')+'</div>')).join(''):panel('<p>لا توجد إشعارات محفوظة.</p>'))+
  '<h2>تنبيهات المتابعة المحلية</h2>'+n67oldCenter()
 };
 document.addEventListener('click',e=>{
  const b=e.target.closest('[data-n67]');if(!b||!n67identity())return;
- const act=b.dataset.n67,row=n67read()[Number(b.dataset.n67index)];
+ const act=b.dataset.n67,row=n67read().find(r=>r.id===b.dataset.n67id);
  if(act==='all'){n67mark();render()}
+ else if(act==='sound'){n67soundToggle();render()}
  else if(act==='read'&&row){n67mark(row.id);render()}
  else if(act==='open'&&row){n67mark(row.id);n67open(row.action)}
  else if(act==='refresh')access701handle(async()=>{await n67poll(true);if(view==='notifications')render()})
@@ -68,6 +99,31 @@ function n67guard(who){if(!who||n67identity()!==who||!navigator.onLine)throw Err
 function n67pending(all,state,owner,target,who){
  return all.filter(x=>x&&x.protocol===4&&x.member===target.uid&&x.area===target.areaId&&x.direction===(owner?'toAdmin':'toMember')&&typeof x.digest==='string'&&typeof x.id==='string'&&(owner?x.sender===target.uid:x.sender!==who)&&
  (owner?state.receipts?.[x.sender+':'+x.id]?.digest!==x.digest:state.received?.[x.id]!==x.digest))
+}
+function n67memberStatus(who,member){
+ if(!member||member.uid!==who||mem665state(member)!=='نشط')return;
+ const expiry=member.endsAt?.toMillis?.()||0,starts=member.startsAt?.toMillis?.()||0;
+ const signature=JSON.stringify([member.role,member.areaId,starts,expiry,member.operationMode||'active',...['exchange','progress','probe'].map(k=>perm676has(member,k))]);
+ const key=n67key(who)+'.permission';let old=null;try{old=JSON.parse(localStorage.getItem(key)||'null')}catch(e){}
+ if(!old)notice695add('acct:'+who,['approved:'+starts],'حسابك المؤسسي معتمد وصلاحياتك مفعلة','account');
+ else if(old.signature!==signature){
+  const seq=(Number.isSafeInteger(old.seq)?old.seq:0)+1;
+  notice695add('acct:'+who,['permission:'+seq],expiry>old.expiry?'تم تمديد مدة العمل أو تحديث الصلاحيات':'تم تحديث صلاحيات العمل المؤسسي','account');
+  old={...old,seq}
+ }
+ localStorage.setItem(key,JSON.stringify({signature,expiry,seq:old?.seq||0}))
+}
+function n67taskStatus(who,owner,rows){
+ for(const t of rows){
+  if(!t||!t.id||!t.member||(!owner&&t.member!==who))continue;
+  const state=t.state,task=t.member+':'+t.id;
+  if(owner&&['received','working','done'].includes(state)){
+   const label={received:'أكد المندوب استلام التكليف',working:'بدأ المندوب تنفيذ التكليف',done:'تم إنجاز التكليف'}[state];
+   // The existing completion notification has its own durable key.
+   if(state!=='done')notice695add('acct:'+who,['task-progress:'+task+':'+state],label,'work')
+  }
+  if(state!=='done'&&t.due&&t.due<=today())notice695add('acct:'+who,['task-due:'+task+':'+t.due+':'+(t.due<today()?'late':'today')],t.due<today()?'يوجد تكليف تجاوز موعد التسليم':'يوجد تكليف يستحق اليوم','work')
+ }
 }
 async function n67poll(manual=false){
  const who=n67identity();if(!who||access705local()||!navigator.onLine||document.hidden||direct64busy||n67busy||hub668busy)return;
@@ -78,6 +134,7 @@ async function n67poll(manual=false){
   await hub668refresh(!manual);n67guard(who);
   const owner=mem665owner(),member=parcel672member(),targets=owner?parcel672targets():member?[member]:[];
   if(owner&&mem666loaded)notice695add('acct:'+who,req667rows.filter(r=>r.uid!==who&&!mem665rows.some(m=>m.uid===r.uid)).map(r=>'join:'+r.uid),'طلب انضمام جديد للمؤسسة','account');
+  if(!owner&&mem665self)n67memberStatus(who,mem665self);
   if(member){const expiry=member.endsAt?.toMillis?.();if(Number.isFinite(expiry)&&expiry>Date.now()&&expiry-Date.now()<=3*86400000)notice695add('acct:'+who,['expiry:'+expiry],'اقترب انتهاء مدة العمل المعتمدة','account')}
   const root=await gov664connect(),sdk=gov664sdk;n67guard(who);
   // Bound automatic reads; manual refresh checks more targets. Existing inbox
@@ -105,6 +162,7 @@ async function n67poll(manual=false){
    notice695add('acct:'+who,['direct-confirm:'+r.id],r.direction==='toAdmin'?'تم تأكيد دمج تحديثاتك لدى الإدارة':'تم تأكيد استلام البيانات لدى المندوب','outbox')
   }
   if(!task696busy&&Date.now()-task696last>=60000)await task696refresh(false,true);
+  n67guard(who);n67taskStatus(who,owner,task696rows);
  }catch(e){n67error=true}
  finally{n67busy=false;if(n67identity()===who){n67bell();if(view==='notifications'&&!$('#dlg').open)render()}}
 }
