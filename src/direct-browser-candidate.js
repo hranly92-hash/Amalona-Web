@@ -6,6 +6,7 @@ const direct64Core=directRecordExchange(),direct64Transport=directTransport(),di
  bundle:x32bundle,validate:(b,d)=>!!x32checkBundle(b,d),copy:clone,normalize:norm,now,
  allowMove:(b,area,current)=>direct64Core.validMove(b,area)&&b.requests.some(r=>!current.requests.some(x=>x.id===r.id)&&r.kind==='move'&&r.state==='approved'&&r.area===area&&r.before?.area===area&&r.data?.area===b.family.area&&r.reason?.trim())
 });
+const direct64Aid=directAid({copy:clone,scope:a33scope,validateScope:a33validateScope,mergeAid:a33mergeAid,validId:x32id});
 let direct64busy=false;
 function direct64state(d){
  return d.directExchange64??={revisions:{},baseline:{},outbox:[],receipts:{},received:{},history:[]}
@@ -58,10 +59,12 @@ async function direct64send(t){
  if(owner){
   const records=await direct64revisions(next,m.area);
   prepared=await direct64Transport.prepareBatches(records,100,makeMeta,(_meta,group)=>({protocol:4,kind:'snapshot',year:next.year,area:m.area,areaName:areaName(m.area),areas:next.areas.map(a=>({id:a.id,name:a.name})),years:Object.keys(next.cycles),records:group}));
+  const aid=a33scope(next,m.area);
+  prepared.push(await direct64Transport.prepare(makeMeta(),{protocol:4,kind:'aid-allocation',area:m.area,aid}));
  }else{
   const moved=next.families.filter(f=>f.area!==m.area);
   if(moved.some(f=>!direct64Core.validMove(x32bundle(next,f.id),m.area)||!state.baseline[f.id]&&!Object.hasOwn(next.exchange32?.field?.base||{},f.id)))throw Error('توجد حركة خارج نطاق الحارة تحتاج مراجعة؛ لم تُستبعد سجلاتك');
-  if(a33deltas(next).length||a36tasks(next).some(t=>!a36open(t)))throw Error('توجد بيانات صرف أو تكليفات محلية تحتاج مسار ترحيل؛ لم تُحذف');
+  if(a36tasks(next).some(t=>!a36open(t)))throw Error('توجد بيانات صرف أو تكليفات محلية تحتاج مسار ترحيل؛ لم تُحذف');
   const changes=[];
   for(const b of next.families.map(f=>x32bundle(next,f.id))){
    const id=b.family.id,hash=await direct64Hash(b),base=state.baseline[id];
@@ -69,11 +72,13 @@ async function direct64send(t){
    const fresh=!base&&b.requests.some(r=>r.kind==='new'&&r.area===m.area&&r.state==='approved')&&!Object.hasOwn(next.exchange32?.field?.base||{},id);
    changes.push({familyId:id,baseRevision:base?base.revision:(fresh?0:null),bundle:b})
   }
-  if(!changes.length){toast('لا توجد تعديلات جديدة للإرسال');return true}
-  prepared=await direct64Transport.prepareBatches(changes,100,makeMeta,(meta,group)=>{
+  const aid=a33deltas(next);
+  if(!changes.length&&!aid.length){toast('لا توجد تعديلات جديدة للإرسال');return true}
+  prepared=changes.length?await direct64Transport.prepareBatches(changes,100,makeMeta,(meta,group)=>{
    const payload={protocol:4,operationId:meta.operationId,sender:who,area:m.area,changes:group};
    direct64Core.validateOperation(payload,{uid:who,area:m.area,active:true,exchange:true},b=>!!x32checkBundle(b,next));return payload
-  })
+  }):[];
+  if(aid.length)prepared.push(...await direct64Transport.prepareBatches(aid,100,makeMeta,(meta,deltas)=>({protocol:4,kind:'aid-delivery',operationId:meta.operationId,sender:who,area:m.area,deltas})))
  }
  direct64scope(m,who,true);
  if(db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت البيانات أثناء تجهيز الإرسال');
@@ -225,12 +230,33 @@ async function direct64merge(payload,m,digest,review=null){
  if(db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت البيانات أثناء تأمين الدمج؛ أعد المحاولة على هذا الجهاز');
  direct64save(applied.next,prior);await direct64flush();await direct64ack(m,digest);toast('تم دمج التحديثات بنجاح');render()
 }
+async function direct64receiveAid(payload,m,digest){
+ const who=cloud663user?.uid;direct64scope(m,who,false);
+ if(payload?.protocol!==4||payload.area!==m.area)throw Error('بيانات المساعدات خارج نطاق الحارة');
+ const prior=db,stamp=JSON.stringify(prior),key=m.sender+':'+m.operationId;
+ if(m.direction==='toMember'){
+  if(payload.kind!=='aid-allocation'||!prior.exchange32?.field)throw Error('استقبل بيانات الأسر أولًا');
+  if(prior.directExchange64?.received?.[m.operationId]){if(prior.directExchange64.received[m.operationId]!==digest)throw Error('تعارض المعرف');await direct64ack(m,digest);return}
+  const next=direct64Aid.receive(prior,m.area,payload.aid);direct64ensure(next).received[m.operationId]=digest;
+  if(db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت البيانات أثناء الاستقبال');
+  direct64save(next,prior);await direct64flush();await direct64ack(m,digest);toast('تم استقبال حصص المساعدات');render();return
+ }
+ if(payload.kind!=='aid-delivery'||payload.operationId!==m.operationId||payload.sender!==m.sender)throw Error('سجل صرف غير مطابق');
+ if(prior.directExchange64?.receipts?.[key]){if(prior.directExchange64.receipts[key].digest!==digest)throw Error('تعارض المعرف');await direct64ack(m,digest);return}
+ const plan=direct64Aid.apply(prior,m.area,payload.deltas);
+ if(!confirm('اعتماد '+plan.added+' عملية صرف أو مرتجع ضمن الحصة والمخزون الحاليين؟'))return;
+ direct64ensure(plan.next).receipts[key]={digest,area:m.area,date:now()};
+ if(await direct64claim(m,digest)==='merged'){toast('تم اعتماد العملية سابقًا');return}
+ direct64scope(m,who,false);
+ if(db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت الأرصدة أثناء الدمج');
+ direct64save(plan.next,prior);await direct64flush();await direct64ack(m,digest);toast('تم اعتماد المساعدات');render()
+}
 async function direct64open(m){
  const who=cloud663user?.uid;direct64scope(m,who,false);
  const root=await gov664connect(),sdk=gov664sdk,p=await direct64Transport.fetchPrepared(sdk,root,m,meta=>direct64scope(meta,who,false));
  const payload=await direct64Transport.open(p,mem665owner()?'owner':who);
  direct64scope(m,who,false);
- if(m.direction==='toMember')await direct64snapshotReceive(payload,m,p.digest);else await direct64merge(payload,m,p.digest)
+ if(['aid-allocation','aid-delivery'].includes(payload.kind))await direct64receiveAid(payload,m,p.digest);else if(m.direction==='toMember')await direct64snapshotReceive(payload,m,p.digest);else await direct64merge(payload,m,p.digest)
 }
 async function direct64inbox(t){
  const who=cloud663user?.uid,owner=mem665owner(),direction=owner?'toAdmin':'toMember',root=await gov664connect(),sdk=gov664sdk;
