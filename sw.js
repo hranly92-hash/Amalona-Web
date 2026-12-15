@@ -14,6 +14,9 @@ self.addEventListener('fetch',e=>{
  const u=new URL(e.request.url);
  if(u.origin!==self.location.origin||!u.href.startsWith(self.registration.scope)||u.pathname.startsWith('/__/'))return;
  if(e.request.mode==='navigate'){
+  // Check for a new worker on online navigation without mixing a new HTML
+  // document with old JavaScript assets. The next launch uses the new cache.
+  e.waitUntil(self.registration.update().catch(()=>{}));
   e.respondWith(caches.open(CACHE).then(c=>c.match('./index.html')).then(r=>r||fetch(e.request)));
   return;
  }
