@@ -3,18 +3,16 @@ const assert=require('node:assert/strict');
 const {webcrypto}=require('node:crypto');
 const api=require('../src/direct-record-transport.cjs')(webcrypto);
 async function main(){
- const recipient=await webcrypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},false,['encrypt','decrypt']);
  const meta={operationId:'operation1',direction:'toAdmin',sender:'delegate1',member:'delegate1',area:'area1',recipient:'owner'};
  const payload={protocol:4,changes:[{familyId:'synthetic',name:'test only'}]};
- const p=await api.prepare(meta,payload,recipient.publicKey);
- assert.deepEqual(await api.open(p,recipient.privateKey,'owner'),payload);
- assert.equal(p.chunks.join('').includes('test only'),false);
- await assert.rejects(api.open(p,recipient.privateKey,'other'));
- await assert.rejects(api.open({...p,meta:{...meta,area:'area2'}},recipient.privateKey,'owner'));
- await assert.rejects(api.open({...p,chunks:[p.chunks[0]+'x']},recipient.privateKey,'owner'));
- await assert.rejects(api.prepare({...meta,member:'other'},payload,recipient.publicKey));
- const other=await webcrypto.subtle.generateKey({name:'RSA-OAEP',modulusLength:2048,publicExponent:new Uint8Array([1,0,1]),hash:'SHA-256'},false,['encrypt','decrypt']);
- await assert.rejects(api.open(p,other.privateKey,'owner'));
+ const p=await api.prepare(meta,payload);
+ assert.deepEqual(await api.open(p,'owner'),payload);
+ await assert.rejects(api.open(p,'other'));
+ await assert.rejects(api.open({...p,meta:{...meta,area:'area2'}},'owner'));
+ await assert.rejects(api.open({...p,chunks:[p.chunks[0]+'x']},'owner'));
+ await assert.rejects(api.prepare({...meta,member:'other'},payload));
+ const large=await api.prepare(meta,{text:'ع😀'.repeat(160000)});
+ assert.equal((await api.open(large,'owner')).text.length,480000);
  const records=new Map();
  const sdk={doc:(root,...path)=>[root,...path].join('/'),serverTimestamp:()=>123,
  getDocFromServer:async key=>({exists:()=>records.has(key),data:()=>records.get(key)}),
@@ -25,10 +23,10 @@ async function main(){
  assert.equal(await api.upload(sdk,{},'root',p,guard),'sent');
  assert.equal(await api.upload(sdk,{},'root',p,guard),'already-sent');
  const got=await api.fetchPrepared(sdk,'root',meta,guard);
- assert.deepEqual(await api.open(got,recipient.privateKey,'owner'),payload);
- const different=await api.prepare(meta,{other:true},recipient.publicKey);
+ assert.deepEqual(await api.open(got,'owner'),payload);
+ const different=await api.prepare(meta,{other:true});
  await assert.rejects(api.upload(sdk,{},'root',different,guard));
  await assert.rejects(api.upload(sdk,{},'root',p,async()=>{throw Error('denied')}));
- console.log('Direct encrypted transport checks passed');
+ console.log('Account-authenticated direct transport checks passed');
 }
 main().catch(e=>{console.error(e);process.exitCode=1});
