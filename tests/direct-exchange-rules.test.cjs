@@ -56,6 +56,17 @@ async function main(){
  await assertSucceeds(receipt(owner,'owner','op1','merged'));
  await assertFails(receipt(owner,'owner','op1','merged'));
  await assertSucceeds(receipt(alice,'alice','op2','received'));
+ await assertSucceeds(send(alice,'alice','alice','a','op3','toAdmin'));
+ await assertSucceeds(receipt(owner,'owner','op3','claim'));
+ const resultRef=doc(ref(owner,'alice','a','op3'),'receipts','merged');
+ const result={familyId:'f',submittedHash:'synthetic',revision:2,hash:'synthetic',number:10,area:'a',compatible:true};
+ const resultDoc={digest,actor:'owner',device:'device1',createdAt:serverTimestamp(),results:[result]};
+ await assertFails(setDoc(resultRef,{...resultDoc,results:Array(101).fill(result)}));
+ await assertFails(setDoc(resultRef,{...resultDoc,results:'bad'}));
+ await assertSucceeds(setDoc(resultRef,resultDoc));
+ await assertSucceeds(getDoc(doc(ref(alice,'alice','a','op3'),'receipts','merged')));
+ await assertFails(getDoc(doc(ref(bob,'alice','a','op3'),'receipts','merged')));
+
  console.log('DIRECT EXCHANGE RULES PASSED');
  }finally{await env.cleanup()}
 }
