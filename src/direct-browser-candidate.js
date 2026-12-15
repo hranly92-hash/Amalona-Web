@@ -356,3 +356,84 @@ render=function(){direct64oldRender();if(!direct64enabled())return;
  const label=document.getElementById('field690receipt');if(label){const history=db.directExchange64?.history||[];label.textContent=history.length?'تم الإرسال إلى الخادم — تحقق من حالة الدمج من الوارد':'لا توجد عمليات إرسال جديدة'}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-direct64action]');if(!b)return;direct64run(()=>direct64menu(b.dataset.direct64action))});
+
+const direct64Local=directLocal({copy:clone,validId:x32id,validWorkspace:access705workspaceId,hash:x32hash,
+ validateBundle:(b,d)=>!!x32checkBundle(b,d),core:direct64Core,database:direct64DB,
+ aid:{scope:a33scope,receive:direct64Aid.receive,apply:direct64Aid.apply},now});
+function direct64localGuard(){
+ if(!access705local()||access701state()!=='active'||!access705workspaceId(access705entry?.id))throw Error('افتح مساحة العمل المحلية أولًا');
+ return access705entry.id
+}
+async function direct64localExport(area,password){
+ const source=direct64localGuard(),prior=db,stamp=JSON.stringify(db),id=crypto.randomUUID(),field=prior.exchange32?.field;
+ let p;
+ if(!field)p=await direct64Local.snapshot(prior,source,area,id);
+ else{
+  if(!access705workspaceId(field.local705))throw Error('مساحة المندوب غير مرتبطة بإدارة محلية');
+  const records=[],base=prior.directExchange64?.localBaseline||field.base||{};
+  for(const f of prior.families){
+   const b=x32bundle(prior,f.id);x32checkBundle(b,prior);
+   if(f.area!==field.area&&!direct64Core.validMove(b,field.area))throw Error('نقل أسرة خارج نطاق الحارة');
+   if(await x32hash(b)!==base[f.id])records.push({familyId:f.id,baseHash:base[f.id]||null,bundle:b})
+  }
+  const deltas=a33deltas(prior);
+  p={format:'amalona-local-direct-v2',kind:'update',source,target:field.local705,area:field.area,id,records,deltas};
+ }
+ direct64Local.check(p);
+ const raw=await backup675seal(JSON.stringify(p),password);
+ if(direct64localGuard()!==source||db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت البيانات أثناء التصدير');
+ download('Amalona-direct-'+today()+'-'+id.slice(0,8)+'.amalona',raw,'application/json');
+ toast('تم تجهيز ملف التبادل المشفر؛ لا يلزم أصل تسليم')
+}
+function direct64localSend(){
+ direct64localGuard();const fieldMode=!!db.exchange32?.field;
+ modal(fieldMode?'إرسال بيانات حارتي':'إرسال بيانات الحارة',(fieldMode?'':field('الحارة',select('area',db.areas.map(a=>[a.id,a.name]),db.areas[0]?.id||'',true),true))+x32password()+'<p>تبادل محلي دون خادم. كلمة المرور لحماية الملف فقط، وليست مفتاح تسليم.</p>',async v=>{await direct64localExport(v.area,v.password);return true},'تصدير الملف')
+}
+function direct64localReceive(){
+ const workspace=direct64localGuard();
+ modal('استقبال بيانات محلية',field('ملف آمالنا المشفر','<input type="file" id="direct64localfile" accept=".amalona" required>',true)+x32password(),async v=>{
+  const file=document.getElementById('direct64localfile')?.files?.[0];
+  if(!file||!file.size||file.size>80000000)throw Error('اختر ملفًا صالحًا');
+  const p=JSON.parse(await backup675open(await file.text(),v.password));direct64Local.check(p);
+  if(direct64localGuard()!==workspace)throw Error('تغيرت مساحة العمل');
+  const prior=db,stamp=JSON.stringify(prior);
+  let next;
+  if(p.kind==='snapshot'){
+   if(!confirm('استقبال بيانات الحارة مع الحفاظ على التعديلات المحلية؟'))return false;
+   next=await direct64Local.receive(prior,p,workspace)
+  }else{
+   let plan=await direct64Local.merge(prior,p,workspace);
+   if(plan.conflicts.length){
+    const rows=plan.conflicts.map(x=>'<details><summary>'+esc(x.after.family.name)+'</summary><pre style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(JSON.stringify({administration:x.before,delegate:x.after},null,2))+'</pre></details>').join('');
+    modal('مراجعة التحديثات المحلية','<p>راجع السجلات المتعارضة قبل الاعتماد.</p>'+rows,async()=>{
+     if(direct64localGuard()!==workspace||db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت قاعدة البيانات؛ أعد الاستيراد');
+     const checked=await direct64Local.merge(prior,p,workspace,true);
+     if(db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت قاعدة البيانات؛ أعد الاستيراد');
+     direct64save(checked.next,prior);await direct64flush();render();toast('تم دمج البيانات المحلية');return true
+    },'اعتماد الدمج');return false
+   }
+   if(!confirm('اعتماد تحديثات الحارة المحلية؟'))return false;
+   next=plan.next
+  }
+  if(db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت البيانات أثناء الاستقبال');
+  if(next!==prior){direct64save(next,prior);await direct64flush()}
+  render();toast('تم استقبال البيانات المحلية');return true
+ },'استقبال')
+}
+function direct64localUI(){
+ return panel('<h2>إرسال واستقبال محلي</h2><p class="sub">تبادل ملفات مشفرة دون أصل تسليم أو اتصال بالخادم.</p><div class="simple686grid"><button type="button" data-direct64local="send" class="primary">'+(db.exchange32?.field?'إرسال بيانات حارتي':'إرسال بيانات الحارة')+'</button><button type="button" data-direct64local="receive">استقبال البيانات</button></div>')
+}
+const direct64localPreviousExchange=exchange,direct64localPreviousQuick=simple686quick,direct64localPreviousAction=doAction;
+exchange=function(){return access705local()?simple686css+heading('تبادل البيانات المحلي','مساحة مستقلة')+direct64localUI():direct64localPreviousExchange()};
+simple686quick=function(){return access705local()?direct64localUI():direct64localPreviousQuick()};
+doAction=function(a,id){
+ if(access705local()&&['x32dispatch','x32return','x32install','x32merge','x32cancel'].includes(a)){
+  if(a==='x32cancel')throw Error('الحزم السابقة خارج العمل الجديد');
+  return ['x32dispatch','x32return'].includes(a)?direct64localSend():direct64localReceive()
+ }
+ return direct64localPreviousAction(a,id)
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-direct64local]');if(!b)return;access701handle(()=>b.dataset.direct64local==='send'?direct64localSend():direct64localReceive())});
+
+access705exchange=function(){return simple686css+heading('تبادل البيانات المحلي','مساحة مستقلة')+direct64localUI()};
+access705quick=direct64localUI;
