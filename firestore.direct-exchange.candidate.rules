@@ -336,7 +336,7 @@ service cloud.firestore {
       allow delete: if false;
     }
 
-    // V6.5.64 candidate: independent encrypted record operations, not linked handover cycles.
+    // V6.5.64 candidate: independent authenticated record operations, not linked handover cycles.
     // This candidate does not deploy or change the production mailbox.
     match /institution/governance/directExchange/{member}/areas/{area}/operations/{operation} {
       function assignedDirect() {
@@ -377,10 +377,10 @@ service cloud.firestore {
           let p = getAfter(parentPathDirect()).data;
           return !exists(parentPathDirect()) && existsAfter(parentPathDirect()) &&
             p.sender == request.auth.uid && p.createdAt == request.time &&
-            d.keys().hasAll(['index','cipher']) && d.keys().hasOnly(['index','cipher']) &&
+            d.keys().hasAll(['index','content']) && d.keys().hasOnly(['index','content']) &&
             d.index is int && d.index >= 0 && d.index < p.parts &&
-            part == string(d.index) && d.cipher is string &&
-            d.cipher.size() > 0 && d.cipher.size() <= 450000;
+            part == string(d.index) && d.content is string &&
+            d.content.size() > 0 && d.content.size() <= 450000;
         }
         allow get, list: if canReadDirect();
         allow create: if verified() && validChunkDirect() &&
