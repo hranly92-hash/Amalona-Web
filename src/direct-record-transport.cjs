@@ -20,9 +20,13 @@ function directTransport(cryptoApi = globalThis.crypto) {
   const binding=aad(meta);
   const raw=encoder.encode(JSON.stringify(payload));
   if(!raw.length||raw.length>3500000)throw Error('Operation too large');
-  const secret=await cryptoApi.subtle.generateKey({name:'AES-GCM',length:256},true,['encrypt','decrypt']);
+  const secretBytes=cryptoApi.getRandomValues(new Uint8Array(32));
+  let secret,wrapped;
+  try{secret=await cryptoApi.subtle.importKey('raw',secretBytes,{name:'AES-GCM'},false,['encrypt']);
+      wrapped=await cryptoApi.subtle.encrypt({name:'RSA-OAEP',label:binding},publicKey,secretBytes);
+  }finally{secretBytes.fill(0)}
   const iv=cryptoApi.getRandomValues(new Uint8Array(12));
-  const wrapped=await cryptoApi.subtle.wrapKey('raw',secret,publicKey,{name:'RSA-OAEP',label:binding});
+  
   const cipher=await cryptoApi.subtle.encrypt({name:'AES-GCM',iv,additionalData:binding},secret,raw);
   const body=JSON.stringify({v:4,iv:b64(iv),wrapped:b64(new Uint8Array(wrapped)),cipher:b64(new Uint8Array(cipher))});
   const chunks=[];for(let i=0;i<body.length;i+=limit)chunks.push(body.slice(i,i+limit));
@@ -39,7 +43,8 @@ function directTransport(cryptoApi = globalThis.crypto) {
   const binding=aad(p.meta),env=JSON.parse(p.chunks.join(''));
   if(!exact(env,['v','iv','wrapped','cipher'])||env.v!==4||![env.iv,env.wrapped,env.cipher].every(s=>typeof s==='string'))throw Error('Invalid envelope');
   const iv=un64(env.iv);if(iv.length!==12)throw Error('Invalid IV');
-  const key=await cryptoApi.subtle.unwrapKey('raw',un64(env.wrapped),privateKey,{name:'RSA-OAEP',label:binding},{name:'AES-GCM',length:256},false,['decrypt']);
+  const secretBytes=new Uint8Array(await cryptoApi.subtle.decrypt({name:'RSA-OAEP',label:binding},privateKey,un64(env.wrapped)));
+  let key;try{if(secretBytes.length!==32)throw Error('Invalid content key');key=await cryptoApi.subtle.importKey('raw',secretBytes,{name:'AES-GCM'},false,['decrypt']);}finally{secretBytes.fill(0)}
   return JSON.parse(decoder.decode(await cryptoApi.subtle.decrypt({name:'AES-GCM',iv,additionalData:binding},key,un64(env.cipher))));
  }
  const ref=(sdk,root,m)=>sdk.doc(root,'directExchange',m.member,'areas',m.area,'operations',m.operationId);
