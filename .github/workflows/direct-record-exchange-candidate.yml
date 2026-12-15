@@ -5,6 +5,8 @@ on:
   pull_request:
     paths:
       - 'src/direct-record-exchange.cjs'
+      - 'src/direct-database-bridge.cjs'
+      - 'tests/direct-database-bridge.test.cjs'
       - 'src/direct-record-transport.cjs'
       - 'tests/direct-record-transport.test.cjs'
       - 'tests/direct-record-exchange.test.cjs'
@@ -22,7 +24,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node tests/direct-record-exchange.test.cjs && node tests/direct-record-transport.test.cjs
+      - run: node tests/direct-record-exchange.test.cjs && node tests/direct-record-transport.test.cjs && node tests/direct-database-bridge.test.cjs
   rules:
     runs-on: ubuntu-latest
     timeout-minutes: 15
