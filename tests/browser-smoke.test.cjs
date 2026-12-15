@@ -65,6 +65,52 @@ async function main(){
    direct64confirmRows(d,h,[{...result[0],revision:3,number:33}]);
    return [...first,rejected,d.families[0].number,d.directExchange64.baseline.f.needsRefresh];
   }),['Edited after send',22,22,2,true,22,true]);
+  // Two independent synthetic local databases; real application exchange code,
+  // with an in-memory Firestore adapter. No production account or network writes.
+  assert.deepEqual(await page.evaluate(async()=>{
+   const saved={db,cloud663user,gov664record,gov664sdk,gov664db,mem665rows,mem665self,access701cache,access701state,access705local,gov664connect,direct64save,direct64flush,render,toast,screen:access701screen,confirm:window.confirm};
+   const docs=new Map(),root='institution/governance',get=key=>({exists:()=>docs.has(key),data:()=>clone(docs.get(key))});
+   const sdk={
+    doc:(base,...parts)=>[base,...parts].join('/'),
+    collection:(base,...parts)=>[base,...parts].join('/'),
+    serverTimestamp:()=>Date.now(),
+    getDocFromServer:async key=>get(key),
+    getDocsFromServer:async path=>({docs:[...docs].filter(([k])=>k.startsWith(path+'/')&&!k.slice(path.length+1).includes('/')).map(([k,v])=>({id:k.split('/').pop(),data:()=>clone(v)}))}),
+    writeBatch:()=>{const rows=[];return {set:(k,v)=>rows.push([k,v]),commit:async()=>{for(const [k,v] of rows)docs.set(k,clone(v))}}},
+    runTransaction:async (_db,fn)=>{const rows=[];const result=await fn({get:async k=>get(k),set:(k,v)=>rows.push([k,v])});for(const [k,v] of rows)docs.set(k,clone(v));return result}
+   };
+   try{
+    access701state=()=> 'active';access705local=()=>false;gov664connect=async()=>{gov664sdk=sdk;gov664db={};return root};
+    direct64save=(next,prior)=>{if(db!==prior)throw Error('changed database');db=next};direct64flush=async()=>{};
+    render=()=>{};toast=()=>{};access701screen=()=>{};window.confirm=()=>true;
+    const member={uid:'synthetic-delegate',areaId:'a',role:'delegate',active:true,operationMode:'active',permissions:{exchange:true},startsAt:{toMillis:()=>Date.now()-10000},endsAt:{toMillis:()=>Date.now()+1000000}};
+    gov664record={ownerUid:'synthetic-owner'};mem665rows=[member];
+    let administration=blank(),delegate=blank();
+    administration.areas=[{id:'a',name:'Synthetic A'}];administration.families=[{id:'f',number:1,name:'Initial',area:'a',active:true,count:2,history:[]}];administration.seq=1;
+    const asOwner=()=>{db=administration;cloud663user={uid:'synthetic-owner'};mem665self=null;access701cache={grant:{role:'owner'}}};
+    const asDelegate=()=>{db=delegate;cloud663user={uid:member.uid};mem665self=member;access701cache={grant:{role:'delegate',area:'a'}}};
+    const operations=direction=>[...docs].filter(([k,v])=>k.includes('/operations/')&&k.split('/').length===8&&v.direction===direction).map(([k,v])=>({operationId:k.split('/').pop(),direction,sender:v.sender,member:v.member,area:v.area,recipient:direction==='toMember'?member.uid:'owner'}));
+    asOwner();await direct64send(member);administration=db;
+    asDelegate();const inbound=operations('toMember');for(const m of inbound)await direct64open(m);
+    delegate=db;delegate.families[0].name='First update';
+    await direct64send(member);delegate=db;
+    const first=operations('toAdmin')[0];if(!first)throw Error('No update queued');
+    asOwner();await direct64open(first);administration=db;
+    asDelegate();await direct64status();delegate=db;
+    const baseline=delegate.directExchange64.baseline.f.revision;
+    delegate.families[0].name='Second update';
+    await direct64send(member);delegate=db;
+    const second=operations('toAdmin').find(x=>x.operationId!==first.operationId);if(!second)throw Error('Second update missing');
+    asOwner();await direct64open(second);administration=db;
+    await direct64open(second);administration=db;
+    asDelegate();await direct64status();delegate=db;
+    let denied=false;try{direct64scope({...second,area:'wrong'},member.uid,true)}catch(e){denied=true}
+    return [inbound.length,administration.families[0].name,administration.families.length,baseline,delegate.directExchange64.baseline.f.revision,delegate.directExchange64.history.filter(x=>x.status==='confirmed').length,denied];
+   }finally{
+    db=saved.db;cloud663user=saved.cloud663user;gov664record=saved.gov664record;gov664sdk=saved.gov664sdk;gov664db=saved.gov664db;mem665rows=saved.mem665rows;mem665self=saved.mem665self;access701cache=saved.access701cache;access701state=saved.access701state;access705local=saved.access705local;gov664connect=saved.gov664connect;direct64save=saved.direct64save;direct64flush=saved.direct64flush;render=saved.render;toast=saved.toast;access701screen=saved.screen;window.confirm=saved.confirm;
+   }
+  }),[3,'Second update',1,2,3,2,true]);
+
 
 
  }
