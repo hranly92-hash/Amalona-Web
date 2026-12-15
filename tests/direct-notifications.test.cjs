@@ -6,8 +6,8 @@ const ctx=vm.createContext({
  access701ready:true,access705switching:false,access701state:()=>state,access705local:()=>false,
  access705storageKey:k=>k,access701cache:{bound:who},cloud663user:{uid:who},
  document:{querySelector:()=>null,addEventListener:()=>{}},navigator:{onLine:true},
- notice695add:()=>{},notice695paint:()=>{},notice695start:()=>{},notice695tasks:()=>{},
- notice695scopes:()=>['acct:'+ctx.cloud663user.uid],$:()=>({open:false}),view:'dashboard',mem665state:()=> 'نشط',perm676has:(m,k)=>m[k]!==false,today:()=> '2026-12-16',window:{},a36alerts:()=>[],a36notifications:()=>'',final692foreground:async()=>{},render:()=>{},direct64enabled:()=>false
+ notice695queue:[],notice695add:()=>{},notice695paint:()=>{},notice695start:()=>{},notice695tasks:()=>{},
+ notice695scopes:()=>['acct:'+ctx.cloud663user.uid],$:()=>({open:false,style:{},querySelector:()=>null}),view:'dashboard',mem665state:()=> 'نشط',perm676has:(m,k)=>m[k]!==false,today:()=> '2026-12-16',window:{},a36alerts:()=>[],a36notifications:()=>'',final692foreground:async()=>{},render:()=>{},direct64enabled:()=>false
 });
 vm.runInContext(fs.readFileSync('src/direct-notifications-candidate.js','utf8'),ctx);
 const run=s=>vm.runInContext(s,ctx);

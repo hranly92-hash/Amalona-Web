@@ -5,7 +5,7 @@
     "predeploy": [
       "bash scripts/build-firebase.sh",
       "node scripts/build-direct-candidate.cjs",
-      "PIN_ENTRY_CANDIDATE=1 node scripts/build-fresh-start.cjs"
+      "NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 node scripts/build-fresh-start.cjs"
     ],
     "ignore": [
       "**/.*",

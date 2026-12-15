@@ -17,7 +17,7 @@ function n67bell(){
 }
 let n67audio=null;
 function n67soundKey(who){return n67key(who)+'.sound'}
-function n67soundEnabled(){const who=n67identity();return !!who&&localStorage.getItem(n67soundKey(who))==='1'}
+function n67soundEnabled(){const who=n67identity();try{return !!who&&localStorage.getItem(n67soundKey(who))==='1'}catch(e){return false}}
 function n67audioPrepare(){
  if(!n67soundEnabled())return;
  try{const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;n67audio??=new AC();if(n67audio.state==='suspended')void n67audio.resume().catch(()=>{})}catch(e){}
@@ -50,20 +50,22 @@ function n67open(action){
  else if(action==='outbox')void simple686transfer('outbox');
  else if(action==='account'){view='settings';filters={};render()}else if(action==='dashboard'){view='dashboard';filters={};render()}
 }
-const n67oldAdd=notice695add;
+const n67oldScopes=notice695scopes;
+notice695scopes=function(){const who=n67identity();return [...n67oldScopes(),...(who?['n67:'+who]:[])]};
 notice695add=function(scope,ids,title,action=''){
  const who=n67identity();
  if(!who||!notice695scopes().includes(scope))return;
  const fresh=[];
  for(const id of new Set(ids)){if(n67add(scope+':'+id,typeof title==='function'?title(1):title,action))fresh.push(id)}
- if(fresh.length){n67oldAdd(scope,fresh,title,action);n67chime()}
+ if(fresh.length){notice695queue.push({scope:'n67:'+who,keys:fresh.map(id=>scope+':'+id),title:typeof title==='function'?title(fresh.length):title,action});notice695paint();n67chime()}
  if(fresh.length&&view==='notifications'&&!$('#dlg').open)render()
 };
 const n67oldPaint=notice695paint;
 notice695paint=function(){
- n67oldPaint();const bar=$('#notice695bar');if(!bar)return;
- const who=n67identity();if(!who){bar.style.display='none';n67bell();return}
- const n=notice695queue.find(x=>notice695scopes().includes(x.scope));
+ const who=n67identity();
+ notice695queue=notice695queue.filter(n=>who&&n.scope==='n67:'+who);
+ n67oldPaint();const bar=$('#notice695bar');if(!bar)return;if(!who){bar.style.display='none';n67bell();return}
+ const n=notice695queue.find(x=>x.scope==='n67:'+who);
  if(n&&n.action){
   const b=bar.querySelector('button.primary');
   if(b){b.textContent='عرض التفاصيل';b.onclick=()=>{

@@ -11,6 +11,9 @@ on:
       - 'firebase.json'
       - 'package.json'
       - 'scripts/build-firebase.sh'
+      - 'scripts/build-fresh-start.cjs'
+      - 'src/direct-notifications-candidate.js'
+      - 'tests/direct-notifications.test.cjs'
       - '.github/workflows/deploy-firebase.yml'
 concurrency:
   group: amalona-production
@@ -55,8 +58,9 @@ jobs:
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.direct-exchange.test.json "node tests/direct-exchange-rules.test.cjs"
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.fresh-start.test.json "node tests/fresh-start-rules.test.cjs"
       - run: node scripts/build-direct-candidate.cjs
-      - run: PIN_ENTRY_CANDIDATE=1 node scripts/build-fresh-start.cjs
-      - run: PIN_ENTRY_CANDIDATE=1 FRESH_START=1 DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
+      - run: node tests/direct-notifications.test.cjs
+      - run: NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 node scripts/build-fresh-start.cjs
+      - run: NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 FRESH_START=1 DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
       - run: node tests/pin-entry-browser.test.cjs
   publish:
     needs: verify
