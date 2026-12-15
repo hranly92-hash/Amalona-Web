@@ -2,7 +2,7 @@
 // Candidate bridge for canonical Amalona local family database.
 // Caller supplies x32checkBundle-compatible validation; commits resulting DB with its
 // existing atomic save and a compare-and-swap guard. No dependence on exchange32 dispatches.
-function directDatabase({bundle,validate,copy=structuredClone,normalize=s=>String(s??'').trim(),now=()=>new Date().toISOString()}) {
+function directDatabase({bundle,validate,copy=structuredClone,normalize=s=>String(s??'').trim(),allowMove=()=>false,now=()=>new Date().toISOString()}) {
  const id=s=>typeof s==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(s)&&!['__proto__','constructor','prototype'].includes(s);
  const equal=(a,b)=>{const sort=v=>Array.isArray(v)?v.map(sort):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort().map(k=>[k,sort(v[k])])):v;return JSON.stringify(sort(a))===JSON.stringify(sort(b))};
  const areaExists=(d,area)=>id(area)&&d.areas.some(a=>a.id===area);
@@ -42,8 +42,9 @@ function directDatabase({bundle,validate,copy=structuredClone,normalize=s=>Strin
   const receipts=d.directExchange64?.receipts||{};
   if(Object.hasOwn(receipts,receiptKey)){if(receipts[receiptKey].digest!==operation.digest)throw Error('Operation collision');return {next:d,alreadyApplied:true}}
   const next=copy(d),seen=new Set();
-  for(const w of writes){const f=check(w.bundle,next,area);if(w.familyId!==f.id||seen.has(f.id))throw Error('Invalid write');seen.add(f.id);
+  for(const w of writes){const target=w.bundle?.family?.area;const f=check(w.bundle,next,target);if(!areaExists(next,target)||w.familyId!==f.id||seen.has(f.id))throw Error('Invalid write');seen.add(f.id);
    const old=d.families.find(x=>x.id===f.id),current=old?bundle(d,f.id):null;
+   if(target!==area&&(!old||old.area!==area||!allowMove(w.bundle,area,current)))throw Error('Unauthorized transfer');
    if(old&&old.area!==area)throw Error('Area conflict');
    if(!baseline.has(f.id)||!equal(current,baseline.get(f.id)))throw Error('Authoritative record changed');
    if(duplicate(next,f))throw Error('Possible duplicate family');
