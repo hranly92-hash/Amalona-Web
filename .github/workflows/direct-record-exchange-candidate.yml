@@ -7,6 +7,8 @@ on:
       - 'src/direct-record-exchange.cjs'
       - 'src/direct-aid.cjs'
       - 'src/direct-local.cjs'
+      - 'src/direct-work.cjs'
+      - 'tests/direct-work.test.cjs'
       - 'tests/direct-local.test.cjs'
       - 'tests/direct-aid.test.cjs'
       - 'src/direct-browser-candidate.js'
@@ -31,7 +33,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node tests/direct-record-exchange.test.cjs && node tests/direct-record-transport.test.cjs && node tests/direct-database-bridge.test.cjs && node tests/direct-aid.test.cjs && node tests/direct-local.test.cjs
+      - run: node tests/direct-record-exchange.test.cjs && node tests/direct-record-transport.test.cjs && node tests/direct-database-bridge.test.cjs && node tests/direct-aid.test.cjs && node tests/direct-local.test.cjs && node tests/direct-work.test.cjs
   rules:
     runs-on: ubuntu-latest
     timeout-minutes: 15
