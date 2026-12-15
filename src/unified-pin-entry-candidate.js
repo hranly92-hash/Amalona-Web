@@ -23,10 +23,11 @@ access701start=function(){
 };
 async function pin65createLocal(){
  if(!pin65eligible()||!pin65stageOpen||access705entry.kind!=='unclaimed'||cloud663user)throw Error('افتح إعدادات المساحة الجديدة أولًا');
- if(!confirm('إنشاء مساحة محلية مستقلة؟ لن تُنقل إليها أي بيانات مؤسسية.'))return;
+ if(!confirm('إنشاء مساحة مستقلة محمية برمز الدخول؟ على الويب يُحفظ مفتاح التشفير في ملف المتصفح؛ احفظ نسخة احتياطية مشفرة خارج الجهاز. لن تُنقل بيانات المؤسسة.'))return;
  const stage=pin65read();if(!stage)throw Error('رمز الدخول غير محفوظ');
  const e=access705dir.add('local',{});
  localStorage.setItem('amalona.fresh.entry6565.pin.'+e.id,JSON.stringify(stage));
+ if(window.AmalonaWeb)localStorage.setItem('amalona.fresh.entry6565.device.'+e.id,'1');
  await access705switch(e.id);
 }
 const pin65originalResume=session694resume;
@@ -105,12 +106,13 @@ access707mount=function(){
  const b=document.createElement('button');b.id='pin65account';b.type='button';b.textContent=access705local()?'ربط البريد الإلكتروني / طلب الانضمام':'تبديل الحساب المؤسسي';
  b.onclick=()=>access701handle(async()=>{
   if(access701state()!=='active'||!navigator.onLine)throw Error('يلزم فتح الحساب والاتصال بالإنترنت');
-  if(!confirm('ربط حساب مؤسسي مستقل؟ تبقى بيانات الحساب الحالي محفوظة.'))return;
+  if(!confirm('ربط حساب مؤسسي مستقل؟ تبقى بيانات الحساب الحالي محفوظة. على الويب يُحفظ مفتاح التشفير داخل ملف المتصفح؛ احفظ نسخة احتياطية مشفرة.'))return;
   const current=access705entry.id,old=access701cache.pin;
   if(!old||old.uid!==access701cache.bound)throw Error('رمز الحساب غير متاح');
   if(access705entry.id!==current||access701state()!=='active')throw Error('تغير الحساب');
   const e=access705dir.add('enrollment');
   localStorage.setItem('amalona.fresh.entry6565.pin.'+e.id,JSON.stringify({salt:old.salt,hash:old.hash,attempts:0,retryAt:0}));
+  if(window.AmalonaWeb)localStorage.setItem('amalona.fresh.entry6565.device.'+e.id,'1');
   await access705switch(e.id)
  });host.append(b);
 };

@@ -64,10 +64,7 @@ async function main(){
  await lp.locator('[name=pin]').fill('482716');await lp.locator('[name=repeat]').fill('482716');await lp.locator('#access701controls button[type=submit]').click();
  await lp.waitForFunction(()=>pin65stageOpen);
  await lp.getByRole('button',{name:'بدء العمل المستقل على هذا الجهاز',exact:true}).click();
- const password='synthetic-local-password-6565';
- await lp.locator('dialog input[name=pw]').fill(password);
- await lp.locator('dialog input[name=repeat]').fill(password);
- await lp.locator('dialog[open] button[type=submit]').click();
+
  await lp.waitForFunction(()=>access705local()&&access701state()==='pin');
  assert.equal(await lp.locator('#access701gate input[name=repeat]').count(),0);
  await lp.locator('#access701gate input[name=pin]').fill('482716');await lp.locator('#access701gate button[type=submit]').click();
@@ -75,13 +72,13 @@ async function main(){
  await lp.evaluate(()=>{db.settings.name='Synthetic independent workspace';if(!persist())throw Error('save failed')});
  await lp.evaluate(()=>AmalonaWeb.finishWrites());
  await lp.reload();
- await lp.locator('dialog input[aria-label="كلمة مرور قاعدة البيانات"]').fill(password);
- await lp.locator('dialog[open] button[type=submit]').click();
+
  await lp.waitForFunction(()=>access701state()==='pin');
  await lp.locator('#access701gate input[name=pin]').fill('482716');await lp.locator('#access701gate button[type=submit]').click();
  await lp.waitForFunction(()=>access701state()==='active');
  assert.equal(await lp.evaluate(()=>db.settings.name),'Synthetic independent workspace');
  assert.equal(await lp.evaluate(()=>AmalonaWeb.encrypted()),true);
+ assert.equal(await lp.locator('dialog[open]').count(),0);
  await localCtx.close();
  assert.deepEqual(errors,[]);
  console.log('PIN FIRST: SETUP, RELOAD, WRONG PIN, VERIFIED BINDING, REVOKED ACCESS PASSED');

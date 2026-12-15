@@ -95,6 +95,29 @@ function askNewWorkspacePassword(){
   form.onsubmit=e=>{e.preventDefault();const v=new FormData(form),pw=String(v.get('pw')||'');if(pw!==v.get('repeat')){form.querySelector('[role=status]').textContent='كلمتا المرور غير متطابقتين';return}dlg.close();dlg.remove();resolve(pw)}
  })
 }
+// New PIN-first workspaces use a random database key wrapped by a
+// non-extractable browser-profile key. Older password-encrypted databases
+// retain their original protection and are never silently converted.
+const DEVICE_KEY_SLOT='pin-entry-device-key-v1';
+function deviceKeyRead(){return new Promise((resolve,reject)=>{const r=store.transaction('state','readonly').objectStore('state').get(DEVICE_KEY_SLOT);r.onsuccess=()=>resolve(r.result||null);r.onerror=()=>reject(r.error)})}
+function deviceKeyWrite(value){return new Promise((resolve,reject)=>{const tx=store.transaction('state','readwrite');tx.objectStore('state').put(value,DEVICE_KEY_SLOT);tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error||Error('تعذر حفظ مفتاح الجهاز'))})}
+const deviceAAD=()=>new TextEncoder().encode('amalona-device-key-v1:'+workspace);
+async function deviceKeyLoad(record){
+ if(!record||record.version!==1||record.key?.type!=='secret'||record.key.extractable!==false||record.key.algorithm?.name!=='AES-GCM'||!(record.iv instanceof Uint8Array)||record.iv.length!==12||!(record.wrapped instanceof ArrayBuffer))throw Error('مفتاح الجهاز غير صالح؛ لم يتم استبدال البيانات');
+ localCipher=(await import('./vendor/local-crypto.js')).gcm;
+ const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:record.iv,additionalData:deviceAAD()},record.key,record.wrapped);
+ if(bytes.byteLength!==32)throw Error('تعذر فتح مفتاح البيانات');
+ return new Uint8Array(bytes)
+}
+async function deviceKeyCreate(){
+ const key=await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+ const iv=crypto.getRandomValues(new Uint8Array(12)),bytes=crypto.getRandomValues(new Uint8Array(32));
+ try{
+  const wrapped=await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:deviceAAD()},key,bytes);
+  await deviceKeyWrite({version:1,key,iv,wrapped});
+  return await deviceKeyLoad(await deviceKeyRead())
+ }finally{bytes.fill(0)}
+}
 async function init(id='legacy',password){
  if(ready||initializing)throw Error('أعد فتح التطبيق قبل تغيير مساحة العمل');
  const names=workspaceNames(id);workspace=names.id;key=names.journal;dbName=names.db;
@@ -107,9 +130,17 @@ async function init(id='legacy',password){
  const journal=localStorage.getItem(key),saved=await read(),record=journal!==null?journal:saved;
  if(encryptedRecord(saved)&&journal!==null&&!encryptedRecord(journal))throw Error('سجل استرداد غير مشفر بعد تفعيل الحماية؛ اطلب دعمًا دون حذف البيانات.');
  if(workspace!=='legacy'&&record&&!encryptedRecord(record))throw Error('مساحة العمل الجديدة يجب أن تكون مشفرة؛ لم يتم استبدال السجل.');
- if(workspace!=='legacy'&&!record){
-  const salt=crypto.getRandomValues(new Uint8Array(16));localKey=await deriveLocal(password===undefined?await askNewWorkspacePassword():password,salt);localSalt=b64(salt);
-  raw='';
+ const deviceKey=await deviceKeyRead(),deviceMode=localStorage.getItem('amalona.fresh.entry6565.device.'+workspace)==='1';
+ if(deviceKey){
+  localKey=await deviceKeyLoad(deviceKey);
+  localSalt=record?parseLocal(record).salt:b64(crypto.getRandomValues(new Uint8Array(16)));
+  raw=record?openLocal(record,localKey):'';
+ }else if(deviceMode&&record){
+  throw Error('مفتاح الجهاز غير متاح؛ استعد النسخة الاحتياطية دون حذف السجل');
+ }else if(workspace!=='legacy'&&!record){
+  const salt=crypto.getRandomValues(new Uint8Array(16));
+  localKey=deviceMode?await deviceKeyCreate():await deriveLocal(password===undefined?await askNewWorkspacePassword():password,salt);
+  localSalt=b64(salt);raw='';
  }else raw=encryptedRecord(record)?await askUnlock(record):record;
  if(journal!==null){await write(journal);if(localStorage.getItem(key)===journal)localStorage.removeItem(key)}
  ready=true;
