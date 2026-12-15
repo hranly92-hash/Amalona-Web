@@ -301,7 +301,23 @@ async function direct64open(m){
 }
 async function direct64inbox(t){
  const who=cloud663user?.uid,owner=mem665owner(),direction=owner?'toAdmin':'toMember',root=await gov664connect(),sdk=gov664sdk;
- const snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'directExchange',t.uid,'areas',t.areaId,'operations'),sdk.where('direction','==',direction),sdk.limit(5000)));
+ const query=sdk.query(sdk.collection(root,'directExchange',t.uid,'areas',t.areaId,'operations'),sdk.where('direction','==',direction),sdk.limit(5000));
+ let snap;
+ try{snap=await sdk.getDocsFromServer(query)}
+ catch(e){
+  if(e?.code!=='permission-denied')throw e;
+  // Retry only after renewing the authenticated account and rechecking its
+  // exact server-approved role/area. Never fall back to legacy mailboxes.
+  const user=cloud663user;
+  if(!user||user.uid!==who)throw Error('تغير الحساب. افتح الحساب المعتمد مرة أخرى.');
+  await user.getIdToken(true);await hub668refresh();
+  if(cloud663user?.uid!==who||mem665owner()!==owner)throw Error('تغير الحساب أو الدور. أعد المحاولة.');
+  const approved=owner?parcel672targets().some(x=>x.uid===t.uid&&x.areaId===t.areaId):parcel672member()?.uid===t.uid&&parcel672member()?.areaId===t.areaId&&access701cache.grant?.area===t.areaId;
+  if(!approved)throw Error('صلاحية تبادل البيانات لهذه الحارة غير معتمدة أو انتهت. راجع إدارة المؤسسة.');
+  try{snap=await sdk.getDocsFromServer(query)}
+  catch(retry){if(retry?.code==='permission-denied')throw Error('رفض الخادم قراءة وارد الحارة رغم تجديد الحساب والتحقق من الاعتماد. راجع الإدارة للتأكد من الإصدار وصلاحية التبادل. بياناتك المحلية لم تُحذف.');throw retry}
+ }
+ if(cloud663user?.uid!==who)throw Error('تغير الحساب أثناء الاستقبال.');
  const state=db.directExchange64||{},all=snap.docs.map(d=>({id:d.id,...d.data()}));
  const applied=x=>owner?state.receipts?.[x.sender+':'+x.id]?.digest===x.digest:state.received?.[x.id]===x.digest;
  // Oldest first so family data is installed before linked aid/task allocations.
