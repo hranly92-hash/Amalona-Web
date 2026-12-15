@@ -153,5 +153,15 @@ function printReport(html){const w=window.open('','_blank');if(!w){notify('اس�
 window.AmalonaNative={load:()=>raw,save,exportFile,inflateRaw,readPdfWords,printReport,printPage:browserPrint};
 window.AmalonaWeb={init,flush,enableEncryption,lockLocal,encrypted:()=>!!localKey,workspace:()=>workspace,finishWrites:waitFlush};window.addEventListener('online',()=>void flush());window.addEventListener('pageshow',()=>void flush());
 let installEvent=null;window.addEventListener('beforeinstallprompt',e=>{e.preventDefault();installEvent=e});window.u6install=async()=>{if(installEvent){await installEvent.prompt();installEvent=null}else alert('على iPhone/iPad: افتح Safari، ثم مشاركة ← إضافة إلى الشاشة الرئيسية. على الكمبيوتر: استخدم خيار تثبيت التطبيق من قائمة المتصفح.')};
-window.u6offline=async()=>{if(!('serviceWorker' in navigator))return false;await navigator.serviceWorker.register('./sw.js');await navigator.serviceWorker.ready;return true};
+let u6lastUpdate=0;
+window.u6offline=async()=>{
+ if(!('serviceWorker' in navigator))return false;
+ const reg=await navigator.serviceWorker.register('./sw.js',{updateViaCache:'none'});
+ await navigator.serviceWorker.ready;
+ const check=()=>{if(!navigator.onLine||Date.now()-u6lastUpdate<30000)return;u6lastUpdate=Date.now();void reg.update().catch(()=>{})};
+ check();
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)check()});
+ window.addEventListener('online',check);
+ return true
+};
 })();
