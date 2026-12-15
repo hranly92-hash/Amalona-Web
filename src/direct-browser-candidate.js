@@ -1,17 +1,11 @@
 
 /* V6.5.64 direct exchange integration candidate. Institutional mode only.
- * Requires independently tested production rules, automatic device key provisioning,
+ * Requires independently tested production rules, verified account-based routing,
  * and verified multi-device ownership/legacy migration before release. */
 const direct64Core=directRecordExchange(),direct64Transport=directTransport(),direct64DB=directDatabase({
  bundle:x32bundle,validate:(b,d)=>!!x32checkBundle(b,d),copy:clone,normalize:norm,now
 });
-let direct64busy=false,direct64ownerAccount=null;
-async function direct64loadOwner(who){
- const root=await gov664connect(),sdk=gov664sdk,snap=await sdk.getDocFromServer(sdk.doc(root,'exchangeKeys','owner'));
- if(cloud663user?.uid!==who||!snap.exists()||!x32id(snap.data().uid))throw Error('تعذر تحديد حساب الإدارة المعتمد');
- direct64ownerAccount={who,uid:snap.data().uid};return direct64ownerAccount.uid
-}
-function direct64ownerUid(who){return direct64ownerAccount?.who===who?direct64ownerAccount.uid:null}
+let direct64busy=false;
 function direct64state(d){
  return d.directExchange64??={revisions:{},baseline:{},outbox:[],receipts:{},received:{},history:[]}
 }
@@ -24,10 +18,10 @@ function direct64scope(m,who,send){
  const owner=mem665owner(),member=parcel672member(),grant=access701cache.grant;
  if(owner){
   if(db.exchange32?.field||!mem665rows.some(x=>x.uid===m.member&&x.areaId===m.area&&mem665state(x)==='نشط'&&perm676has(x,'exchange'))||
-    (send?m.direction!=='toMember'||m.sender!==who:m.direction!=='toAdmin'||m.sender!==m.member)||m.recipient!==(send?m.member:who))throw Error('الحارة أو الحساب غير مخول');
+    (send?m.direction!=='toMember'||m.sender!==who:m.direction!=='toAdmin'||m.sender!==m.member)||m.recipient!==(send?m.member:'owner'))throw Error('الحارة أو الحساب غير مخول');
  }else if(!member||member.uid!==m.member||member.areaId!==m.area||grant?.area!==m.area||
   (send?m.direction!=='toAdmin'||m.sender!==who:m.direction!=='toMember'||m.recipient!==who)||
-  (send?m.recipient!==direct64ownerUid(who):m.sender!==direct64ownerUid(who)))throw Error('الحارة أو الحساب غير مخول');
+  (send?m.recipient!=='owner':m.sender===who))throw Error('الحارة أو الحساب غير مخول');
 }
 function direct64save(next,prior){
  if(db!==prior)throw Error('تغيرت البيانات؛ أعد المحاولة');
@@ -35,12 +29,6 @@ function direct64save(next,prior){
 }
 async function direct64flush(){
  if(window.AmalonaWeb?.finishWrites&&!await window.AmalonaWeb.finishWrites())throw Error('لم يكتمل حفظ العملية على الجهاز');
-}
-async function direct64key(who,m){
- const root=await gov664connect(),sdk=gov664sdk,slot=m.recipient===m.member?m.member:'owner';
- const snap=await sdk.getDocFromServer(sdk.doc(root,'exchangeKeys',slot));
- if(cloud663user?.uid!==who||!snap.exists()||snap.data().uid!==m.recipient)throw Error('لم يتهيأ التبادل الآمن للحساب المستلم');
- return crypto.subtle.importKey('spki',x32un(snap.data().pub),{name:'RSA-OAEP',hash:'SHA-256'},false,['encrypt'])
 }
 async function direct64revisions(d,area){
  const state=direct64ensure(d),rows=[];
@@ -53,10 +41,10 @@ async function direct64revisions(d,area){
  return rows
 }
 function direct64metaFor(t,direction,who){
- return {operationId:crypto.randomUUID(),direction,sender:who,member:t.uid,area:t.areaId,recipient:direction==='toMember'?t.uid:direct64ownerUid(who)}
+ return {operationId:crypto.randomUUID(),direction,sender:who,member:t.uid,area:t.areaId,recipient:direction==='toMember'?t.uid:'owner'}
 }
 async function direct64send(t){
- const who=cloud663user?.uid,owner=mem665owner();if(!owner)await direct64loadOwner(who);const m=direct64metaFor(t,owner?'toMember':'toAdmin',who);
+ const who=cloud663user?.uid,owner=mem665owner();const m=direct64metaFor(t,owner?'toMember':'toAdmin',who);
  direct64scope(m,who,true);
  const prior=db,stamp=JSON.stringify(prior),next=clone(prior),state=direct64ensure(next);
  let payload;
@@ -79,14 +67,14 @@ async function direct64send(t){
   payload={protocol:4,operationId:m.operationId,sender:who,area:m.area,changes};
   direct64Core.validateOperation(payload,{uid:who,area:m.area,active:true,exchange:true},b=>!!x32checkBundle(b,next))
  }
- const pub=await direct64key(who,m),prepared=await direct64Transport.prepare(m,payload,pub);
+ const prepared=await direct64Transport.prepare(m,payload);
  direct64scope(m,who,true);
  if(db!==prior||JSON.stringify(db)!==stamp)throw Error('تغيرت البيانات أثناء تجهيز الإرسال');
  state.outbox.push(prepared);direct64save(next,prior);await direct64flush();
  await direct64retry(prepared);return true
 }
 async function direct64retry(p){
- const m=p.meta,who=cloud663user?.uid;if(!mem665owner())await direct64loadOwner(who);direct64scope(m,who,true);
+ const m=p.meta,who=cloud663user?.uid;direct64scope(m,who,true);
  const root=await gov664connect(),sdk=gov664sdk;
  await direct64Transport.upload(sdk,gov664db,root,p,meta=>direct64scope(meta,who,true));
  direct64scope(m,who,true);
@@ -162,9 +150,9 @@ async function direct64merge(payload,m,digest){
  direct64save(applied.next,prior);await direct64flush();await direct64ack(m,digest);toast('تم دمج التحديثات بنجاح');render()
 }
 async function direct64open(m){
- const who=cloud663user?.uid;if(!mem665owner())await direct64loadOwner(who);direct64scope(m,who,false);
+ const who=cloud663user?.uid;direct64scope(m,who,false);
  const root=await gov664connect(),sdk=gov664sdk,p=await direct64Transport.fetchPrepared(sdk,root,m,meta=>direct64scope(meta,who,false));
- const local=await auto688local(who,false),payload=await direct64Transport.open(p,local.privateKey,who);
+ const payload=await direct64Transport.open(p,mem665owner()?'owner':who);
  direct64scope(m,who,false);
  if(m.direction==='toMember')await direct64snapshotReceive(payload,m,p.digest);else await direct64merge(payload,m,p.digest)
 }
@@ -174,7 +162,7 @@ async function direct64inbox(t){
  const rows=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
  modal(owner?'التحديثات الواردة':'بيانات الحارة الواردة','<p class="sub">التبادل المباشر — دون أصل تسليم.</p>'+(rows.length?table(['التاريخ','الإجراء'],rows.map((x,i)=>[esc(x.createdAt?.toDate?.().toLocaleString('ar')||'—'),'<button type="button" data-direct64row="'+i+'">استقبال</button>'])):'<p>لا توجد بيانات واردة.</p>')+(rows.length===100?'<p class="notice">القائمة جزئية.</p>':''));
  document.querySelectorAll('[data-direct64row]').forEach(btn=>btn.onclick=()=>direct64run(async()=>{
- const row=rows[Number(btn.dataset.direct64row)],m={operationId:row.id,direction,sender:row.sender,member:t.uid,area:t.areaId,recipient:who};
+ const row=rows[Number(btn.dataset.direct64row)],m={operationId:row.id,direction,sender:row.sender,member:t.uid,area:t.areaId,recipient:owner?'owner':who};
  close();await direct64open(m)
  }))
 }
