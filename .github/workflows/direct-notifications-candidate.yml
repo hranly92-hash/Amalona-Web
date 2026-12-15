@@ -20,5 +20,5 @@ jobs:
       - run: NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 node scripts/build-fresh-start.cjs
       - run: npm install --no-save --package-lock=false playwright
       - run: npx playwright install --with-deps chromium
-      - run: PIN_ENTRY_CANDIDATE=1 FRESH_START=1 DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
+      - run: NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 FRESH_START=1 DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
       - run: node tests/pin-entry-browser.test.cjs
