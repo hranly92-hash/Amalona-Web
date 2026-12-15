@@ -32,6 +32,29 @@ async function main(){
    const ui=document.createElement('div');ui.innerHTML=direct64UI();
    return [typeof direct64Transport.upload,typeof direct64Core.planMerge,typeof direct64DB.receive,rows.length,meta.outbox.length,ui.querySelectorAll('[data-direct64action]').length]
   }),['function','function','function',0,0,3]);
+  // Exercise the real app's validators, local data engine and encrypted file
+  // format together; fixtures contain no real institution data.
+  assert.deepEqual(await page.evaluate(async()=>{
+   const owner='ws-'+'a'.repeat(32),delegate='ws-'+'b'.repeat(32),d=blank();
+   d.areas=[{id:'a',name:'Synthetic A'},{id:'b',name:'Synthetic B'}];
+   d.families=[{id:'f',name:'Synthetic family',area:'a',number:1,count:2,active:true,history:[]}];
+   d.seq=1;d.stock=[{id:'s',name:'Synthetic stock',qty:10}];
+   d.campaigns=[{id:'c',name:'Synthetic aid',stock:'s',area:'',qty:10,deliveries:[],aid33:{quotas:{a:5,b:5},plans:{},type:''}}];
+   const p=await direct64Local.snapshot(d,owner,'a','test-snapshot');
+   const encrypted=await backup675seal(JSON.stringify(p),'synthetic-test-password-2026');
+   const packet=JSON.parse(await backup675open(encrypted,'synthetic-test-password-2026'));
+   let wrong=false;try{await backup675open(encrypted,'wrong-password-2026')}catch(e){wrong=true}
+   const local=await direct64Local.receive(blank(),packet,delegate);
+   const receivedQty=local.stock[0].qty;
+   local.families[0].name='Updated synthetic family';
+   const delta={campaign:'c',delivery:{id:'delivery1',fid:'f',area:'a',qty:2,original33:2,returned33:0,returns33:[],date:'2026-12-15',receiver:'Synthetic recipient'}};
+   const update={format:'amalona-local-direct-v2',kind:'update',source:delegate,target:owner,area:'a',id:'test-update',records:[{familyId:'f',baseHash:p.records[0].baseHash,bundle:x32bundle(local,'f')}],deltas:[delta]};
+   const merged=await direct64Local.merge(d,update,owner);
+   const replay=await direct64Local.merge(merged.next,update,owner);
+   const originalQty=d.stock[0].qty;
+   return [wrong,receivedQty,local.families.length,merged.next.families[0].name,merged.next.stock[0].qty,originalQty,replay.alreadyApplied,merged.next.campaigns[0].deliveries.length,p.aid.campaigns[0].aid33.quotas.b===undefined];
+  }),[true,5,1,'Updated synthetic family',8,10,true,1,true]);
+
  }
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
