@@ -14,7 +14,7 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.62'));
+ await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.63'));
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
@@ -28,6 +28,19 @@ async function main(){
  assert.equal(await page.locator('.simple686links [data-simple686]').count(),4);
  assert.equal(await page.evaluate(()=>typeof field689inbox),'function');
  assert.equal(await page.evaluate(()=>typeof recovery711run),'function');
+ assert.equal(await page.evaluate(()=>typeof exchange713backupForm==='function'&&typeof exchange713review==='function'&&typeof exchange713beforeHandover==='function'),true);
+ assert.deepEqual(await page.evaluate(async()=>{
+  const d=blank();d.areas=[{id:'a',name:'Test'}];d.exchange32={dispatches:[],receipts:[],field:null};
+  const meta={id:'r1',dispatch:'d1',kind:'return',protocol:3};
+  const backup=clone(d);backup.exchange32.dispatches.push({id:'d1',area:'a',year:d.year,created:'2026-01-01T00:00:00Z',state:'open',base:{},count:0,aid33:{campaigns:[],stock:[]},work36:[]});
+  const prior=JSON.stringify(d),result=[];const recovered=await exchange713backupRecord(d,'a',meta,backup);
+  result.push(recovered.id==='d1'&&recovered.recovered713&&JSON.stringify(d)===prior);
+  for(const edit of [b=>b.exchange32.dispatches[0].state='merged',b=>b.exchange32.dispatches[0].id='wrong',b=>b.exchange32.field={id:'x'},b=>b.exchange32.dispatches[0].count=1,b=>b.exchange32.receipts.push({dispatch:'d1'})]){
+   const b=clone(backup);edit(b);try{await exchange713backupRecord(d,'a',meta,b);result.push(false)}catch(e){result.push(true)}
+  }
+  return result;
+ }),[true,true,true,true,true,true]);
+ assert.equal(await page.evaluate(()=>cloud673prepare.toString().includes('exchange713beforeHandover')&&parcel672inbox.toString().includes('receipts')&&parcel672receive.toString().includes('هذه ليست الدورة المرتبطة')),true);
  assert.deepEqual(await page.evaluate(()=>[compact712visibility(true,false,false),compact712visibility(false,true,false),compact712visibility(false,false,false),compact712visibility(false,true,true)]),[
   {members:true,requests:true,admin:true,transfer:false},
   {members:true,requests:false,admin:false,transfer:false},
@@ -133,7 +146,7 @@ async function main(){
  await page.evaluate(()=>window.AmalonaWeb.flush());
  await page.evaluate(async()=>{await window.u6offline()});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:60000});
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.62'));
+ await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.63'));
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
  await page.evaluate(async()=>{
