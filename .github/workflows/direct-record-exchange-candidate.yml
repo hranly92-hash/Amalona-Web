@@ -5,6 +5,9 @@ on:
   pull_request:
     paths:
       - 'src/direct-record-exchange.cjs'
+      - 'src/direct-browser-candidate.js'
+      - 'scripts/build-direct-candidate.cjs'
+      - 'tests/browser-smoke.test.cjs'
       - 'src/direct-database-bridge.cjs'
       - 'tests/direct-database-bridge.test.cjs'
       - 'src/direct-record-transport.cjs'
@@ -39,3 +42,17 @@ jobs:
           java-version: '21'
       - run: npm install --no-save --package-lock=false firebase@12.19.0 @firebase/rules-unit-testing@5.0.2 firebase-tools@15.39.0
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.direct-exchange.test.json "node tests/direct-exchange-rules.test.cjs"
+
+  browser-candidate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: bash scripts/build-firebase.sh
+      - run: node scripts/build-direct-candidate.cjs
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
