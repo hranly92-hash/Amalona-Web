@@ -29,6 +29,26 @@ function directTransport(cryptoApi = globalThis.crypto) {
   if(chunks.length>maxParts)throw Error('Operation too large');
   return {meta:{...meta},digest:await sha(body),chunks};
  }
+ // Split complete record sets into independently retryable, bounded operations.
+ // All operations are prepared before the caller saves its outbox or uploads anything.
+ async function prepareBatches(records,maxRecords,makeMeta,makePayload){
+  if(!Array.isArray(records)||!Number.isInteger(maxRecords)||maxRecords<1||maxRecords>1000||
+     typeof makeMeta!=='function'||typeof makePayload!=='function')throw Error('Invalid batch input');
+  const result=[];
+  async function add(group){
+   const meta=makeMeta(),payload=makePayload(meta,group);
+   try{result.push(await prepare(meta,payload))}
+   catch(e){
+    if(e.message!=='Operation too large'||group.length<2)throw e;
+    const half=Math.floor(group.length/2);
+    await add(group.slice(0,half));await add(group.slice(half))
+   }
+  }
+  if(!records.length)await add([]);
+  else for(let i=0;i<records.length;i+=maxRecords)await add(records.slice(i,i+maxRecords));
+  if(new Set(result.map(p=>p.meta.operationId)).size!==result.length)throw Error('Duplicate batch operation ID');
+  return result;
+ }
  async function verifyPrepared(p){
   check(p.meta);
   if(!Array.isArray(p.chunks)||p.chunks.length<1||p.chunks.length>maxParts||p.chunks.some(x=>typeof x!=='string'||x.length<1||encoder.encode(x).length>450000))throw Error('Invalid chunks');
@@ -69,6 +89,6 @@ function directTransport(cryptoApi = globalThis.crypto) {
   if(!matches(d,p))throw Error('Routing mismatch');
   await verifyPrepared(p);await assertScope(meta);return p;
  }
- return {prepare,open,upload,fetchPrepared,verifyPrepared};
+ return {prepare,prepareBatches,open,upload,fetchPrepared,verifyPrepared};
 }
 module.exports=directTransport;
