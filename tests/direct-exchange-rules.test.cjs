@@ -20,6 +20,12 @@ async function main(){
  b.set(doc(p,'chunks',part),{index:0,content:'synthetic-test'});return b.commit();
  }
  function receipt(db,actor,operation,type,d=digest){return setDoc(doc(ref(db,'alice','a',operation),'receipts',type),{digest:d,actor,createdAt:serverTimestamp()})}
+ // Retired cloud handovers are read-only; no old pending cycle can create a new write.
+ const legacy=(db,id)=>doc(db,'institution/governance/mailboxes','alice','areas','a','parcels',id);
+ await env.withSecurityRulesDisabled(async c=>{await setDoc(legacy(c.firestore(),'old'),{kind:'return',dispatch:'oldbase',sender:'alice',protocol:3,parts:1,createdAt:Timestamp.fromMillis(now)})});
+ await assertSucceeds(getDoc(legacy(owner,'old')));
+ await assertFails(setDoc(legacy(alice,'new'),{kind:'return',dispatch:'oldbase',sender:'alice',protocol:3,parts:1,createdAt:serverTimestamp()}));
+ await assertFails(setDoc(doc(legacy(owner,'old'),'receipts','merged'),{mergedAt:serverTimestamp(),mergedBy:'owner'}));
  // Delegate can submit before any initial dispatch or previous delivery.
  await assertSucceeds(send(alice,'alice','alice','a','op1','toAdmin'));
  await assertSucceeds(getDoc(ref(owner)));await assertSucceeds(getDoc(doc(ref(owner),'chunks','0')));
