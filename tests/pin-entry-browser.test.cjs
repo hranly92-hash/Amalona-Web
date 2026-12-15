@@ -57,6 +57,32 @@ async function main(){
  assert.equal(await page.evaluate(()=>pin65eligible()),false);
  assert.equal(await page.locator('#access701gate input[name=pin]').count(),0);
  assert.ok(await page.evaluate(()=>document.querySelector('.layout').inert));
+ // A separate new installation can work locally without any cloud login.
+ const localCtx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+ const lp=await localCtx.newPage();lp.on('dialog',d=>{if(d.type()==='confirm')d.accept()});lp.on('pageerror',e=>errors.push(e.message));
+ await lp.goto(url);await lp.waitForSelector('#access701gate input[name=pin]');
+ await lp.locator('[name=pin]').fill('482716');await lp.locator('[name=repeat]').fill('482716');await lp.locator('#access701controls button[type=submit]').click();
+ await lp.waitForFunction(()=>pin65stageOpen);
+ await lp.getByRole('button',{name:'بدء العمل المستقل على هذا الجهاز',exact:true}).click();
+ const password='synthetic-local-password-6565';
+ await lp.locator('dialog input[name=pw]').fill(password);
+ await lp.locator('dialog input[name=repeat]').fill(password);
+ await lp.locator('dialog[open] button[type=submit]').click();
+ await lp.waitForFunction(()=>access705local()&&access701state()==='pin');
+ assert.equal(await lp.locator('#access701gate input[name=repeat]').count(),0);
+ await lp.locator('#access701gate input[name=pin]').fill('482716');await lp.locator('#access701gate button[type=submit]').click();
+ await lp.waitForFunction(()=>access701state()==='active');
+ await lp.evaluate(()=>{db.settings.name='Synthetic independent workspace';if(!persist())throw Error('save failed')});
+ await lp.evaluate(()=>AmalonaWeb.finishWrites());
+ await lp.reload();
+ await lp.locator('dialog input[aria-label="كلمة مرور قاعدة البيانات"]').fill(password);
+ await lp.locator('dialog[open] button[type=submit]').click();
+ await lp.waitForFunction(()=>access701state()==='pin');
+ await lp.locator('#access701gate input[name=pin]').fill('482716');await lp.locator('#access701gate button[type=submit]').click();
+ await lp.waitForFunction(()=>access701state()==='active');
+ assert.equal(await lp.evaluate(()=>db.settings.name),'Synthetic independent workspace');
+ assert.equal(await lp.evaluate(()=>AmalonaWeb.encrypted()),true);
+ await localCtx.close();
  assert.deepEqual(errors,[]);
  console.log('PIN FIRST: SETUP, RELOAD, WRONG PIN, VERIFIED BINDING, REVOKED ACCESS PASSED');
  }finally{await browser.close();server.close()}
