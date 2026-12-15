@@ -350,11 +350,7 @@ service cloud.firestore {
       }
       function canReadDirect() { return owner() || memberDirect(); }
       function validIdDirect(v) {
-        return v.matches('^[A-Za-z0-9_-]{1,100}
-    match /{document=**} { allow read, write: if false; }
-  }
-}
-) && !(v in ['__proto__','constructor','prototype']);
+        return v.matches('^[A-Za-z0-9_-]{1,100}$') && !(v in ['__proto__','constructor','prototype']);
       }
       function validDirect() {
         let d = request.resource.data;
@@ -364,11 +360,7 @@ service cloud.firestore {
           d.protocol == 4 && d.direction in ['toMember','toAdmin'] &&
           d.sender == request.auth.uid && d.area == area && d.member == member &&
           d.parts is int && d.parts >= 1 && d.parts <= 12 &&
-          d.digest is string && d.digest.matches('^[a-f0-9]{64}
-    match /{document=**} { allow read, write: if false; }
-  }
-}
-) &&
+          d.digest is string && d.digest.matches('^[a-f0-9]{64}$') &&
           d.createdAt == request.time;
       }
       allow get, list: if canReadDirect();
