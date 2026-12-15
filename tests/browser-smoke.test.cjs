@@ -14,7 +14,7 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.60'));
+ await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.61'));
  await page.evaluate(()=>{view='settings';render()});
  assert.equal(await page.locator('#backup675local').count(),1);
  assert.equal(await page.locator('#tech671check').count(),1);
@@ -27,6 +27,20 @@ async function main(){
  assert.equal(await page.locator('[data-simple686-group]:visible').count(),0);
  assert.equal(await page.locator('.simple686links [data-simple686]').count(),4);
  assert.equal(await page.evaluate(()=>typeof field689inbox),'function');
+ assert.equal(await page.evaluate(()=>typeof recovery711run),'function');
+ assert.deepEqual(await page.evaluate(async()=>{
+  const d=blank();d.areas=[{id:'a',name:'Test'}];d.exchange32={dispatches:[],receipts:[],field:null};d.cloud673outbox=[];
+  const snapshot=blank();snapshot.year=d.year;snapshot.areas=[{id:'a',name:'Test'}];snapshot.work36=[];
+  const meta={id:'r1',dispatch:'d1',kind:'return',protocol:3},original={id:'d1',kind:'handover',area:'a',created:'2026-01-01T00:00:00Z',database:snapshot,base:{}};
+  const result=[];try{result.push((await recovery711record(d,'a',meta,original)).state)}catch(e){result.push(e.message)}
+  for(const mutation of [
+   d=>{d.exchange32.receipts.push({id:'r1',dispatch:'d1'})},
+   d=>{d.exchange32.dispatches.push({id:'another',area:'a',state:'open'})},
+   d=>{d.cloud673outbox.push({area:'a'})},
+   d=>{d.year+=1}
+  ]){const changed=clone(d);mutation(changed);try{await recovery711record(changed,'a',meta,original);result.push('unsafe')}catch(e){result.push('blocked')}}
+  return result;
+ }),['open','blocked','blocked','blocked','blocked']);
  assert.ok(await page.evaluate(()=>{const d=new Date('2026-01-01T00:00:00Z').getTime(),id='newest-handover',rows=[{id:'older-handover',dispatch:'older-handover',kind:'handover',protocol:3,createdAt:{toMillis:()=>d-10}},{id,dispatch:id,kind:'handover',protocol:3,createdAt:{toMillis:()=>d+10}},{id:'wrong-dispatch',dispatch:'another-dispatch',kind:'handover',protocol:3,createdAt:{toMillis:()=>d+100}},{id:'purged-handover',dispatch:'purged-handover',kind:'handover',protocol:3,purgedAt:1,createdAt:{toMillis:()=>d+200}}];return field709select(rows,{id:'current-handover',created:new Date(d).toISOString()})?.id===id&&field709select(rows,{id,created:new Date(d+10).toISOString()})===null}));
  assert.equal(await page.evaluate(()=>typeof field709receiveAll),'function');
  assert.ok(await page.evaluate(()=>{const v=JSON.parse(direct710encode('synthetic','owner','alice','a','p1','handover','p1'));if(direct710decode(v,'owner','alice','a','p1','handover','p1')!=='synthetic')return false;try{direct710decode(v,'owner','bob','a','p1','handover','p1');return false}catch{return true}}));
@@ -112,7 +126,7 @@ async function main(){
  await page.evaluate(()=>window.AmalonaWeb.flush());
  await page.evaluate(async()=>{await window.u6offline()});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:60000});
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.60'));
+ await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.61'));
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
  await page.evaluate(async()=>{
