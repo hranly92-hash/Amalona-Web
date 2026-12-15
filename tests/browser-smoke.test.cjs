@@ -14,7 +14,7 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.63'));
+ await page.waitForFunction(version=>document.querySelector('.appfoot')?.textContent.includes(version),process.env.FRESH_START==='1'?'V6.5.64':'V6.5.63');
 
  if(process.env.DIRECT_EXCHANGE_CANDIDATE==='1'){
   assert.deepEqual(await page.evaluate(()=>{
@@ -245,7 +245,7 @@ async function main(){
  await page.evaluate(()=>window.AmalonaWeb.flush());
  await page.evaluate(async()=>{await window.u6offline()});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:60000});
- await page.reload();await page.waitForFunction(()=>document.querySelector('.appfoot')?.textContent.includes('V6.5.63'));
+ await page.reload();await page.waitForFunction(version=>document.querySelector('.appfoot')?.textContent.includes(version),process.env.FRESH_START==='1'?'V6.5.64':'V6.5.63');
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
  await page.evaluate(async()=>{
