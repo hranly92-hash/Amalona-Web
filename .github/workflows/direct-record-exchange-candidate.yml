@@ -1,0 +1,20 @@
+name: Direct record exchange candidate
+on:
+  push:
+    branches: [feat/direct-record-exchange-6564]
+  pull_request:
+    paths:
+      - 'src/direct-record-exchange.cjs'
+      - 'tests/direct-record-exchange.test.cjs'
+      - '.github/workflows/direct-record-exchange-candidate.yml'
+permissions:
+  contents: read
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node tests/direct-record-exchange.test.cjs
