@@ -131,7 +131,7 @@ service cloud.firestore {
         return area.matches('^[A-Za-z0-9_-]{1,100}$') && parcel.matches('^[A-Za-z0-9_-]{1,100}$') &&
           d.keys().hasAll(['kind','dispatch','parts','createdAt','sender']) &&
           d.keys().hasOnly(['kind','dispatch','parts','createdAt','sender','protocol']) &&
-          (!('protocol' in d) || d.protocol == 3) &&
+          ('protocol' in d && d.protocol == 4) &&
           d.kind in ['handover','return'] && d.dispatch is string &&
           d.dispatch.matches('^[A-Za-z0-9_-]{1,100}$') &&
           d.parts is int && d.parts >= 1 && d.parts <= 12 &&
@@ -145,7 +145,11 @@ service cloud.firestore {
       allow get, list: if owner() || recipient();
       allow create: if verified() && validParcel() &&
         ((owner() && assigned() && request.resource.data.kind == 'handover' && request.resource.data.dispatch == parcel) ||
-         (recipient() && request.resource.data.kind == 'return'));
+         (recipient() && request.resource.data.kind == 'return' &&
+          exists(/databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(request.resource.data.dispatch)) &&
+          get(/databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(request.resource.data.dispatch)).data.kind == 'handover' &&
+          get(/databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(request.resource.data.dispatch)).data.protocol == 4 &&
+          !('purgedAt' in get(/databases/$(database)/documents/institution/governance/mailboxes/$(uid)/areas/$(area)/parcels/$(request.resource.data.dispatch)).data)));
       allow update, delete: if false;
       match /chunks/{part} {
         function parentPath() {
@@ -155,7 +159,7 @@ service cloud.firestore {
         function validChunk() {
           let d = request.resource.data;
           return !exists(parentPath()) && existsAfter(parentPath()) &&
-            parentNew().sender == request.auth.uid &&
+            parentNew().sender == request.auth.uid && parentNew().protocol == 4 &&
             d.keys().hasAll(['index','cipher']) && d.keys().hasOnly(['index','cipher']) &&
             d.index is int && d.index >= 0 && d.index < parentNew().parts &&
             part.matches('^[0-9]{1,2}$') && d.cipher is string &&

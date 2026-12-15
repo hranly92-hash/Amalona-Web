@@ -14,7 +14,7 @@ async function main(){
  const probe=db=>doc(db,'institution/governance/syncProbes/a');
  const progress=db=>doc(db,'institution/governance/progress/2026/members/alice');
  const parcel=(db,id='alice')=>doc(db,'institution/governance/mailboxes',id,'areas','a','parcels','p1');
- const handover=(db,id)=>{const b=writeBatch(db),p=parcel(db,id);b.set(p,{kind:'handover',dispatch:'p1',parts:1,createdAt:serverTimestamp(),sender:'owner'});b.set(doc(p,'chunks','0'),{index:0,cipher:'synthetic'});return b.commit()};
+ const handover=(db,id)=>{const b=writeBatch(db),p=parcel(db,id);b.set(p,{kind:'handover',dispatch:'p1',protocol:4,parts:1,createdAt:serverTimestamp(),sender:'owner'});b.set(doc(p,'chunks','0'),{index:0,cipher:'synthetic'});return b.commit()};
  const report={areaId:'a',total:1,done:1,pending:0,closed:0,other:0,revision:1,updatedAt:serverTimestamp()};
  await assertFails(getDoc(probe(alice)));await assertSucceeds(getDoc(probe(legacy)));
  await assertFails(getDoc(parcel(alice)));await assertFails(handover(owner,'alice'));
@@ -89,7 +89,7 @@ async function main(){
  await assertFails(getDoc(key(bob,'owner')));
  await assertFails(getDoc(key(eve,'owner')));
  const returned=db=>doc(db,'institution/governance/mailboxes/alice/areas/a/parcels/r1');
- const rb=writeBatch(alice);rb.set(returned(alice),{kind:'return',dispatch:'p1',parts:1,createdAt:serverTimestamp(),sender:'alice'});rb.set(doc(returned(alice),'chunks','0'),{index:0,cipher:'synthetic'});await assertSucceeds(rb.commit());
+ const rb=writeBatch(alice);rb.set(returned(alice),{kind:'return',dispatch:'p1',protocol:4,parts:1,createdAt:serverTimestamp(),sender:'alice'});rb.set(doc(returned(alice),'chunks','0'),{index:0,cipher:'synthetic'});await assertSucceeds(rb.commit());
  const receipt=db=>doc(returned(db),'receipts','merged'),ack={mergedAt:serverTimestamp(),mergedBy:'owner'};
  await assertFails(setDoc(receipt(alice),ack));
  await assertSucceeds(setDoc(receipt(owner),ack));
