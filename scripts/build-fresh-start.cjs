@@ -46,11 +46,17 @@ if(process.env.NOTIFICATIONS_CANDIDATE==='1'){
  const notice=fs.readFileSync('src/direct-notifications-candidate.js','utf8');
  html=html.replace(marker,()=>notice+'\n'+marker).replaceAll('6.5.65','6.5.67');
 }
+if(process.env.MESSAGES_CANDIDATE==='1'){
+ if(process.env.NOTIFICATIONS_CANDIDATE!=='1'||process.env.PIN_ENTRY_CANDIDATE!=='1')throw Error('Correspondence requires notifications and PIN');
+ const messages=fs.readFileSync('src/institution-messages.js','utf8');
+ new (require('node:vm').Script)(messages);
+ html=html.replace(marker,()=>messages+'\n'+marker).replaceAll('6.5.67','6.5.68');
+}
 fs.writeFileSync(path,html);
 for(const [file,changes] of [
  ['workspace-registry.js',[['amalona.workspaces.directory.v1','amalona.fresh.workspaces.directory.v1']]],
  ['browser.js',[['amalona-universal-journal-v1','amalona-fresh-journal-v1'],['amalona-universal-v1','amalona-fresh-db-v1']]],
- ['sw.js',[['amalona-universal-v6563-exchange-reconciliation',(process.env.NOTIFICATIONS_CANDIDATE==='1'?'amalona-universal-v6567-notifications':process.env.PIN_ENTRY_CANDIDATE==='1'?'amalona-universal-v6565-pin-entry':'amalona-universal-v6564-fresh-start')]]]
+ ['sw.js',[['amalona-universal-v6563-exchange-reconciliation',(process.env.MESSAGES_CANDIDATE==='1'?'amalona-universal-v6568-messages':process.env.NOTIFICATIONS_CANDIDATE==='1'?'amalona-universal-v6567-notifications':process.env.PIN_ENTRY_CANDIDATE==='1'?'amalona-universal-v6565-pin-entry':'amalona-universal-v6564-fresh-start')]]]
 ]){
  const p='dist/'+file;if(!fs.existsSync(p))continue;
  let data=fs.readFileSync(p,'utf8');for(const [from,to] of changes){if(!data.includes(from))throw Error('Missing storage marker '+from);data=data.split(from).join(to)}fs.writeFileSync(p,data);

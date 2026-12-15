@@ -706,6 +706,44 @@ service cloud.firestore {
       }
     }
 
+
+    match /institutionFresh/governance/correspondence/{member}/areas/{area}/messages/{message} {
+      function assignedMessage() {
+        let m = get(/databases/$(database)/documents/institutionFresh/governance/members/$(member)).data;
+        return m.active == true && m.role in ['delegate','researcher'] && m.areaId == area &&
+          request.time >= m.startsAt && request.time < m.endsAt && capability(member,'exchange');
+      }
+      function memberMessage() { return verified() && request.auth.uid == member && assignedMessage(); }
+      function validAttachment(a) {
+        return a is map && a.keys().hasAll(['name','type','data']) && a.keys().hasOnly(['name','type','data']) &&
+          a.name is string && a.name.size() <= 120 && a.type is string && a.data is string && a.data.size() <= 466668 &&
+          ((a.name == '' && a.type == '' && a.data == '') ||
+           (a.name.size() > 0 && a.type in ['image/jpeg','image/png','application/pdf'] && a.data.size() > 0));
+      }
+      function validMessage() {
+        let d = request.resource.data;
+        return message.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.keys().hasAll(['member','area','sender','direction','kind','subject','body','attachment','replyTo','createdAt','readAt']) &&
+          d.keys().hasOnly(['member','area','sender','direction','kind','subject','body','attachment','replyTo','createdAt','readAt']) &&
+          d.member == member && d.area == area && d.sender == request.auth.uid &&
+          d.kind in ['استفسار','طلب','ملاحظة','توجيه','رد'] &&
+          d.subject is string && d.subject.size() > 0 && d.subject.size() <= 160 &&
+          d.body is string && d.body.size() > 0 && d.body.size() <= 4000 &&
+          validAttachment(d.attachment) && d.replyTo is string &&
+          (d.replyTo == '' || d.replyTo.matches('^[A-Za-z0-9_-]{1,100}$')) &&
+          d.createdAt == request.time && d.readAt == null;
+      }
+      allow get, list: if owner() || memberMessage();
+      allow create: if verified() && validMessage() &&
+        ((owner() && assignedMessage() && request.resource.data.direction == 'toMember') ||
+         (memberMessage() && request.resource.data.direction == 'toAdmin'));
+      allow update: if ((owner() && resource.data.direction == 'toAdmin') ||
+          (memberMessage() && resource.data.direction == 'toMember')) &&
+          resource.data.readAt == null && request.resource.data.readAt == request.time &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt']);
+      allow delete: if false;
+    }
+
     // No direct access to family, aid or finance collections.
     match /{document=**} { allow read, write: if false; }
   }

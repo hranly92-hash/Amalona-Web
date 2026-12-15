@@ -50,6 +50,27 @@ async function main(){
   await assertSucceeds(getDoc(doc(incoming,'chunks','0')));
   await assertSucceeds(setDoc(doc(incoming,'receipts','received'),{digest,actor:'alice',createdAt:serverTimestamp()}));
   await assertFails(getDoc(doc(root(auth('bob')),'directExchange','alice','areas','a','operations','initial')));
+
+  const msg=(db,member='alice',area='a',id='message1')=>doc(root(db),'correspondence',member,'areas',area,'messages',id);
+  const message=(sender,direction,member='alice',area='a')=>({member,area,sender,direction,kind:'طلب',subject:'Test',body:'Synthetic correspondence',attachment:{name:'',type:'',data:''},replyTo:'',createdAt:serverTimestamp(),readAt:null});
+  await assertSucceeds(setDoc(msg(alice),message('alice','toAdmin')));
+  await assertSucceeds(getDoc(msg(owner)));
+  await assertFails(getDoc(msg(auth('bob'))));
+  await assertFails(setDoc(msg(alice,'bob','a','forged'),message('alice','toAdmin','bob')));
+  await assertFails(setDoc(msg(alice,'alice','b','wrongarea'),message('alice','toAdmin','alice','b')));
+  await assertFails(setDoc(msg(alice,'alice','a','forgeadmin'),message('owner','toMember')));
+  await assertFails(setDoc(msg(auth('expired'),'expired','a','expired'),message('expired','toAdmin','expired')));
+  await assertSucceeds(setDoc(msg(owner,'alice','a','reply'),message('owner','toMember')));
+  await assertFails(setDoc(msg(owner,'alice','a','badattachment'),{...message('owner','toMember'),attachment:{name:'bad.html',type:'text/html',data:'abc'}}));
+  const {updateDoc,deleteDoc}=require('firebase/firestore');
+  await assertFails(updateDoc(msg(alice),{readAt:serverTimestamp()}));
+  await assertSucceeds(updateDoc(msg(owner),{readAt:serverTimestamp()}));
+  await assertFails(updateDoc(msg(owner),{body:'modified'}));
+  await assertSucceeds(updateDoc(msg(alice,'alice','a','reply'),{readAt:serverTimestamp()}));
+  await assertFails(deleteDoc(msg(owner)));
+  await assertFails(getDocs(collection(root(auth('bob')),'correspondence','alice','areas','a','messages')));
+  await assertSucceeds(getDocs(collection(root(alice),'correspondence','alice','areas','a','messages')));
+  console.log('Private correspondence and recipient read receipts passed');
   console.log('Fresh institutional namespace and owner bootstrap passed');
  }finally{await env.cleanup()}
 }

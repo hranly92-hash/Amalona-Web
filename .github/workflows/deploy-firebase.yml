@@ -14,6 +14,7 @@ on:
       - 'scripts/build-fresh-start.cjs'
       - 'src/direct-notifications-candidate.js'
       - 'src/direct-browser-candidate.js'
+      - 'src/institution-messages.js'
       - 'tests/fresh-start-rules.test.cjs'
       - 'tests/direct-notifications.test.cjs'
       - '.github/workflows/deploy-firebase.yml'
@@ -61,8 +62,8 @@ jobs:
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.fresh-start.test.json "node tests/fresh-start-rules.test.cjs"
       - run: node scripts/build-direct-candidate.cjs
       - run: node tests/direct-notifications.test.cjs
-      - run: NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 node scripts/build-fresh-start.cjs
-      - run: NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 FRESH_START=1 DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
+      - run: MESSAGES_CANDIDATE=1 NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 node scripts/build-fresh-start.cjs
+      - run: MESSAGES_CANDIDATE=1 NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 FRESH_START=1 DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
       - run: node tests/pin-entry-browser.test.cjs
   publish:
     needs: verify
@@ -91,6 +92,7 @@ jobs:
       - run: npm install --no-save --package-lock=false firebase-tools@15.39.0
       - name: Build and validate production assets before deployment
         env:
+          MESSAGES_CANDIDATE: '1'
           NOTIFICATIONS_CANDIDATE: '1'
           PIN_ENTRY_CANDIDATE: '1'
         run: |
@@ -102,12 +104,12 @@ jobs:
           import {readFileSync,writeFileSync} from 'node:fs';
           const html=readFileSync('dist/index.html','utf8');
           const worker=readFileSync('dist/sw.js','utf8');
-          if(!html.includes('<title>آمالنا V6.5.67') || !html.includes("['الإصدار','V6.5.67']") || !html.includes('function direct64inbox') || !html.includes('function n67identity') || !worker.includes('amalona-universal-v6567-notifications-')) throw Error('Production build is not V6.5.67; deployment blocked');
+          if(!html.includes('<title>آمالنا V6.5.68') || !html.includes("['الإصدار','V6.5.68']") || !html.includes('function direct64inbox') || !html.includes('function n67identity') || !html.includes('function m68compose') || !worker.includes('amalona-universal-v6568-messages-')) throw Error('Production build is not V6.5.68; deployment blocked');
           // Deploy exactly the validated files without a second predeploy build.
           const cfg=JSON.parse(readFileSync('firebase.json','utf8'));
           delete cfg.hosting.predeploy;
           writeFileSync('firebase.production.generated.json',JSON.stringify(cfg));
-          console.log('Production V6.5.67 verified before upload');
+          console.log('Production V6.5.68 verified before upload');
           NODE
       - run: npx --no-install firebase deploy --non-interactive --config firebase.production.generated.json --only firestore:rules,hosting --project amalona-3c58f
       - name: Verify live web release matches deployed build
@@ -119,7 +121,7 @@ jobs:
           const hash = bytes => createHash('sha256').update(bytes).digest('hex');
           for (const name of ['index.html','sw.js','browser.js']) {
             const expected = readFileSync('dist/'+name);
-            if(name==='index.html') assert.ok(expected.toString().includes('<title>آمالنا V6.5.67'),'Wrong production version');
+            if(name==='index.html') assert.ok(expected.toString().includes('<title>آمالنا V6.5.68'),'Wrong production version');
             let actual;
             for(let i=0;i<6;i++){
               const response=await fetch('https://amalona-3c58f.web.app/'+name+'?release='+process.env.GITHUB_SHA+'-'+i,{cache:'no-store'});
