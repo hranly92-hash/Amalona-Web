@@ -301,9 +301,17 @@ async function direct64open(m){
 }
 async function direct64inbox(t){
  const who=cloud663user?.uid,owner=mem665owner(),direction=owner?'toAdmin':'toMember',root=await gov664connect(),sdk=gov664sdk;
- const snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'directExchange',t.uid,'areas',t.areaId,'operations'),sdk.where('direction','==',direction),sdk.limit(100)));
- const rows=snap.docs.map(d=>({id:d.id,...d.data()})).sort((a,b)=>(b.createdAt?.toMillis?.()||0)-(a.createdAt?.toMillis?.()||0));
- modal(owner?'التحديثات الواردة':'بيانات الحارة الواردة','<p class="sub">التبادل المباشر — دون أصل تسليم.</p>'+(rows.length?table(['التاريخ','الإجراء'],rows.map((x,i)=>[esc(x.createdAt?.toDate?.().toLocaleString('ar')||'—'),'<button type="button" data-direct64row="'+i+'">استقبال</button>'])):'<p>لا توجد بيانات واردة.</p>')+(rows.length===100?'<p class="notice">القائمة جزئية.</p>':''));
+ const snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'directExchange',t.uid,'areas',t.areaId,'operations'),sdk.where('direction','==',direction),sdk.limit(5000)));
+ const state=db.directExchange64||{},all=snap.docs.map(d=>({id:d.id,...d.data()}));
+ const applied=x=>owner?state.receipts?.[x.sender+':'+x.id]?.digest===x.digest:state.received?.[x.id]===x.digest;
+ // Oldest first so family data is installed before linked aid/task allocations.
+ // Keep applied items available for retrying a missing cloud confirmation.
+ const sorted=all.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)||a.id.localeCompare(b.id));
+ const pending=sorted.filter(x=>!applied(x)),completed=sorted.filter(applied).reverse();
+ const rows=[...pending,...completed.slice(0,20)];
+ modal(owner?'التحديثات الواردة':'بيانات الحارة الواردة','<p class="sub">التبادل المباشر — دون أصل تسليم. الجديد: '+pending.length+' • المحفوظ محليًا: '+completed.length+'</p>'+
+ (rows.length?table(['التاريخ','الحالة','الإجراء'],rows.map((x,i)=>[esc(x.createdAt?.toDate?.().toLocaleString('ar')||'—'),applied(x)?'محفوظ':'جديد','<button type="button" data-direct64row="'+i+'">'+(applied(x)?'إعادة تأكيد':'استقبال')+'</button>'])):'<p>لا توجد بيانات واردة.</p>')+
+ (all.length===5000?'<p class="notice">القائمة بلغت حد الاستعلام؛ راجع المسؤول قبل الاعتماد على العدد.</p>':''));
  document.querySelectorAll('[data-direct64row]').forEach(btn=>btn.onclick=()=>direct64run(async()=>{
  const row=rows[Number(btn.dataset.direct64row)],m={operationId:row.id,direction,sender:row.sender,member:t.uid,area:t.areaId,recipient:owner?'owner':who};
  close();await direct64open(m)
@@ -502,3 +510,10 @@ document.addEventListener('click',e=>{const b=e.target.closest('[data-direct64lo
 
 access705exchange=function(){return simple686css+heading('تبادل البيانات المحلي','مساحة مستقلة')+direct64localUI()};
 access705quick=direct64localUI;
+ // The field dashboard has its own click handler, so route those buttons as well.
+ const direct64fieldSend=field708send,direct64fieldInbox=field708inbox;
+ field708send=async function(){if(access705local())return direct64localSend();return direct64fieldSend()};
+ field708inbox=function(){if(access705local())return direct64localReceive();return direct64fieldInbox()};
+ const direct64localFileForm=access705fileForm;
+ access705fileForm=function(title,handler){if(access705local()&&(handler===x32install||handler===x32merge))return direct64localReceive();return direct64localFileForm(title,handler)};
+
