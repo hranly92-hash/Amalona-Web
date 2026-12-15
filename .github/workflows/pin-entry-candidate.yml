@@ -1,0 +1,27 @@
+name: PIN-first entry candidate
+on:
+  push:
+    branches: [feat/unified-pin-entry-6565]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check src/unified-pin-entry-candidate.js
+      - run: bash scripts/build-firebase.sh
+      - run: node scripts/build-direct-candidate.cjs
+      - run: PIN_ENTRY_CANDIDATE=1 node scripts/build-fresh-start.cjs
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps chromium
+      - run: FRESH_START=1 DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PIN-first-entry-candidate
+          path: dist/
+          if-no-files-found: error
