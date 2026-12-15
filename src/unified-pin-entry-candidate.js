@@ -1,7 +1,7 @@
 /* PIN-first entry candidate: no change to exchange data or institutional policy. */
 let pin65stageOpen=false,pin65stageAt=0,pin65busy=false,pin65stageKey='';
 function pin65key(){return access705storageKey('amalona.fresh.entry6565.pin')}
-function pin65read(){try{return JSON.parse(localStorage.getItem(pin65key())||'null')}catch{return null}}
+function pin65read(){const raw=localStorage.getItem(pin65key());if(raw===null)return null;const x=JSON.parse(raw);if(!pin65validStage(x))throw Error('تعذر التحقق من رمز المساحة؛ اطلب الدعم دون حذف البيانات');return x}
 function pin65write(x){localStorage.setItem(pin65key(),JSON.stringify(x))}
 function pin65eligible(){
  return access701ready&&!access705switching&&!!access705entry&&!access705local()&&!access701cache.bound&&access701empty(db)&&
@@ -65,8 +65,12 @@ async function pin65submit(pin,repeat){
    pin65write({salt,hash,attempts:0,retryAt:0})
   }
   pin65stageOpen=true;pin65stageAt=Date.now();access701screen(true);
+  if(cloud663user&&navigator.onLine)await hub668refresh(true);
  }finally{pin65busy=false}
 }
+// A signed-in unbound account may be pending, but may not open any
+// existing data or reuse the PIN from another account.
+function pin65validStage(x){return !!x&&typeof x.salt==='string'&&typeof x.hash==='string'&&x.salt.length>=20&&x.hash.length>=40&&Number.isFinite(x.attempts)&&Number.isFinite(x.retryAt)}
 const pin65originalScreen=access701screen;
 access701screen=function(force=false){
  if(!pin65eligible()){pin65stageKey='';return pin65originalScreen(force)}
@@ -99,6 +103,15 @@ const pin65oldMount=access707mount;
 access707mount=function(){
  pin65oldMount();const host=$('#access707settings');if(!host||access701state()!=='active'||host.querySelector('#pin65account'))return;
  const b=document.createElement('button');b.id='pin65account';b.type='button';b.textContent=access705local()?'ربط البريد الإلكتروني / طلب الانضمام':'تبديل الحساب المؤسسي';
- b.onclick=()=>access701handle(()=>access705new('enrollment'));host.append(b);
+ b.onclick=()=>access701handle(async()=>{
+  if(access701state()!=='active'||!navigator.onLine)throw Error('يلزم فتح الحساب والاتصال بالإنترنت');
+  if(!confirm('ربط حساب مؤسسي مستقل؟ تبقى بيانات الحساب الحالي محفوظة.'))return;
+  const current=access705entry.id,old=access701cache.pin;
+  if(!old||old.uid!==access701cache.bound)throw Error('رمز الحساب غير متاح');
+  if(access705entry.id!==current||access701state()!=='active')throw Error('تغير الحساب');
+  const e=access705dir.add('enrollment');
+  localStorage.setItem('amalona.fresh.entry6565.pin.'+e.id,JSON.stringify({salt:old.salt,hash:old.hash,attempts:0,retryAt:0}));
+  await access705switch(e.id)
+ });host.append(b);
 };
 for(const name of ['pointerdown','keydown','touchstart'])document.addEventListener(name,()=>{if(pin65stageOpen)pin65stageAt=Date.now()},{passive:true,capture:true});
