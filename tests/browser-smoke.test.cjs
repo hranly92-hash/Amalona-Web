@@ -54,6 +54,18 @@ async function main(){
    const originalQty=d.stock[0].qty;
    return [wrong,receivedQty,local.families.length,merged.next.families[0].name,merged.next.stock[0].qty,originalQty,replay.alreadyApplied,merged.next.campaigns[0].deliveries.length,p.aid.campaigns[0].aid33.quotas.b===undefined];
   }),[true,5,1,'Updated synthetic family',8,10,true,1,true]);
+  assert.deepEqual(await page.evaluate(()=>{
+   const d=blank();d.families=[{id:'f',number:11,area:'a',name:'Edited after send'}];d.seq=11;
+   const h={submitted:[{familyId:'f',hash:'sent',number:11,area:'a'}]},result=[{familyId:'f',submittedHash:'sent',revision:2,hash:'h'.repeat(44),number:22,area:'a',compatible:true}];
+   direct64confirmRows(d,h,result);
+   const first=[d.families[0].name,d.families[0].number,d.seq,d.directExchange64.baseline.f.revision];
+   let rejected=false;try{direct64confirmRows(d,h,[{...result[0],submittedHash:'bad'}])}catch(e){rejected=true}
+   direct64confirmRows(d,h,[{...result[0],revision:1,number:33}]);
+   d.families.push({id:'other',number:33,area:'a'});
+   direct64confirmRows(d,h,[{...result[0],revision:3,number:33}]);
+   return [...first,rejected,d.families[0].number,d.directExchange64.baseline.f.needsRefresh];
+  }),['Edited after send',22,22,2,true,22,true]);
+
 
  }
  await page.evaluate(()=>{view='settings';render()});
