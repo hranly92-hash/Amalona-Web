@@ -33,8 +33,10 @@ async function main(){
  await fp.locator('[name=pin]').fill('482716');await fp.locator('#access701gate button[type=submit]').click();
  await fp.waitForFunction(()=>access701state()==='active');
  assert.equal(await fp.evaluate(()=>db.settings.name),'Synthetic fresh local');
- await fp.evaluate(()=>{view='settings';render()});
+ await fp.evaluate(()=>{view='settings';simple686group='';render()});
+ await fp.locator('[data-simple686="group:account"]').click();
  await fp.waitForSelector('#pin65account');
+ assert.ok(await fp.locator('#pin65account').isEnabled());
  assert.deepEqual(freshErrors,[]);
  await freshCtx.close();
  const faultCtx=await browser.newContext({serviceWorkers:'block'}),faultPage=await faultCtx.newPage();
