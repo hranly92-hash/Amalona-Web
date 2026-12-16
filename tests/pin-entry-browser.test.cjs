@@ -10,6 +10,7 @@ const server=http.createServer((req,res)=>{
   const enabled="const access705enabled=!!window.AmalonaNative?.workspaceId||";
   assert.ok(s.includes(gate)&&s.includes(enabled));
   s=s.replace(gate,'/* local test gate */').replace(enabled,'const access705enabled=true||');
+  if(new URL(req.url,'http://localhost').searchParams.has('startupFault'))s=s.replace("const access705enabled=", "throw Error('synthetic startup failure');const access705enabled=");
   return res.end(s)
  }fs.createReadStream(p).pipe(res)
 });
@@ -36,6 +37,12 @@ async function main(){
  await fp.waitForSelector('#pin65account');
  assert.deepEqual(freshErrors,[]);
  await freshCtx.close();
+ const faultCtx=await browser.newContext({serviceWorkers:'block'}),faultPage=await faultCtx.newPage();
+ await faultPage.goto(freshUrl+'/?startupFault=1');await faultPage.waitForSelector('#q73startupRecovery');
+ assert.ok(await faultPage.evaluate(()=>document.querySelector('.layout').inert));
+ assert.ok(await faultPage.getByRole('button',{name:'إعادة المحاولة',exact:true}).isVisible());
+ assert.ok(await faultPage.getByRole('button',{name:'التحقق من التحديثات',exact:true}).isVisible());
+ await faultCtx.close();
  // Existing unclaimed installations may still have earlier access metadata.
  const prior=async ctx=>ctx.addInitScript(()=>{if(location.protocol==='http:'&&!localStorage.getItem('amalona.fresh.access701.v1'))localStorage.setItem('amalona.fresh.access701.v1','{}')});
  const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});await prior(ctx);
