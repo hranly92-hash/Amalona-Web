@@ -6,5 +6,5 @@ const visible=vm.runInNewContext(fn+';m70visible');
 assert.equal(visible({top:10,bottom:70,height:60},{top:0,bottom:100}),true);
 assert.equal(visible({top:95,bottom:155,height:60},{top:0,bottom:100}),false);
 assert.equal(visible({top:-150,bottom:150,height:300},{top:0,bottom:100}),true);
-assert.ok(html.includes('function m70layout')&&html.includes('visualViewport')&&html.includes('m70composer')&&(html.includes('V6.5.73')||html.includes('V6.5.74')));
+assert.ok(html.includes('function m70layout')&&html.includes('visualViewport')&&html.includes('m70composer')&&(html.includes('V6.5.73')||html.includes('V6.5.75')));
 console.log('Chat layout and visible read eligibility verified');
