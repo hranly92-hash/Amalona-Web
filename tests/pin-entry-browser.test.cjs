@@ -65,6 +65,18 @@ async function main(){
   await sp.waitForFunction(()=>access701state()==='staff-active');
   await sp.getByRole('button',{name:'الحسابات والطلبات والتكليفات',exact:true}).waitFor();
   await sp.getByRole('button',{name:'عرض ملخص كشوف الصرف',exact:true}).waitFor();
+  await sp.getByRole('button',{name:'المالية المشتركة — القبض والصرف والموازنات',exact:true}).waitFor();
+  const unit=await sp.evaluate(()=>{
+   const invalid=fn=>{try{fn();return false}catch{return true}};
+   const good=q74ledgerInput({kind:'receipt',date:'2026-12-16',currency:'YER',amount:'١٢٥٫٥٠',category:'اختبار'});
+   const badDate=invalid(()=>q74ledgerInput({kind:'receipt',date:'2026-02-30',currency:'YER',amount:'1',category:'اختبار'}));
+   const badAmount=['-1','0','1.234','1e4','10000000000'].every(x=>invalid(()=>q74ledgerAmount(x)));
+   const member=q74memberInput({name:'Synthetic',role:'researcher',role_accountant:'yes',areaId:'a',start:'2026-12-16',end:'2027-01-16',mode:'active',draftLimit:'10',cap_exchange:'yes'},[{id:'a'}],null);
+   const noArea=invalid(()=>q74memberInput({name:'Synthetic',role:'researcher',areaId:'bad',start:'2026-12-16',end:'2027-01-16',mode:'active'},[{id:'a'}],null));
+   return {amount:good.amount,badDate,badAmount,roles:member.roles,noArea};
+  });
+  assert.deepEqual(unit,{amount:12550,badDate:true,badAmount:true,roles:['researcher','accountant'],noArea:true});
+
   assert.ok(await sp.evaluate(()=>document.querySelector('.layout').inert&&q74auth().assistant&&!q74auth().owner));
   assert.ok(await sp.evaluate(()=>{try{doAction('addFamily');return false}catch{return true}}));
   assert.deepEqual(await sp.evaluate(()=>q74roles({role:'researcher',roles:['researcher','accountant']})),['researcher','accountant']);
