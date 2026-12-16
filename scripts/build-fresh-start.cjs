@@ -56,18 +56,33 @@ if(process.env.REALTIME_CANDIDATE==='1'){
  if(process.env.MESSAGES_CANDIDATE!=='1')throw Error('Live messaging requires correspondence');
  const live=fs.readFileSync('src/institution-realtime.js','utf8');
  new (require('node:vm').Script)(live);
- html=html.replace(marker,()=>live+'\n'+marker).replaceAll('6.5.68','6.5.71');
+ html=html.replace(marker,()=>live+'\n'+marker).replaceAll('6.5.68','6.5.72');
 }
 if(process.env.REALTIME_CANDIDATE==='1'){
  const usage=fs.readFileSync('src/institution-usage.js','utf8');
  new (require('node:vm').Script)(usage);
  html=html.replace(marker,()=>usage+'\n'+marker);
 }
+if(process.env.REALTIME_CANDIDATE==='1'){
+ const stable=fs.readFileSync('src/institution-stability.js','utf8');
+ new (require('node:vm').Script)(stable);
+ html=html.replace(marker,()=>stable+'\n'+marker);
+ const oldPin="if(p.uid!==g.uid||await access701hash(pin,p.salt)!==p.hash){";
+ if(html.split(oldPin).length!==2)throw Error('PIN validation marker missing');
+ html=html.replace(oldPin,"const good=p.uid===g.uid&&await access701hash(pin,p.salt)===p.hash; if(access701state()!=='pin'||access701cache.grant?.uid!==g.uid||access701cache.pin!==p)throw Error('تغيرت الصلاحية؛ أعد المحاولة'); if(!good){");
+ // Keep local lock checks; suspend redundant permission polling while hidden and use the existing automatic throttle.
+ const oldPoll="if(navigator.onLine&&cloud663user&&!hub668busy&&Date.now()-access701lastCheck>=30000){access701lastCheck=Date.now();void hub668refresh().catch(()=>{})}";
+ if(html.split(oldPoll).length!==2)throw Error('Permission polling marker missing');
+ html=html.replace(oldPoll,"if(!document.hidden&&!access705local()&&navigator.onLine&&cloud663user&&!hub668busy&&Date.now()-access701lastCheck>=30000){access701lastCheck=Date.now();void hub668refresh(true).catch(()=>{})}");
+ const startup="access701start();render();notice695start();session694start();";
+ if(html.split(startup).length!==2)throw Error('Startup marker missing');
+ html=html.replace(startup,"try{access701start();render();notice695start();session694start();}catch(e){q72fault='startup';q72block();return;}");
+}
 fs.writeFileSync(path,html);
 for(const [file,changes] of [
  ['workspace-registry.js',[['amalona.workspaces.directory.v1','amalona.fresh.workspaces.directory.v1']]],
  ['browser.js',[['amalona-universal-journal-v1','amalona-fresh-journal-v1'],['amalona-universal-v1','amalona-fresh-db-v1']]],
- ['sw.js',[['amalona-universal-v6563-exchange-reconciliation',(process.env.REALTIME_CANDIDATE==='1'?'amalona-universal-v6571-usage':process.env.MESSAGES_CANDIDATE==='1'?'amalona-universal-v6568-messages':process.env.NOTIFICATIONS_CANDIDATE==='1'?'amalona-universal-v6567-notifications':process.env.PIN_ENTRY_CANDIDATE==='1'?'amalona-universal-v6565-pin-entry':'amalona-universal-v6564-fresh-start')]]]
+ ['sw.js',[['amalona-universal-v6563-exchange-reconciliation',(process.env.REALTIME_CANDIDATE==='1'?'amalona-universal-v6572-stability':process.env.MESSAGES_CANDIDATE==='1'?'amalona-universal-v6568-messages':process.env.NOTIFICATIONS_CANDIDATE==='1'?'amalona-universal-v6567-notifications':process.env.PIN_ENTRY_CANDIDATE==='1'?'amalona-universal-v6565-pin-entry':'amalona-universal-v6564-fresh-start')]]]
 ]){
  const p='dist/'+file;if(!fs.existsSync(p))continue;
  let data=fs.readFileSync(p,'utf8');for(const [from,to] of changes){if(!data.includes(from))throw Error('Missing storage marker '+from);data=data.split(from).join(to)}fs.writeFileSync(p,data);

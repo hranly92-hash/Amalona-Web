@@ -79,6 +79,32 @@ async function main(){
  assert.equal(await lp.evaluate(()=>db.settings.name),'Synthetic independent workspace');
  assert.equal(await lp.evaluate(()=>AmalonaWeb.encrypted()),true);
  assert.equal(await lp.locator('dialog[open]').count(),0);
+
+ // Verify biometric cancellation, stale callback rejection and PIN fallback using a simulated native bridge.
+ await lp.evaluate(()=>{access701saveCache({...access701cache,bio:{kind:'native',uid:access701cache.bound}});window.AmalonaNative.verifyLocalBiometric=token=>{window.testBioToken=token};access701unlocked='';access703autoOff=true;access701screen(true)});
+ await lp.evaluate(()=>{window.bioOutcome='pending';void access701bioLogin().then(()=>window.bioOutcome='opened',()=>window.bioOutcome='rejected')});
+ await lp.waitForFunction(()=>!!window.testBioToken);
+ await lp.evaluate(()=>window.access701BiometricResult('wrong-token',true));
+ assert.equal(await lp.evaluate(()=>access701state()),'pin');
+ await lp.evaluate(()=>window.access701BiometricResult(window.testBioToken,false));
+ await lp.waitForFunction(()=>window.bioOutcome==='rejected');
+ assert.equal(await lp.evaluate(()=>access701state()),'pin');
+ await lp.locator('#access701gate input[name=pin]').fill('482716');await lp.locator('#access701gate button[type=submit]').click();
+ await lp.waitForFunction(()=>access701state()==='active');
+ await lp.evaluate(()=>AmalonaWeb.finishWrites());
+ // A damaged first-entry configuration must remain locked and offer a safe empty-workspace reset.
+ const badCtx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+ const bp=await badCtx.newPage();bp.on('pageerror',e=>errors.push(e.message));bp.on('dialog',d=>d.accept());
+ await bp.goto(url);await bp.waitForSelector('#access701gate input[name=pin]');
+ await bp.evaluate(()=>localStorage.setItem(pin65key(),'{broken'));
+ await bp.reload();await bp.waitForSelector('#q72recovery');
+ assert.ok(await bp.evaluate(()=>document.querySelector('.layout').inert));
+ assert.equal(await bp.evaluate(()=>localStorage.getItem(pin65key())),'{broken');
+ await bp.getByRole('button',{name:'إعادة إنشاء رمز المساحة الفارغة'}).click();
+ await bp.waitForSelector('#access701gate input[name=repeat]');
+ assert.equal(await bp.evaluate(()=>localStorage.getItem(pin65key())),null);
+ await badCtx.close();
+ console.log('Safe damaged entry recovery and simulated biometric cancellation passed');
  await localCtx.close();
  assert.deepEqual(errors,[]);
  console.log('PIN FIRST: SETUP, RELOAD, WRONG PIN, VERIFIED BINDING, REVOKED ACCESS PASSED');

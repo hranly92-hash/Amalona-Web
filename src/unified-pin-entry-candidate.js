@@ -37,7 +37,7 @@ session694resume=async function(...args){
 };
 const pin65originalRecord=access701record;
 access701record=function(uid,member,owner){
- const wasBound=access701cache.bound,stage=pin65read();
+ const wasBound=access701cache.bound,stage=wasBound?null:pin65read();
  pin65originalRecord(uid,member,owner);
  // Reuse the user's pre-enrollment PIN only on the first verified binding.
  // An administrator's subsequent PIN reset must always be respected.

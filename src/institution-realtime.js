@@ -11,7 +11,7 @@ function m69watch(sdk,k,q,valid,handler){
  if(m69subs.has(k)||Date.now()<(m69retry.get(k)||0))return;
  const sub={ready:false,stop:null};m69subs.set(k,sub);
  const fail=()=>{if(m69subs.get(k)!==sub)return;m69stop(k);m69retry.set(k,Date.now()+30000)};
- try{sub.stop=sdk.onSnapshot(q,{includeMetadataChanges:true},snap=>{if(m69subs.get(k)!==sub||!valid())return;if(snap.metadata?.fromCache||snap.metadata?.hasPendingWrites)return;sub.ready=true;try{handler(snap)}catch(e){fail()}},fail);if(m69subs.get(k)!==sub)sub.stop?.()}catch(e){fail()}
+ try{sub.stop=sdk.onSnapshot(q,{includeMetadataChanges:true},snap=>{if(m69subs.get(k)!==sub||!valid())return;if(snap.metadata?.fromCache){sub.ready=false;return}if(snap.metadata?.hasPendingWrites)return;sub.ready=true;try{handler(snap)}catch(e){fail()}},fail);if(m69subs.get(k)!==sub)sub.stop?.()}catch(e){fail()}
 }
 function m69incoming(owner){return owner?'toAdmin':'toMember'}
 function m69rows(snap,t){return snap.docs.filter(d=>!d.metadata?.hasPendingWrites).map(d=>({...d.data(),id:d.id,target:t})).filter(x=>x.member===t.uid&&x.area===t.areaId)}
@@ -34,7 +34,7 @@ async function m69sync(){
  if(m69starting||hub668busy)return;
  m69starting=true;
  try{
- const root=await gov664connect(),sdk=gov664sdk;if(m69identity()!==who||m69session!==session||typeof sdk.onSnapshot!=='function')return;
+ const root=await gov664connect(),sdk=gov664sdk;if(document.hidden||!navigator.onLine||m69identity()!==who||m69session!==session||typeof sdk.onSnapshot!=='function')return;
  const ts=m68targets(),wanted=new Set();
  for(const t of ts){
   const key=m69key(t),valid=()=>m69scope(who,t)&&m69session===session;
@@ -55,7 +55,7 @@ async function m69sync(){
 const m69oldPoll=m68poll;m68poll=async function(){if(!m69healthy('msg'))return m69oldPoll()};
 const m69foreground=final692foreground;final692foreground=async function(...args){void m69sync();return m69foreground(...args)};
 document.addEventListener('visibilitychange',()=>void m69sync());window.addEventListener('online',()=>void m69sync());window.addEventListener('offline',()=>void m69sync());
-setInterval(()=>void m69sync(),2000);
+setInterval(()=>{if(!document.hidden||m69subs.size)void m69sync()},5000);
 
 function m70time(ts){return ts?.toDate?.().toLocaleTimeString('ar',{hour:'numeric',minute:'2-digit'})||''}
 function m70visible(rect,viewport){
