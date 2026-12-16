@@ -103,6 +103,18 @@ async function main(){
  await bp.getByRole('button',{name:'إعادة إنشاء رمز المساحة الفارغة'}).click();
  await bp.waitForSelector('#access701gate input[name=repeat]');
  assert.equal(await bp.evaluate(()=>localStorage.getItem(pin65key())),null);
+ await bp.locator('[name=pin]').fill('381729');await bp.locator('[name=repeat]').fill('381729');await bp.locator('#access701controls button[type=submit]').click();
+ await bp.waitForFunction(()=>pin65stageOpen);
+ await bp.reload();await bp.waitForSelector('#access701gate input[name=pin]');
+ for(let i=0;i<5;i++){
+  await bp.locator('[name=pin]').fill('381728');await bp.locator('#access701controls button[type=submit]').click();
+  await bp.waitForFunction(i=>{const v=pin65read();return !pin65busy&&(i===4?v.retryAt>Date.now():v.attempts===i+1)},i)
+ }
+ await bp.reload();await bp.waitForSelector('#access701gate input[name=pin]');
+ await bp.locator('[name=pin]').fill('381729');await bp.locator('#access701controls button[type=submit]').click();
+ await bp.waitForFunction(()=>document.querySelector('#access701message')?.textContent.includes('خمس دقائق'));
+ assert.equal(await bp.evaluate(()=>pin65stageOpen),false);
+ console.log('PIN retry cooldown persists across reload');
  await badCtx.close();
  console.log('Safe damaged entry recovery and simulated biometric cancellation passed');
  await localCtx.close();

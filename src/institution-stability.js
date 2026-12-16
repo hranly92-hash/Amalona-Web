@@ -9,7 +9,6 @@ function q72validCache(c){
  for(const k of ['attempts','retryAt'])if(c[k]!==undefined&&(!Number.isFinite(c[k])||c[k]<0))return false;
  return true
 }
-const q72read=access701readCache;
 access701readCache=function(){
  try{
   const raw=access705local()?db.workspace705Access:localStorage.getItem(access701key);
@@ -38,7 +37,7 @@ function q72block(message=''){
  let gate=$('#access701gate');if(!gate){gate=document.createElement('section');gate.id='access701gate';document.body.append(gate)}
  gate.hidden=false;gate.style.display='block';gate.classList.add('access707compact');gate.dataset.state='recovery-safe';gate.dataset.ui='recovery-safe';
  document.body.classList.add('access701restricted');
- for(const el of document.querySelectorAll('header,.layout,.appfoot,#notice695bar,#toast,#f31nav')){el.inert=true;el.style.visibility='hidden'}
+ for(const el of document.querySelectorAll('header,.layout,.appfoot,#notice695bar,#toast')){el.inert=true;el.style.visibility='hidden'}
  if(gate.querySelector('#q72recovery')&&!message)return;
  gate.innerHTML='<div class="a702shell"><div class="a702brand"><img alt="آمالنا" src="'+esc(b660logo())+'"><h1>آمالنا</h1></div><div class="a702card" id="q72recovery"><h2>استرداد آمن للدخول</h2><p id="access701message" role="status"></p><div id="access701controls"></div></div></div>';
  $('#access701message').textContent=message||'تعذر التحقق من إعدادات الدخول المحفوظة. لم تُحذف بياناتك أو تُستبدل. لا تحذف التطبيق.';
