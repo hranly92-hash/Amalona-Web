@@ -1,0 +1,38 @@
+name: Amalona dependency security review
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/dependency-review.yml','package.json','scripts/build-firebase.sh']
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Resolve exact audit trees without lifecycle scripts
+        run: |
+          set -euo pipefail
+          mkdir -p audit/ci audit/runtime
+          cp package.json audit/ci/package.json
+          (cd audit/ci && npm install --package-lock-only --ignore-scripts --save-exact firebase@12.19.0 @firebase/rules-unit-testing@5.0.2 firebase-tools@15.39.0 playwright)
+          (cd audit/runtime && npm init -y && npm install --package-lock-only --ignore-scripts --save-exact @noble/ciphers@2.4.0 esbuild@0.28.2)
+      - name: Audit build and bundled-crypto dependency trees separately
+        run: |
+          set -euo pipefail
+          for tree in ci runtime; do
+            (cd audit/$tree && { npm audit --json > report.json || test "$?" -eq 1; })
+            node -e "const r=require('./audit/$tree/report.json');if(r.error||!r.metadata)process.exit(2);console.log('$tree',JSON.stringify(r.metadata.vulnerabilities));for(const [n,v] of Object.entries(r.vulnerabilities||{}))if(['high','critical'].includes(v.severity))console.log(n,v.severity,JSON.stringify(v.fixAvailable))"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: dependency-audit-reports
+          path: audit/**/report.json
+      - name: Fail review for unresolved high or critical findings
+        run: node -e "for(const t of ['ci','runtime']){const v=require('./audit/'+t+'/report.json').metadata.vulnerabilities;if(v.high||v.critical)process.exitCode=1}"

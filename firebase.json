@@ -3,9 +3,7 @@
     "site": "amalona-3c58f",
     "public": "dist",
     "predeploy": [
-      "bash scripts/build-firebase.sh",
-      "node scripts/build-direct-candidate.cjs",
-      "NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 node scripts/build-fresh-start.cjs"
+      "node scripts/require-tested-deployment.cjs"
     ],
     "ignore": [
       "**/.*",
@@ -27,6 +25,18 @@
           {
             "key": "Cache-Control",
             "value": "no-cache"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          },
+          {
+            "key": "Content-Security-Policy",
+            "value": "base-uri 'self'; object-src 'none'; frame-ancestors 'none'"
           }
         ]
       },
@@ -36,6 +46,18 @@
           {
             "key": "Cache-Control",
             "value": "no-cache"
+          },
+          {
+            "key": "X-Content-Type-Options",
+            "value": "nosniff"
+          },
+          {
+            "key": "Referrer-Policy",
+            "value": "strict-origin-when-cross-origin"
+          },
+          {
+            "key": "Content-Security-Policy",
+            "value": "base-uri 'self'; object-src 'none'; frame-ancestors 'none'"
           }
         ]
       }

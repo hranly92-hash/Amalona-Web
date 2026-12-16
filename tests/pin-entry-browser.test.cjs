@@ -100,6 +100,11 @@ async function main(){
    return {amount:good.amount,badDate,badAmount,roles:member.roles,noArea};
   });
   assert.deepEqual(unit,{amount:12550,badDate:true,badAmount:true,roles:['researcher','accountant'],noArea:true});
+  const finance=await sp.evaluate(()=>{
+   const rows=[{state:'posted',kind:'receipt',currency:'YER',amount:10000},{state:'posted',kind:'payment',currency:'YER',amount:2500},{state:'posted',kind:'budget',currency:'SAR',amount:1500},{state:'draft',kind:'receipt',currency:'YER',amount:99999}];
+   return {ok:q80ledgerTotals(rows,true),partial:q80ledgerTotals(rows,false).complete,invalid:q80ledgerTotals([...rows,{state:'posted',kind:'receipt',currency:'YER',amount:-1}],true).complete};
+  });
+  assert.deepEqual(finance,{ok:{complete:true,reason:'',totals:[['YER',{receipt:10000,payment:2500,budget:0}],['SAR',{receipt:0,payment:0,budget:1500}]]},partial:false,invalid:false});
 
   assert.ok(await sp.evaluate(()=>document.querySelector('.layout').inert&&q74auth().assistant&&!q74auth().owner));
   assert.ok(await sp.evaluate(()=>{try{doAction('addFamily');return false}catch{return true}}));

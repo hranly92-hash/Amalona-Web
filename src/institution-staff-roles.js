@@ -215,21 +215,30 @@ async function q74ledgerAudit(host,who,id){
  host.replaceChildren();q74text(host,'سجل التعديلات','h4');
  for(const d of snap.docs.map(x=>x.data()).sort((a,b)=>b.revision-a.revision))q74text(host,'مراجعة '+d.revision+' — '+q74ledgerStates[d.state]+' — '+d.actor+' — '+(d.at?.toDate?.().toLocaleString('ar-YE')||''));
 }
+// Do not present incomplete or invalid ledger arithmetic as an institutional balance.
+function q80ledgerTotals(rows,complete){
+ if(!complete)return {complete:false,reason:'عدد القيود يتجاوز نطاق العرض؛ لا يمكن اعتماد إجماليات هذا الكشف.',totals:[]};
+ const totals=new Map();
+ for(const r of rows){
+  if(r.state!=='posted')continue;
+  if(!['YER','SAR','USD'].includes(r.currency)||!Object.hasOwn(q74ledgerKinds,r.kind)||!Number.isSafeInteger(r.amount)||r.amount<=0)return {complete:false,reason:'يوجد قيد معتمد غير صالح؛ راجع السجل قبل اعتماد الإجماليات.',totals:[]};
+  const t=totals.get(r.currency)||{receipt:0,payment:0,budget:0};t[r.kind]+=r.amount;
+  if(!Number.isSafeInteger(t[r.kind]))return {complete:false,reason:'تجاوز الإجمالي مجال الحساب الآمن.',totals:[]};
+  totals.set(r.currency,t);
+ }
+ return {complete:true,reason:'',totals:[...totals]};
+}
 async function q74ledgerLoad(host,who){
- const {root,sdk}=await q74service(who,'finance'),snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'staffLedger'),sdk.limit(500)));
+ const {root,sdk}=await q74service(who,'finance'),snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'staffLedger'),sdk.limit(501)));
  const auth=q74require(who,'finance');if(!host.isConnected)return;
- const rows=snap.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.id.localeCompare(a.id));
+ const complete=snap.docs.length<=500,rows=snap.docs.slice(0,500).map(x=>({...x.data(),id:x.id})).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.id.localeCompare(a.id));
  host.replaceChildren();q74text(host,'السجل المالي المؤسسي المشترك','h3');
  q74text(host,'القيود الجديدة مشتركة بين الأجهزة. الكشوف المحلية القديمة مستقلة، ولا تدخل في الإجماليات هنا.');
  const refresh=()=>q74ledgerLoad(host,who);q74button(host,'إضافة سند / بند موازنة',()=>q74ledgerForm(host,who,null,refresh));
  q74button(host,'تحديث السجل',refresh);
- const totals=new Map();
- for(const r of rows.filter(x=>x.state==='posted')){
-  const t=totals.get(r.currency)||{receipt:0,payment:0,budget:0};if(!Object.hasOwn(t,r.kind)||!Number.isSafeInteger(r.amount))continue;
-  t[r.kind]+=r.amount;totals.set(r.currency,t);
- }
- q74text(host,snap.size>=500?'أول 500 قيد فقط — الإجماليات جزئية':'إجماليات القيود المعتمدة حسب العملة','h4');
- for(const [currency,t] of totals)q74text(host,currency+' | قبض '+f61fmt(t.receipt)+' | صرف '+f61fmt(t.payment)+' | صافي الحركة '+f61fmt(t.receipt-t.payment)+' | موازنة '+f61fmt(t.budget));
+ const summary=q80ledgerTotals(rows,complete);
+ q74text(host,summary.complete?'إجماليات القيود المعتمدة حسب العملة':summary.reason,'h4');
+ for(const [currency,t] of summary.totals)q74text(host,currency+' | قبض '+f61fmt(t.receipt)+' | صرف '+f61fmt(t.payment)+' | صافي الحركة '+f61fmt(t.receipt-t.payment)+' | موازنة '+f61fmt(t.budget));
  for(const r of rows){
   const card=document.createElement('div');card.className='panel';host.append(card);
   q74text(card,q74ledgerKinds[r.kind]+' — '+r.category+' — '+f61fmt(r.amount)+' '+r.currency,'b');
