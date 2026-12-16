@@ -228,26 +228,37 @@ function q80ledgerTotals(rows,complete){
  }
  return {complete:true,reason:'',totals:[...totals]};
 }
+// Cursor-based reads with no fixed total-record ceiling. Do not claim a transactional snapshot.
+async function q82ledgerBatch(sdk,root,cursor='',size=500){
+ const col=sdk.collection(root,'staffLedger'),opts=[sdk.orderBy(sdk.documentId(),'asc'),sdk.limit(size)];
+ if(cursor)opts.push(sdk.startAfter(cursor));
+ const snap=await sdk.getDocsFromServer(sdk.query(col,...opts));
+ const rows=snap.docs.map(x=>({...x.data(),id:x.id}));
+ if(rows.length>size||rows.some((r,i)=>!x32id(r.id)||r.id<=(i?rows[i-1].id:cursor)))throw Error('تعذر متابعة تسلسل السجل المالي؛ حدّث الكشف');
+ return {rows,cursor:rows.at(-1)?.id||cursor,complete:rows.length<size};
+}
 async function q74ledgerLoad(host,who){
- const {root,sdk}=await q74service(who,'finance'),snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'staffLedger'),sdk.limit(5000)));
+ const {root,sdk}=await q74service(who,'finance'),first=await q82ledgerBatch(sdk,root);
  const auth=q74require(who,'finance');if(!host.isConnected)return;
- const complete=snap.docs.length<5000,rows=snap.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.id.localeCompare(a.id));
+ let complete=first.complete,cursor=first.cursor,rows=first.rows,busy=false;
  host.replaceChildren();q74text(host,'السجل المالي المؤسسي المشترك','h3');
  q74text(host,'القيود الجديدة مشتركة بين الأجهزة. الكشوف المحلية القديمة مستقلة، ولا تدخل في الإجماليات هنا.');
  const refresh=()=>q74ledgerLoad(host,who);q74button(host,'إضافة سند / بند موازنة',()=>q74ledgerForm(host,who,null,refresh));
  q74button(host,'تحديث السجل',refresh);
- const summary=q80ledgerTotals(rows,complete);
- q74text(host,summary.complete?'إجماليات القيود المعتمدة حسب العملة':summary.reason,'h4');
- for(const [currency,t] of summary.totals)q74text(host,currency+' | قبض '+f61fmt(t.receipt)+' | صرف '+f61fmt(t.payment)+' | صافي الحركة '+f61fmt(t.receipt-t.payment)+' | موازنة '+f61fmt(t.budget));
- const listing=document.createElement('div'),navigation=document.createElement('div');navigation.className='tools';host.append(navigation,listing);let page=0;const size=100,pages=Math.max(1,Math.ceil(rows.length/size));
- const draw=()=>{if(!host.isConnected)return;q74require(who,'finance');navigation.replaceChildren();listing.replaceChildren();q74text(navigation,'صفحة '+(page+1)+' من '+pages+' — '+rows.length+' قيد'+(complete?'':' (عرض جزئي)'));if(page>0)q74button(navigation,'السابق',()=>{page--;draw()});if(page+1<pages)q74button(navigation,'التالي',()=>{page++;draw()});
+ const totalsHost=document.createElement('div'),listing=document.createElement('div'),navigation=document.createElement('div');navigation.className='tools';host.append(totalsHost,navigation,listing);let page=0;const size=100;
+ const draw=()=>{if(!listing.isConnected)return;const current=q74require(who,'finance');rows.sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.id.localeCompare(a.id));const pages=Math.max(1,Math.ceil(rows.length/size));page=Math.min(page,pages-1);navigation.replaceChildren();listing.replaceChildren();totalsHost.replaceChildren();
+ const summary=q80ledgerTotals(rows,complete);q74text(totalsHost,summary.complete?'إجماليات القيود المعتمدة حسب العملة — حسب السجلات المقروءة':complete?summary.reason:'لم يكتمل تحميل السجل؛ حمّل الدفعات المتبقية لحساب الإجماليات.','h4');
+ if(summary.complete)q74text(totalsHost,'حدّث السجل إذا أضيفت أو اعتُمدت قيود أثناء التحميل؛ القراءة المتتابعة ليست لقطة محاسبية لحظية.');
+ for(const [currency,t] of summary.totals)q74text(totalsHost,currency+' | قبض '+f61fmt(t.receipt)+' | صرف '+f61fmt(t.payment)+' | صافي الحركة '+f61fmt(t.receipt-t.payment)+' | موازنة '+f61fmt(t.budget));
+ q74text(navigation,'صفحة '+(page+1)+' من '+pages+' — '+rows.length+' قيد محمّل'+(complete?'':' (عرض جزئي)'));if(page>0)q74button(navigation,'السابق',()=>{page--;draw()});if(page+1<pages)q74button(navigation,'التالي',()=>{page++;draw()});
+ if(!complete){const b=q74button(navigation,busy?'جارٍ تحميل الدفعة':'تحميل 500 قيد إضافي',async()=>{if(busy)return;busy=true;draw();try{const batch=await q82ledgerBatch(sdk,root,cursor);q74require(who,'finance');if(!listing.isConnected)return;rows.push(...batch.rows);cursor=batch.cursor;complete=batch.complete;page=0;}finally{busy=false;if(listing.isConnected)draw()}});b.disabled=busy;}
  for(const r of rows.slice(page*size,(page+1)*size)){
   const card=document.createElement('div');card.className='panel';listing.append(card);
   q74text(card,q74ledgerKinds[r.kind]+' — '+r.category+' — '+f61fmt(r.amount)+' '+r.currency,'b');
   q74text(card,r.date+' | '+q74ledgerStates[r.state]+' | مراجعة '+r.revision);if(r.reference)q74text(card,'المرجع: '+r.reference);if(r.note)q74text(card,r.note);
   if(r.state==='draft'){
    q74button(card,'تعديل',()=>q74ledgerForm(host,who,r,refresh));
-   if(auth.assistant)for(const [state,label] of [['posted','اعتماد'],['void','إلغاء المسودة']])q74button(card,label,async()=>{if(confirm(label+'؟ لا يمكن تعديل القيد بعد ذلك.')){await q74ledgerWrite(who,r.id,r,{},state);await refresh()}});
+   if(current.assistant)for(const [state,label] of [['posted','اعتماد'],['void','إلغاء المسودة']])q74button(card,label,async()=>{if(confirm(label+'؟ لا يمكن تعديل القيد بعد ذلك.')){await q74ledgerWrite(who,r.id,r,{},state);await refresh()}});
   }
   const audit=document.createElement('div');q74button(card,'سجل العملية',()=>q74ledgerAudit(audit,who,r.id));card.append(audit);
  }

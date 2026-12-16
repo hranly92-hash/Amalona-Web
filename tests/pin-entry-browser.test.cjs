@@ -106,6 +106,12 @@ async function main(){
   });
   assert.deepEqual(finance,{ok:{complete:true,reason:'',totals:[['YER',{receipt:10000,payment:2500,budget:0}],['SAR',{receipt:0,payment:0,budget:1500}]]},partial:false,invalid:false});
   assert.deepEqual(await sp.evaluate(()=>q80ledgerTotals(Array.from({length:3000},()=>({state:'posted',kind:'receipt',currency:'YER',amount:125})),true).totals),[['YER',{receipt:375000,payment:0,budget:0}]]);
+  assert.deepEqual(await sp.evaluate(async()=>{
+   const docs=Array.from({length:5001},(_,i)=>({id:'r'+String(i).padStart(5,'0'),data:()=>({state:'posted',kind:'receipt',currency:'YER',amount:100})}));
+   const sdk={collection:()=>({}),documentId:()=> '__name__',orderBy:()=>({}),limit:n=>({n}),startAfter:id=>({id}),query:(_c,...o)=>({limit:o.find(x=>x.n).n,after:o.find(x=>x.id)?.id||''}),getDocsFromServer:async q=>({docs:docs.filter(d=>d.id>q.after).slice(0,q.limit)})};
+   let rows=[],cursor='',complete=false,batches=0;while(!complete){const b=await q82ledgerBatch(sdk,{},cursor);rows.push(...b.rows);cursor=b.cursor;complete=b.complete;batches++;if(batches>20)throw Error('cursor loop')}
+   return [rows.length,new Set(rows.map(r=>r.id)).size,batches,q80ledgerTotals(rows,complete).totals[0][1].receipt];
+  }),[5001,5001,11,500100]);
 
   assert.ok(await sp.evaluate(()=>document.querySelector('.layout').inert&&q74auth().assistant&&!q74auth().owner));
   assert.ok(await sp.evaluate(()=>{try{doAction('addFamily');return false}catch{return true}}));
