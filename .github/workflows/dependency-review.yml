@@ -73,3 +73,45 @@ jobs:
           path: |
             audit/compat/*.json
             audit/compat/remediation.txt
+
+  next-cli:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - name: Evaluate Firebase CLI 16 without deployment credentials
+        run: |
+          set -euo pipefail
+          mkdir -p audit/cli16
+          cp package.json audit/cli16/package.json
+          (cd audit/cli16 && npm install --ignore-scripts --save-exact firebase@13.5.1 @firebase/rules-unit-testing@6.0.0 firebase-tools@16.0.0 playwright)
+          (cd audit/cli16 && { npm audit --json > report.json || test "$?" -eq 1; })
+          node -e "const a=require('./audit/cli16/report.json');if(a.error||!a.metadata)process.exit(2);console.log('CLI16 candidate',JSON.stringify(a.metadata.vulnerabilities));for(const [n,v] of Object.entries(a.vulnerabilities||{}))console.log(n,v.severity,JSON.stringify(v.fixAvailable));if(a.metadata.vulnerabilities.high||a.metadata.vulnerabilities.critical)process.exit(1)"
+          ln -s "$PWD/audit/cli16/node_modules" node_modules
+          ./node_modules/.bin/firebase --version
+      - name: Run isolated authorization and exchange regression suites
+        run: |
+          set -euo pipefail
+          for suite in members institution sync progress mailbox cleanup backup permissions; do
+            case "$suite" in
+              sync) test_file=sync-probe ;;
+              *) test_file="$suite" ;;
+            esac
+            ./node_modules/.bin/firebase emulators:exec --only firestore --project demo-amalona --config "firebase.$suite.test.json" "node tests/$test_file.test.cjs"
+          done
+          ./node_modules/.bin/firebase emulators:exec --only firestore --project demo-amalona --config firebase.direct-exchange.test.json "node tests/direct-exchange-rules.test.cjs"
+          ./node_modules/.bin/firebase emulators:exec --only firestore --project demo-amalona --config firebase.fresh-start.test.json "node tests/fresh-start-rules.test.cjs && node tests/staff-roles-rules.test.cjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cli16-isolated-audit
+          path: |
+            audit/cli16/report.json
+            audit/cli16/package-lock.json
