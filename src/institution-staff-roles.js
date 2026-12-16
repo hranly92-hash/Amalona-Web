@@ -163,3 +163,81 @@ access701screen=function(force=false){
  q74panel(controls);q74button(controls,'قفل',()=>{access701unlocked='';access701screen(true)});
  if(!a)q74button(controls,'إعادة التحقق',()=>hub668refresh(false));
 };
+
+/* Shared financial journal, deliberately separate from historic local cash sheets. */
+const q74ledgerKinds={receipt:'سند قبض',payment:'سند صرف',budget:'بند موازنة'},q74ledgerStates={draft:'مسودة',posted:'معتمد',void:'ملغى'};
+function q74ledgerAmount(raw){
+ const n=String(raw||'').trim().replace(/[٠-٩۰-۹]/g,c=>String(c.charCodeAt(0)-(c.charCodeAt(0)>=0x6f0?0x6f0:0x660))).replace('٫','.');
+ if(!/^\d{1,10}(?:\.\d{1,2})?$/.test(n))throw Error('أدخل مبلغًا موجبًا بمنزلتين عشريتين على الأكثر.');
+ const [whole,decimal='']=n.split('.'),v=Number(whole)*100+Number(decimal.padEnd(2,'0'));
+ if(!Number.isSafeInteger(v)||v<=0||v>999999999999)throw Error('المبلغ خارج النطاق.');return v;
+}
+function q74ledgerInput(v){
+ const kind=v.kind,date=String(v.date||''),currency=v.currency,category=String(v.category||'').trim(),reference=String(v.reference||'').trim(),note=String(v.note||'').trim();
+ if(!Object.hasOwn(q74ledgerKinds,kind)||!/^20\d{2}-\d{2}-\d{2}$/.test(date)||!Number.isFinite(Date.parse(date))||new Date(date+'T00:00:00Z').toISOString().slice(0,10)!==date||!['YER','SAR','USD'].includes(currency)||!category||category.length>100||reference.length>100||note.length>500)throw Error('تحقق من بيانات القيد.');
+ return {kind,date,currency,category,reference,note,amount:q74ledgerAmount(v.amount)};
+}
+async function q74ledgerWrite(who,id,old,changes,nextState='draft'){
+ const {root,sdk}=await q74service(who,'finance');q74require(who,'finance');
+ if(nextState!=='draft')q74require(who,'assistant');
+ const ref=sdk.doc(root,'staffLedger',id);
+ await sdk.runTransaction(gov664db,async tx=>{
+  q74require(who,'finance');const snap=await tx.get(ref);
+  if(snap.exists()!==!!old)throw Error('تغير القيد؛ حدّث القائمة.');
+  if(old&&(snap.data().revision!==old.revision||snap.data().state!=='draft'))throw Error('عدّل مستخدم آخر القيد أو اعتمده؛ حدّث القائمة.');
+  const d=old?snap.data():{},revision=(d.revision||0)+1;
+  const row={...d,...changes,state:nextState,revision,createdBy:d.createdBy||who,createdAt:d.createdAt||sdk.serverTimestamp(),updatedBy:who,updatedAt:sdk.serverTimestamp()};
+  tx.set(ref,row);
+  tx.set(sdk.doc(ref,'audit',String(revision)),{revision,actor:who,state:nextState,at:sdk.serverTimestamp()});
+ });q74require(who,'finance');
+}
+function q74ledgerForm(host,who,old,refresh){
+ const prev=host.querySelector('form[data-q74ledgerform]');if(prev)prev.remove();
+ const form=document.createElement('form');form.dataset.q74ledgerform='1';form.className='a702form';
+ form.innerHTML='<h3>بيانات القيد</h3><label>النوع<select name="kind"><option value="receipt">سند قبض</option><option value="payment">سند صرف</option><option value="budget">بند موازنة</option></select></label><label>التاريخ<input type="date" name="date" required></label><label>العملة<select name="currency"><option>YER</option><option>SAR</option><option>USD</option></select></label><label>المبلغ<input name="amount" inputmode="decimal" required></label><label>البند أو التصنيف<input name="category" maxlength="100" required></label><label>المرجع<input name="reference" maxlength="100"></label><label>الملاحظة<textarea name="note" maxlength="500"></textarea></label><p class="sub">لا تضع بيانات هوية الأسر أو أرقام هواتفها في الملاحظات المشتركة.</p><button type="submit" class="primary">حفظ المسودة</button><button type="button" data-cancel>إلغاء</button><p role="status"></p>';
+ const e=form.elements;e.date.value=new Date().toISOString().slice(0,10);
+ if(old)for(const k of ['kind','date','currency','amount','category','reference','note'])e[k].value=k==='amount'?(old.amount/100).toFixed(2):old[k];
+ form.querySelector('[data-cancel]').onclick=()=>form.remove();
+ form.onsubmit=async event=>{
+  event.preventDefault();const b=form.querySelector('[type=submit]'),p=form.lastElementChild;if(b.disabled)return;b.disabled=true;
+  try{const values=q74ledgerInput(Object.fromEntries(new FormData(form)));await q74ledgerWrite(who,old?.id||crypto.randomUUID(),old,values);form.remove();await refresh()}catch(err){p.textContent=String(err.message||err)}finally{b.disabled=false}
+ };host.prepend(form);
+}
+async function q74ledgerAudit(host,who,id){
+ const {root,sdk}=await q74service(who,'finance'),snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(sdk.doc(root,'staffLedger',id),'audit'),sdk.limit(200)));
+ q74require(who,'finance');if(!host.isConnected)return;
+ host.replaceChildren();q74text(host,'سجل التعديلات','h4');
+ for(const d of snap.docs.map(x=>x.data()).sort((a,b)=>b.revision-a.revision))q74text(host,'مراجعة '+d.revision+' — '+q74ledgerStates[d.state]+' — '+d.actor+' — '+(d.at?.toDate?.().toLocaleString('ar-YE')||''));
+}
+async function q74ledgerLoad(host,who){
+ const {root,sdk}=await q74service(who,'finance'),snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'staffLedger'),sdk.limit(500)));
+ const auth=q74require(who,'finance');if(!host.isConnected)return;
+ const rows=snap.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.id.localeCompare(a.id));
+ host.replaceChildren();q74text(host,'السجل المالي المؤسسي المشترك','h3');
+ q74text(host,'القيود الجديدة مشتركة بين الأجهزة. الكشوف المحلية القديمة مستقلة، ولا تدخل في الإجماليات هنا.');
+ const refresh=()=>q74ledgerLoad(host,who);q74button(host,'إضافة سند / بند موازنة',()=>q74ledgerForm(host,who,null,refresh));
+ q74button(host,'تحديث السجل',refresh);
+ const totals=new Map();
+ for(const r of rows.filter(x=>x.state==='posted')){
+  const t=totals.get(r.currency)||{receipt:0,payment:0,budget:0};if(!Object.hasOwn(t,r.kind)||!Number.isSafeInteger(r.amount))continue;
+  t[r.kind]+=r.amount;totals.set(r.currency,t);
+ }
+ q74text(host,snap.size>=500?'أول 500 قيد فقط — الإجماليات جزئية':'إجماليات القيود المعتمدة حسب العملة','h4');
+ for(const [currency,t] of totals)q74text(host,currency+' | قبض '+f61fmt(t.receipt)+' | صرف '+f61fmt(t.payment)+' | صافي الحركة '+f61fmt(t.receipt-t.payment)+' | موازنة '+f61fmt(t.budget));
+ for(const r of rows){
+  const card=document.createElement('div');card.className='panel';host.append(card);
+  q74text(card,q74ledgerKinds[r.kind]+' — '+r.category+' — '+f61fmt(r.amount)+' '+r.currency,'b');
+  q74text(card,r.date+' | '+q74ledgerStates[r.state]+' | مراجعة '+r.revision);if(r.reference)q74text(card,'المرجع: '+r.reference);if(r.note)q74text(card,r.note);
+  if(r.state==='draft'){
+   q74button(card,'تعديل',()=>q74ledgerForm(host,who,r,refresh));
+   if(auth.assistant)for(const [state,label] of [['posted','اعتماد'],['void','إلغاء المسودة']])q74button(card,label,async()=>{if(confirm(label+'؟ لا يمكن تعديل القيد بعد ذلك.')){await q74ledgerWrite(who,r.id,r,{},state);await refresh()}});
+  }
+  const audit=document.createElement('div');q74button(card,'سجل العملية',()=>q74ledgerAudit(audit,who,r.id));card.append(audit);
+ }
+}
+const q74previousPanel=q74panel;
+q74panel=function(host){
+ q74previousPanel(host);
+ const a=q74auth(),root=host.querySelector('[data-q74]');if(!a?.finance||!root)return;
+ const ledger=document.createElement('div');q74button(root,'المالية المشتركة — القبض والصرف والموازنات',()=>q74ledgerLoad(ledger,a.who));root.append(ledger);
+};
