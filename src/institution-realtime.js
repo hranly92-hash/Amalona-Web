@@ -52,6 +52,9 @@ async function m69sync(){
  for(const k of [...m69subs.keys()])if(!wanted.has(k))m69stop(k);
  }catch(e){}finally{m69starting=false}
 }
+/* Messages use their own unread badge, not the general notification stream. */
+const m76oldNotice=notice695add;
+notice695add=function(scope,ids,title,action=''){if(action==='messages')return;return m76oldNotice(scope,ids,title,action)};
 const m69oldPoll=m68poll;m68poll=async function(){if(!m69healthy('msg'))return m69oldPoll()};
 const m69foreground=final692foreground;final692foreground=async function(...args){void m69sync();return m69foreground(...args)};
 document.addEventListener('visibilitychange',()=>void m69sync());window.addEventListener('online',()=>void m69sync());window.addEventListener('offline',()=>void m69sync());
@@ -103,7 +106,7 @@ function m69paintChat(chat,rows){
   const title=x.subject&&x.subject!=='محادثة مباشرة'?'<b class="m70subject">'+esc(x.subject)+'</b>':'';
   return separator+'<div class="m70row '+(received?'m70incoming':'m70outgoing')+'" data-m70row="'+i+'"><div class="m70bubble">'+title+'<div class="m70text">'+esc(x.body)+'</div>'+(x.attachment?.name?'<button type="button" data-m69detail="'+i+'" class="m70file">📎 '+esc(x.attachment.name)+'</button>':'')+'<div class="m70meta">'+esc(m70time(x.createdAt))+(received?'':' <span aria-label="'+(x.readAt?'تمت القراءة':'تم الإرسال للخادم')+'" class="'+(x.readAt?'m70seen':'')+'">'+(x.readAt?'✓✓':'✓')+'</span>')+'</div></div></div>'
  }).join('')||'<p class="empty">ابدأ المحادثة برسالة جديدة.</p>';
- if(near||!chat.initial){host.scrollTop=host.scrollHeight;chat.initial=true}else host.scrollTop=oldTop;
+ if(near||chat.followNext||!chat.initial){host.scrollTop=host.scrollHeight;chat.initial=true;chat.followNext=false}else host.scrollTop=oldTop;
  host.onscroll=()=>m70scheduleRead(chat);
  document.querySelectorAll('[data-m69detail]').forEach(b=>b.onclick=()=>access701handle(()=>m68detail(chat.who,chat.rows[Number(b.dataset.m69detail)])));
  const state=document.querySelector('#m69status');if(state)state.textContent='متصل — تحديث لحظي';
@@ -117,7 +120,7 @@ async function m69chat(t){
  if(busy)return false;m68guard(who);if(!m69scope(who,t))throw Error('تغيرت صلاحية المحادثة');
  const body=String(v.body||'').trim();if(!body||body.length>4000)throw Error('أدخل رسالة حتى 4000 حرف');if(locked&&locked!==body)throw Error('أعد المحاولة بالنص نفسه لتجنب التكرار');locked=body;busy=true;
  try{const root=await gov664connect(),sdk=gov664sdk,p=sdk.doc(m68col(sdk,root,t),id);m68guard(who);const existing=await sdk.getDocFromServer(p);if(!existing.exists())await sdk.setDoc(p,{member:t.uid,area:t.areaId,sender:who,direction:owner?'toMember':'toAdmin',kind:'رد',subject:'محادثة مباشرة',body,attachment:{name:'',type:'',data:''},replyTo:'',createdAt:sdk.serverTimestamp(),readAt:null});
- if(!m69scope(who,t)||m69chatState!==chat)return false;id=crypto.randomUUID();locked='';const box=document.querySelector('#modalBody textarea[name=body]');if(box&&box.value.trim()===body){box.value='';box.style.height='';box.focus({preventScroll:true})}const host=document.querySelector('#m69conversation');if(host)host.scrollTop=host.scrollHeight;return false
+ if(!m69scope(who,t)||m69chatState!==chat)return false;id=crypto.randomUUID();locked='';const box=document.querySelector('#modalBody textarea[name=body]');if(box&&box.value.trim()===body){box.value='';box.style.height='';box.focus({preventScroll:true})}chat.followNext=true;const host=document.querySelector('#m69conversation');if(host)host.scrollTop=host.scrollHeight;return false
  }finally{busy=false}},'إرسال');
  m70layout();document.querySelector('#m69back').onclick=()=>access701handle(()=>m69openList(true));document.querySelector('#m69attach').onclick=()=>access701handle(()=>m68compose(t));void m69sync()
 }
@@ -142,17 +145,20 @@ m70style.textContent=
 '.m70composer{flex:0 0 auto;display:flex;align-items:flex-end;gap:7px;padding:8px 10px max(8px,env(safe-area-inset-bottom));background:white;border-top:1px solid var(--line)}.m70composer textarea{flex:1;width:0;min-height:44px;height:44px;max-height:100px;resize:none;border-radius:22px;padding:10px 13px;line-height:22px;overflow:auto;font-size:16px}.m70composer button{flex:0 0 44px;width:44px;height:44px;padding:0;display:grid;place-items:center;border-radius:50%}.m70send svg{transform:scaleX(-1)}'+
 '#m68header{position:relative;display:inline-flex;align-items:center;justify-content:center;min-width:42px;min-height:42px;padding:8px}#m68header[hidden]{display:none!important}#m68header .m70count{position:absolute;top:-5px;right:-5px;background:#a91d63;color:white;border:2px solid white;min-width:19px;height:19px;border-radius:12px;padding:0 3px;font-size:10px;line-height:15px;text-align:center}';
 document.head.append(m70style);
+function m76bottom(){const host=document.querySelector('#m69conversation');if(!host||!m69chatState)return;host.scrollTop=host.scrollHeight;m70scheduleRead(m69chatState)}
 function m70size(){
  const dlg=$('#dlg');if(!dlg.classList.contains('m70chat'))return;
- const v=window.visualViewport;
+ const v=window.visualViewport,host=document.querySelector('#m69conversation'),height=Math.floor(v?.height||window.innerHeight),oldHeight=dlg.clientHeight;
+ const follow=host&&(host.scrollHeight-host.scrollTop-host.clientHeight<100||((oldHeight!==height)&&document.activeElement?.matches('.m70composer textarea')));
  dlg.style.setProperty('--m70height',Math.floor(v?.height||window.innerHeight)+'px');
  dlg.style.setProperty('--m70width',Math.floor(v?.width||window.innerWidth)+'px');
  dlg.style.setProperty('--m70top',Math.max(0,Math.floor(v?.offsetTop||0))+'px');
  dlg.style.setProperty('--m70left',Math.max(0,Math.floor(v?.offsetLeft||0))+'px');
+ if(follow){m76bottom();requestAnimationFrame(()=>{if(m69chatState&&document.querySelector('#m69conversation')===host)m76bottom()})}
 }
 function m70layout(){
  const dlg=$('#dlg');dlg.classList.add('m70chat');m70size();
- const box=dlg.querySelector('textarea[name=body]');if(box){box.oninput=()=>{box.style.height='44px';box.style.height=Math.min(100,Math.max(44,box.scrollHeight))+'px'};box.onfocus=()=>setTimeout(m70size,100)}
+ const box=dlg.querySelector('textarea[name=body]');if(box){box.oninput=()=>{box.style.height='44px';box.style.height=Math.min(100,Math.max(44,box.scrollHeight))+'px';m76bottom()};box.onfocus=()=>{m76bottom();requestAnimationFrame(m70size);setTimeout(m70size,100)}}
 }
 const m70modal=modal;
 modal=function(...args){$('#dlg').classList.remove('m70chat');return m70modal(...args)};
@@ -163,3 +169,10 @@ m68badge=function(){m70badge();const b=document.querySelector('#m68header');if(!
  const n=[...m68counts.values()].reduce((a,x)=>a+x,0);
  b.innerHTML='<svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 3H4a2 2 0 0 0-2 2v11a2 2 0 0 0 2 2h3v4l5-4h8a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2Z"/><path d="M7 8h10M7 12h7"/></svg>'+(n?'<span class="m70count">'+(n>99?'99+':n)+'</span>':'');
 };
+
+/* Web exit: browsers cannot reliably close a user-opened tab. Lock instead,
+ * after durable writes finish; preserve the account and all local data. */
+const m76exitRender=render;
+render=function(...args){const result=m76exitRender(...args);if(window.AmalonaWeb&&access701state()==='active'){
+ const b=document.querySelector('#access701lock');if(b){b.textContent='خروج';b.setAttribute('aria-label','الخروج من آمالنا');b.onclick=()=>modal('الخروج من آمالنا؟','<p>سيتم قفل التطبيق مع الاحتفاظ بحسابك وبياناتك المحفوظة.</p>',async()=>{if(!await window.AmalonaWeb.finishWrites())throw Error('لم يكتمل حفظ البيانات؛ أعد المحاولة');close();access701unlocked='';access703autoOff=true;access701screen(true);void m69sync();return false},'خروج')}
+ }return result};
