@@ -16,7 +16,29 @@ const server=http.createServer((req,res)=>{
 async function main(){
  await new Promise(r=>server.listen(0,'127.0.0.1',r));const browser=await chromium.launch({headless:true});
  try{
- const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+ // Fresh installation: no Google or account-selection step before local access.
+ const freshCtx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+ const fp=await freshCtx.newPage(),freshErrors=[];fp.on('pageerror',e=>freshErrors.push(e.message));
+ const freshUrl='http://127.0.0.1:'+server.address().port;
+ await fp.goto(freshUrl);await fp.waitForFunction(()=>access705local()&&access701state()==='setup');
+ assert.equal(await fp.locator('#access701gate input[name=repeat]').count(),1);
+ assert.ok(!(await fp.locator('#access701controls').innerText()).includes('Google'));
+ await fp.locator('[name=pin]').fill('482716');await fp.locator('[name=repeat]').fill('482716');await fp.locator('#access701gate button[type=submit]').click();
+ await fp.waitForFunction(()=>access701state()==='active');
+ assert.ok(await fp.evaluate(()=>AmalonaWeb.encrypted()));
+ await fp.evaluate(()=>{db.settings.name='Synthetic fresh local';if(!persist())throw Error('save failed')});
+ await fp.evaluate(()=>AmalonaWeb.finishWrites());
+ await fp.reload();await fp.waitForFunction(()=>access701state()==='pin');
+ await fp.locator('[name=pin]').fill('482716');await fp.locator('#access701gate button[type=submit]').click();
+ await fp.waitForFunction(()=>access701state()==='active');
+ assert.equal(await fp.evaluate(()=>db.settings.name),'Synthetic fresh local');
+ await fp.evaluate(()=>{view='settings';render()});
+ await fp.waitForSelector('#pin65account');
+ assert.deepEqual(freshErrors,[]);
+ await freshCtx.close();
+ // Existing unclaimed installations may still have earlier access metadata.
+ const prior=async ctx=>ctx.addInitScript(()=>{if(location.protocol==='http:'&&!localStorage.getItem('amalona.fresh.access701.v1'))localStorage.setItem('amalona.fresh.access701.v1','{}')});
+ const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});await prior(ctx);
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const url='http://127.0.0.1:'+server.address().port;
  await page.goto(url);await page.waitForSelector('#access701gate input[name=pin]');
@@ -58,7 +80,7 @@ async function main(){
  assert.equal(await page.locator('#access701gate input[name=pin]').count(),0);
  assert.ok(await page.evaluate(()=>document.querySelector('.layout').inert));
  // A separate new installation can work locally without any cloud login.
- const localCtx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+ const localCtx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});await prior(localCtx);
  const lp=await localCtx.newPage();lp.on('dialog',d=>{if(d.type()==='confirm')d.accept()});lp.on('pageerror',e=>errors.push(e.message));
  await lp.goto(url);await lp.waitForSelector('#access701gate input[name=pin]');
  await lp.locator('[name=pin]').fill('482716');await lp.locator('[name=repeat]').fill('482716');await lp.locator('#access701controls button[type=submit]').click();
@@ -93,7 +115,7 @@ async function main(){
  await lp.waitForFunction(()=>access701state()==='active');
  await lp.evaluate(()=>AmalonaWeb.finishWrites());
  // A damaged first-entry configuration must remain locked and offer a safe empty-workspace reset.
- const badCtx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});
+ const badCtx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});await prior(badCtx);
  const bp=await badCtx.newPage();bp.on('pageerror',e=>errors.push(e.message));bp.on('dialog',d=>d.accept());
  await bp.goto(url);await bp.waitForSelector('#access701gate input[name=pin]');
  await bp.evaluate(()=>localStorage.setItem(pin65key(),'{broken'));
