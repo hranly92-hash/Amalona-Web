@@ -107,3 +107,14 @@ async function q73begin(){
   catch(f){window.__amalonaBootFailed?.()}
  }
 }
+
+/* V6.5.79: per-account idle lock preference. Never changes the server grant or PIN. */
+const q79lockChoices=[5,15,30,60,0];
+function q79lockKey(){const who=access701cache.bound;if(!who||!access705entry?.id)return '';return access705storageKey('amalona.session.idle.v1')+'.'+encodeURIComponent(who)}
+function q79lockMinutes(){try{const key=q79lockKey(),raw=key?localStorage.getItem(key):null;const n=raw===null?5:Number(raw);return raw===null?5:(q79lockChoices.includes(n)&&String(n)===raw?n:5)}catch(e){return 5}}
+function q79idleExpired(t=Date.now()){const n=q79lockMinutes();return !!access701unlocked&&n>0&&t-access701lastUse>=n*60000}
+function q79setLock(n){if(!['active','staff-active'].includes(access701state())||!access701unlocked)throw Error('افتح الحساب أولًا');if(!q79lockChoices.includes(n))throw Error('مدة غير صالحة');const key=q79lockKey();if(!key)throw Error('تعذر تحديد الحساب');localStorage.setItem(key,String(n));access701lastUse=Date.now()}
+function q79mountLock(host){if(!host||host.querySelector('[data-q79-lock]')||!['active','staff-active'].includes(access701state()))return;
+ const wrap=document.createElement('section');wrap.className='panel';wrap.dataset.q79Lock='1';const label=document.createElement('label');label.textContent='قفل التطبيق تلقائيًا عند عدم الاستخدام';label.htmlFor='q79idleLock';const sel=document.createElement('select');sel.id='q79idleLock';sel.setAttribute('aria-label',label.textContent);for(const n of q79lockChoices){const option=document.createElement('option');option.value=String(n);option.textContent=n?n+' دقيقة':'عدم القفل التلقائي';sel.append(option)}sel.value=String(q79lockMinutes());const note=document.createElement('p');note.className='sub';note.textContent='إعداد لهذا الحساب على هذا الجهاز فقط. لا يغير صلاحيات الإدارة أو مدة اعتماد الحساب. يظل القفل اليدوي والرمز عند إعادة الفتح متاحين. عدم القفل قد يكشف البيانات لمن يمسك الجهاز.';sel.onchange=()=>{try{q79setLock(Number(sel.value));toast('تم حفظ مدة القفل')}catch(e){sel.value=String(q79lockMinutes());toast(String(e.message||e))}};wrap.append(label,sel,note);host.append(wrap)
+}
+const q79oldMount=access707mount;access707mount=function(){q79oldMount();q79mountLock(document.getElementById('access707settings'))};

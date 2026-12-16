@@ -147,14 +147,18 @@ if(process.env.STAFF_ROLES_CANDIDATE==='1'){
  swap("if(!cloud663user||gov664record||access705local()||gov664busy)return;","if(!cloud663user||gov664record||access705local()||gov664busy||q78govCheck.status==='unknown')return;");
  // Do not clear a still-valid verified session solely because the network reconnects.
  swap("window.addEventListener('online',()=>{access701fresh=false;access701screen();access701lastCheck=0});","window.addEventListener('online',()=>{const g=access701cache.grant;if(!g||g.uid!==cloud663user?.uid||access701policy(g)!=='active')access701fresh=false;access701screen();access701lastCheck=0});");
- html=html.replaceAll('6.5.73','6.5.78').replaceAll('6.5.74','6.5.78');
+ // Activity and idle policy remain independent of server authorization and expiry.
+ swap("if(Date.now()-access701lastUse>=300000)access701unlocked='';","if(q79idleExpired())access701unlocked='';");
+ swap("if(Date.now()-access701lastUse>=300000&&access701unlocked)","if(q79idleExpired())");
+ swap("for(const type of ['pointerdown','keydown','touchstart'])document.addEventListener(type,()=>{access701lastUse=Date.now()},{passive:true,capture:true});","for(const type of ['pointerdown','pointermove','keydown','touchstart','touchmove','wheel','input'])document.addEventListener(type,e=>{if(e.isTrusted)access701lastUse=Date.now()},{passive:true,capture:true});");
+ html=html.replaceAll('6.5.73','6.5.79').replaceAll('6.5.74','6.5.79');
 }
 
 fs.writeFileSync(path,html);
 for(const [file,changes] of [
  ['workspace-registry.js',[['amalona.workspaces.directory.v1','amalona.fresh.workspaces.directory.v1']]],
  ['browser.js',[['amalona-universal-journal-v1','amalona-fresh-journal-v1'],['amalona-universal-v1','amalona-fresh-db-v1']]],
- ['sw.js',[['amalona-universal-v6563-exchange-reconciliation',(process.env.STAFF_ROLES_CANDIDATE==='1'?'amalona-universal-v6578-unified-entry':process.env.REALTIME_CANDIDATE==='1'?'amalona-universal-v6573-entry-stability':process.env.MESSAGES_CANDIDATE==='1'?'amalona-universal-v6568-messages':process.env.NOTIFICATIONS_CANDIDATE==='1'?'amalona-universal-v6567-notifications':process.env.PIN_ENTRY_CANDIDATE==='1'?'amalona-universal-v6565-pin-entry':'amalona-universal-v6564-fresh-start')]]]
+ ['sw.js',[['amalona-universal-v6563-exchange-reconciliation',(process.env.STAFF_ROLES_CANDIDATE==='1'?'amalona-universal-v6579-unified-entry':process.env.REALTIME_CANDIDATE==='1'?'amalona-universal-v6573-entry-stability':process.env.MESSAGES_CANDIDATE==='1'?'amalona-universal-v6568-messages':process.env.NOTIFICATIONS_CANDIDATE==='1'?'amalona-universal-v6567-notifications':process.env.PIN_ENTRY_CANDIDATE==='1'?'amalona-universal-v6565-pin-entry':'amalona-universal-v6564-fresh-start')]]]
 ]){
  const p='dist/'+file;if(!fs.existsSync(p))continue;
  let data=fs.readFileSync(p,'utf8');for(const [from,to] of changes){if(!data.includes(from))throw Error('Missing storage marker '+from);data=data.split(from).join(to)}fs.writeFileSync(p,data);

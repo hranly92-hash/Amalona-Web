@@ -47,6 +47,19 @@ async function main(){
  await fp.evaluate(()=>{view='settings';simple686group='';render()});
  await fp.locator('[data-simple686="group:account"]').click();
  await fp.waitForSelector('#pin65account');
+ if(process.env.STAFF_ROLES_CANDIDATE==='1'){
+  assert.equal(await fp.locator('#q79idleLock').inputValue(),'5');
+  await fp.locator('#q79idleLock').selectOption('15');
+  assert.deepEqual(await fp.evaluate(()=>{const t=Date.now();access701lastUse=t;return [q79lockMinutes(),q79idleExpired(t+14*60000),q79idleExpired(t+15*60000)]}),[15,false,true]);
+  await fp.locator('#q79idleLock').selectOption('0');
+  assert.equal(await fp.evaluate(()=>q79idleExpired(Date.now()+86400000)),false);
+  await fp.evaluate(()=>AmalonaWeb.finishWrites());await fp.reload();await fp.waitForFunction(()=>access701state()==='pin');
+  await fp.locator('[name=pin]').fill('482716');await fp.locator('#access701gate button[type=submit]').click();await fp.waitForFunction(()=>access701state()==='active');
+  await fp.evaluate(()=>{view='settings';simple686group='';render()});await fp.locator('[data-simple686="group:account"]').click();await fp.waitForSelector('#q79idleLock');
+  assert.equal(await fp.locator('#q79idleLock').inputValue(),'0');
+  await fp.locator('#q79idleLock').selectOption('5');
+  console.log('ACCOUNT IDLE LOCK CHOICES AND REOPEN PIN PASSED');
+ }
  assert.ok(await fp.locator('#pin65account').isEnabled());
  assert.deepEqual(freshErrors,[]);
  await freshCtx.close();

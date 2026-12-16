@@ -166,7 +166,7 @@ access701screen=function(force=false){
  controls.replaceChildren();controls.dataset.q74key=key;
  const h=gate.querySelector('h2');if(h)h.textContent='مركز العمل المؤسسي';
  const intro=gate.querySelector('.a702intro');if(intro)intro.textContent=q74roles(access701cache.grant).map(r=>q74roleNames[r]).join('، ');
- q74panel(controls);q74button(controls,'قفل',()=>{access701unlocked='';access701screen(true)});
+ q74panel(controls);q79mountLock(controls);q74button(controls,'قفل',()=>{access701unlocked='';access701screen(true)});
  if(!a)q74button(controls,'إعادة التحقق',()=>hub668refresh(false));
 };
 
