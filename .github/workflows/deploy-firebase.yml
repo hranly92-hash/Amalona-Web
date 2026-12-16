@@ -49,7 +49,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '21'
-      - run: npm install --no-save firebase@13.5.1 @firebase/rules-unit-testing@6.0.0 firebase-tools@15.40.0 playwright
+      - run: npm install --save-dev --save-exact firebase@13.5.1 @firebase/rules-unit-testing@6.0.0 firebase-tools@15.40.0 playwright
       - name: Block high and critical dependency findings
         run: npm audit --audit-level=high
       - run: cmp firestore.rules firestore.permissions.candidate.rules
@@ -104,7 +104,7 @@ jobs:
           workload_identity_provider: ${{ vars.AMALONA_WIF_PROVIDER }}
           service_account: ${{ vars.AMALONA_DEPLOY_SERVICE_ACCOUNT }}
           project_id: amalona-3c58f
-      - run: npm install --no-save firebase-tools@15.40.0
+      - run: npm install --save-dev --save-exact firebase-tools@15.40.0
       - name: Block high and critical deployment tool findings
         run: npm audit --audit-level=high
       - name: Build and validate production assets before deployment
