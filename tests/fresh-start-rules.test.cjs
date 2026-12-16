@@ -70,6 +70,21 @@ async function main(){
   await assertFails(deleteDoc(msg(owner)));
   await assertFails(getDocs(collection(root(auth('bob')),'correspondence','alice','areas','a','messages')));
   await assertSucceeds(getDocs(collection(root(alice),'correspondence','alice','areas','a','messages')));
+
+  // Separate authenticated clients receive server-confirmed live changes without polling.
+  const {onSnapshot}=require('firebase/firestore');
+  const stream=collection(root(alice),'correspondence','alice','areas','a','messages');
+  const liveId='live-message';
+  let stop;
+  try{
+   const arrived=new Promise((resolve,reject)=>{
+    const timer=setTimeout(()=>reject(Error('Live snapshot timed out')),15000);
+    stop=onSnapshot(stream,s=>{if(s.docs.some(d=>d.id===liveId)){clearTimeout(timer);resolve()}},e=>{clearTimeout(timer);reject(e)});
+   });
+   await assertSucceeds(setDoc(msg(owner,'alice','a',liveId),message('owner','toMember')));
+   await arrived;
+  }finally{if(stop)stop()}
+  console.log('Authenticated live correspondence passed');
   console.log('Private correspondence and recipient read receipts passed');
   console.log('Fresh institutional namespace and owner bootstrap passed');
  }finally{await env.cleanup()}

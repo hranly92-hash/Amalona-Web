@@ -141,7 +141,7 @@ async function n67poll(manual=false){
   const root=await gov664connect(),sdk=gov664sdk;n67guard(who);
   // Bound automatic reads; manual refresh checks more targets. Existing inbox
   // remains authoritative, including when a list exceeds the query limit.
-  const cap=manual?Math.min(targets.length,20):Math.min(targets.length,2);
+  const cap=!manual&&typeof m69healthy==='function'&&m69healthy('in')?0:manual?Math.min(targets.length,20):Math.min(targets.length,2);
   for(let i=0;i<cap;i++){
    const t=targets[(n67cursor+i)%targets.length];
    try{
@@ -163,7 +163,7 @@ async function n67poll(manual=false){
   for(const r of (db.directExchange64?.history||[]).filter(r=>r.sender===who&&r.status==='confirmed').slice(0,50)){
    notice695add('acct:'+who,['direct-confirm:'+r.id],r.direction==='toAdmin'?'تم تأكيد دمج تحديثاتك لدى الإدارة':'تم تأكيد استلام البيانات لدى المندوب','outbox')
   }
-  if(!task696busy&&Date.now()-task696last>=60000)await task696refresh(false,true);
+  if(!(typeof m69healthy==='function'&&m69healthy('task'))&&!task696busy&&Date.now()-task696last>=60000)await task696refresh(false,true);
   n67guard(who);n67taskStatus(who,owner,task696rows);
  }catch(e){n67error=true}
  finally{n67busy=false;if(n67identity()===who){n67bell();if(view==='notifications'&&!$('#dlg').open)render()}}
