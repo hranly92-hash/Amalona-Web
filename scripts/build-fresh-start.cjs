@@ -111,11 +111,32 @@ if(process.env.REALTIME_CANDIDATE==='1'){
  </script>`;
  html=html.replace(body,()=>body+watchdog).replaceAll('6.5.72','6.5.73');
 }
+
+if(process.env.STAFF_ROLES_CANDIDATE==='1'){
+ if(process.env.REALTIME_CANDIDATE!=='1')throw Error('Staff roles require the tested stability release');
+ const staff=fs.readFileSync('src/institution-staff-roles.js','utf8');
+ new (require('node:vm').Script)(staff);
+ const swap=(from,to)=>{
+  if(html.split(from).length!==2)throw Error('Staff role integration marker missing or ambiguous: '+from.slice(0,100));
+  html=html.replace(from,()=>to)
+ };
+ swap("mem665save(uid,old,{name,role,areaId,","mem665save(uid,old,{name,role,roles:q74selected(v),areaId,");
+ swap("tx.set(member,{name:v.name,role:v.role,areaId:","tx.set(member,{name:v.name,role:v.role,roles:v.roles||[v.role],areaId:");
+ swap("h.textContent=d.name+' — '+(mem665roles[d.role]||d.role);","h.textContent=d.name+' — '+q74roles(d).map(r=>mem665roles[r]).join('، ');");
+ swap("if(g.role==='owner')return !d.exchange32?.field;","if(g.role==='owner')return !d.exchange32?.field;\n if(q74staffOnly(g))return access701empty(d)&&d.seq===1000&&!d.requests.length&&!d.cash61?.length;");
+ swap("role:owner?'owner':member?.role||'',area:","role:owner?'owner':member?.role||'',roles:owner?['owner']:q74roles(member),area:");
+ swap("if(who&&g?.uid===who&&access701fresh&&access701policy(g)==='active'&&['assistant','accountant'].includes(g.role))return 'staff';","");
+ swap("if(mode==='limited')return 'limited';\n return g.role!=='owner'","if(mode==='limited')return 'limited';\n if(q74staffOnly(g))return 'staff-active';\n return g.role!=='owner'");
+ html=html.replace(marker,()=>staff+'\n'+marker);
+ // Keep V6.5.73 in the independent recovery source history, but identify this candidate explicitly.
+ html=html.replaceAll('6.5.73','6.5.74');
+}
+
 fs.writeFileSync(path,html);
 for(const [file,changes] of [
  ['workspace-registry.js',[['amalona.workspaces.directory.v1','amalona.fresh.workspaces.directory.v1']]],
  ['browser.js',[['amalona-universal-journal-v1','amalona-fresh-journal-v1'],['amalona-universal-v1','amalona-fresh-db-v1']]],
- ['sw.js',[['amalona-universal-v6563-exchange-reconciliation',(process.env.REALTIME_CANDIDATE==='1'?'amalona-universal-v6573-entry-stability':process.env.MESSAGES_CANDIDATE==='1'?'amalona-universal-v6568-messages':process.env.NOTIFICATIONS_CANDIDATE==='1'?'amalona-universal-v6567-notifications':process.env.PIN_ENTRY_CANDIDATE==='1'?'amalona-universal-v6565-pin-entry':'amalona-universal-v6564-fresh-start')]]]
+ ['sw.js',[['amalona-universal-v6563-exchange-reconciliation',(process.env.STAFF_ROLES_CANDIDATE==='1'?'amalona-universal-v6574-staff-roles':process.env.REALTIME_CANDIDATE==='1'?'amalona-universal-v6573-entry-stability':process.env.MESSAGES_CANDIDATE==='1'?'amalona-universal-v6568-messages':process.env.NOTIFICATIONS_CANDIDATE==='1'?'amalona-universal-v6567-notifications':process.env.PIN_ENTRY_CANDIDATE==='1'?'amalona-universal-v6565-pin-entry':'amalona-universal-v6564-fresh-start')]]]
 ]){
  const p='dist/'+file;if(!fs.existsSync(p))continue;
  let data=fs.readFileSync(p,'utf8');for(const [from,to] of changes){if(!data.includes(from))throw Error('Missing storage marker '+from);data=data.split(from).join(to)}fs.writeFileSync(p,data);
