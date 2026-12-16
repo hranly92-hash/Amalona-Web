@@ -119,10 +119,10 @@ function q74cashSummary(){
  return lines.length?lines.join('\n'):'لا توجد كشوف صرف محفوظة.';
 }
 async function q74publishFinance(who){
- if(!confirm('مشاركة إجماليات كشوف الصرف فقط مع المديرين المساعدين والمحاسبين المعتمدين؟ لا تُرسل أسماء المستفيدين أو أرقامهم.'))return;
+ if(!confirm('مشاركة إجماليات كشوف الصرف فقط مع المديرين المساعدين والمحاسبين المعتمدين؟ لا تُرسل أسماء المستفيدين أو أرقامهم.'))return false;
  const body=q74cashSummary();if(body.length>12000)throw Error('ملخص كبير؛ راجع الكشوف.');
  const {root,sdk}=await q74service(who,'owner');q74require(who,'owner');
- await sdk.setDoc(sdk.doc(root,'staffFinance','current'),{body,updatedBy:who,updatedAt:sdk.serverTimestamp()});q74require(who,'owner');
+ await sdk.setDoc(sdk.doc(root,'staffFinance','current'),{body,updatedBy:who,updatedAt:sdk.serverTimestamp()});q74require(who,'owner');return true;
 }
 async function q74financeLoad(host,who){
  const {root,sdk}=await q74service(who,'finance'),snap=await sdk.getDocFromServer(sdk.doc(root,'staffFinance','current'));q74require(who,'finance');
@@ -143,14 +143,14 @@ access707mount=function(){
  q74oldMount();const host=document.getElementById('access707settings');if(!host||host.querySelector('#q74settings')||!q74auth())return;
  const btn=q74button(host,'مركز الموظفين والصلاحيات',()=>{
   const a=q74auth();if(!a)throw Error('يلزم التحقق من الصلاحيات.');
-  let dlg=document.getElementById('q74staffDialog');if(dlg)return;dlg=document.createElement('dialog');dlg.id='q74staffDialog';dlg.style.padding='15px';dlg.addEventListener('close',()=>dlg.remove());
+  let dlg=document.getElementById('q74staffDialog');if(dlg)return;dlg=document.createElement('dialog');dlg.id='q74staffDialog';dlg.dataset.q74identity=[a.who,a.owner,a.assistant,a.finance].join('|');dlg.style.padding='15px';dlg.addEventListener('close',()=>dlg.remove());
   q74button(dlg,'إغلاق',()=>dlg.close());q74panel(dlg);document.body.append(dlg);dlg.showModal();
  });btn.id='q74settings';
 };
 const q74oldScreen=access701screen;
 access701screen=function(force=false){
  const s=access701state(),a=q74auth(),dialog=document.getElementById('q74staffDialog');
- if(dialog&&!a){dialog.close();dialog.remove()}
+ if(dialog&&(!a||dialog.dataset.q74identity!==[a.who,a.owner,a.assistant,a.finance].join('|'))){dialog.close();dialog.remove()}
  if(s!=='staff-active')return q74oldScreen(force);
  q74oldScreen(force);
  const gate=document.getElementById('access701gate'),controls=document.getElementById('access701controls');
