@@ -85,7 +85,7 @@ access701nativePrompt=async function(){
 function q73firstLocalEligible(){
  if(!access705enabled||access705fault||!access705dir||access705entry?.kind!=='unclaimed'||access705entry.id!=='legacy'||cloud663user||!access701empty(db)||db.requests.length||db.seq!==1000)return false;
  const entries=access705dir.read().entries;
- return entries.length===1&&!localStorage.getItem(access701key)&&localStorage.getItem(pin65key())===null
+ return entries.length===1&&localStorage.getItem(access701key)===null&&localStorage.getItem(pin65key())===null
 }
 async function q73begin(){
  try{
@@ -97,7 +97,10 @@ async function q73begin(){
    await access705switch(target.id);
    return;
   }
-  access701start();render();notice695start();session694start();
+  access701start();
+  render();
+  notice695start();
+  session694start();
   window.__amalonaBootReady=true;
  }catch(e){
   try{q72fault='startup';q72block();window.__amalonaBootReady=true}
