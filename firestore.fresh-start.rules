@@ -465,7 +465,10 @@ service cloud.firestore {
         return assistant() && uid != request.auth.uid &&
           !hasStaffRole(resource.data,'assistant') && !hasStaffRole(request.resource.data,'assistant') &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','operationMode','revision','updatedAt','updatedBy']) &&
-          request.resource.data.operationMode in ['active','stopped'];
+          request.resource.data.operationMode in ['active','stopped'] &&
+          existsAfter(/databases/$(database)/documents/institutionFresh/governance/accountAudit/$(uid + '_' + string(request.resource.data.revision))) &&
+          getAfter(/databases/$(database)/documents/institutionFresh/governance/accountAudit/$(uid + '_' + string(request.resource.data.revision))).data.actor == request.auth.uid &&
+          getAfter(/databases/$(database)/documents/institutionFresh/governance/accountAudit/$(uid + '_' + string(request.resource.data.revision))).data.at == request.time;
       }
       allow update: if (owner() || delegatedStatusOnly()) && recent() && valid() &&
         (!('roles' in resource.data) || ('roles' in request.resource.data)) &&
