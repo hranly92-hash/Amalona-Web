@@ -94,18 +94,24 @@ function q74compose(host,who,rows){
 }
 async function q74adminLoad(host,who){
  const {root,sdk}=await q74service(who,'assistant');
- const [members,requests]=await Promise.all([sdk.getDocsFromServer(sdk.query(sdk.collection(root,'members'),sdk.limit(500))),sdk.getDocsFromServer(sdk.query(sdk.collection(root,'requests'),sdk.limit(500)))]);
+ const [members,requests,areas]=await Promise.all([sdk.getDocsFromServer(sdk.query(sdk.collection(root,'members'),sdk.limit(500))),sdk.getDocsFromServer(sdk.query(sdk.collection(root,'requests'),sdk.limit(500))),sdk.getDocsFromServer(sdk.query(sdk.collection(root,'staffAreas'),sdk.limit(500)))]);
+ const areaRows=areas.docs.map(x=>({...x.data(),id:x.id})).filter(x=>x.active===true);
  q74require(who,'assistant');if(!host.isConnected)return;
  const rows=members.docs.map(x=>({...x.data(),uid:x.id}));
  host.replaceChildren();q74text(host,'الحسابات المعتمدة ('+rows.length+')','h3');
  for(const m of rows){
   const item=document.createElement('div');item.className='panel';q74text(item,m.name+' — '+q74roles(m).map(r=>q74roleNames[r]).join('، '),'b');q74text(item,mem665state(m)+(m.areaId?' • '+m.areaId:''));
+  if(m.uid!==who&&!q74roles(m).includes('assistant')){
+   q74button(item,'تعديل الصلاحيات',()=>q74memberForm(host,who,m,null,areaRows));
+  }
   if(m.uid!==who&&!q74roles(m).includes('assistant')&&m.operationMode!=='limited'){
    const on=m.active!==true;q74button(item,on?'تفعيل':'إيقاف',async()=>{await q74status(who,m.uid,on);await q74adminLoad(host,who)});
   }host.append(item);
  }
  const pending=requests.docs.filter(x=>!rows.some(m=>m.uid===x.id));q74text(host,'طلبات الانضمام الظاهرة: '+pending.length,'h3');
- for(const r of pending)q74text(host,String(r.data().name||'')+' — '+String(r.data().email||''));
+ for(const r of pending){const item=document.createElement('div');item.className='panel';q74text(item,String(r.data().name||'')+' — '+String(r.data().email||''));q74button(item,'اعتماد الحساب',()=>q74memberForm(host,who,null,{...r.data(),uid:r.id},areaRows));host.append(item)}
+ if(members.size>=500||requests.size>=500||areas.size>=500)q74text(host,'تظهر أول 500 نتيجة من كل سجل؛ قد تكون القوائم جزئية.');
+ q74button(host,'متابعة الوارد والتكليفات',()=>q74followup(host,who,rows));
  q74compose(host,who,rows);
 }
 function q74cashSummary(){
@@ -240,4 +246,83 @@ q74panel=function(host){
  q74previousPanel(host);
  const a=q74auth(),root=host.querySelector('[data-q74]');if(!a?.finance||!root)return;
  const ledger=document.createElement('div');q74button(root,'المالية المشتركة — القبض والصرف والموازنات',()=>q74ledgerLoad(ledger,a.who));root.append(ledger);
+};
+
+async function q74publishAreas(who){
+ if(!confirm('نشر أسماء ومعرفات الحارات فقط للمديرين المساعدين؟'))return false;
+ const {root,sdk}=await q74service(who,'owner');
+ const source=db.areas.map(a=>({id:String(a.id),name:String(a.name||'').trim()}));
+ if(source.length>500||source.some(a=>!x32id(a.id)||!a.name||a.name.length>120)||new Set(source.map(a=>a.id)).size!==source.length)throw Error('راجع سجل الحارات أو عددها قبل النشر.');
+ const prior=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'staffAreas'),sdk.limit(501)));q74require(who,'owner');
+ if(prior.size>500)throw Error('السجل المشترك يتجاوز الحد؛ راجع الدعم.');
+ const changes=new Map(source.map(a=>[a.id,{name:a.name,active:true}]));
+ for(const x of prior.docs)if(!changes.has(x.id)&&x.data().active)changes.set(x.id,{name:x.data().name,active:false});
+ for(const [id,row] of changes){q74require(who,'owner');await sdk.setDoc(sdk.doc(root,'staffAreas',id),{...row,updatedBy:who,updatedAt:sdk.serverTimestamp()})}
+ return true;
+}
+function q74memberInput(v,areas,old){
+ const role=v.role,name=String(v.name||'').trim(),roles=[role,...['accountant','researcher','delegate'].filter(k=>k!==role&&v['role_'+k]==='yes')],field=['researcher','delegate'].includes(role);
+ const areaId=field?String(v.areaId||''):'',start=String(v.start||''),end=String(v.end||'');
+ const day=s=>/^20\d{2}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(s+'T00:00:00Z').toISOString().slice(0,10)===s;
+ if(!name||name.length>120||roles.includes('assistant')||!q74roles({role,roles}).length||!day(start)||!day(end)||end<start||
+ (field&&(!areaId||(!areas.some(a=>a.id===areaId)&&areaId!==old?.areaId))))throw Error('تحقق من الدور والحارة والاسم والتواريخ.');
+ const operationMode=v.mode;if(!['active','stopped','limited'].includes(operationMode)||operationMode==='limited'&&!field)throw Error('حالة غير صالحة.');
+ const draftLimit=field?Number(v.draftLimit||0):0;if(!Number.isInteger(draftLimit)||draftLimit<0||draftLimit>10000)throw Error('حد المسودات غير صالح.');
+ return {name,role,roles,areaId,operationMode,active:operationMode==='active',start,end,draftLimit,permissions:Object.fromEntries(['exchange','progress','probe'].map(k=>[k,field&&v['cap_'+k]==='yes']))};
+}
+async function q74memberSave(who,id,old,v){
+ const {root,sdk}=await q74service(who,'assistant'),user=cloud663user;
+ if(id===who||!id||id.length>128||id.includes('/')||v.roles.includes('assistant'))throw Error('هذا الحساب خارج صلاحيات التفويض.');
+ const provider=new cloud663sdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+ await cloud663sdk.reauthenticateWithPopup(user,provider);await user.getIdToken(true);q74require(who,'assistant');
+ const ref=sdk.doc(root,'members',id);
+ await sdk.runTransaction(gov664db,async tx=>{
+  q74require(who,'assistant');const snap=await tx.get(ref);
+  if(snap.exists()!==!!old||old&&snap.data().revision!==old.revision)throw Error('تغير الحساب؛ أعد تحديث القائمة.');
+  if(old&&q74roles(snap.data()).includes('assistant'))throw Error('تعديل المدير المساعد من المدير العام فقط.');
+  const {start,end,...fields}=v,revision=(old?.revision||0)+1;
+  tx.set(ref,{...fields,pinResetRevision:old?.pinResetRevision||0,startsAt:sdk.Timestamp.fromMillis(Date.parse(start+'T00:00:00+03:00')),endsAt:sdk.Timestamp.fromMillis(Date.parse(end+'T00:00:00+03:00')+86400000),revision,updatedAt:sdk.serverTimestamp(),updatedBy:who});
+  tx.set(sdk.doc(root,'accountAudit',id+'_'+revision),{memberUid:id,revision,action:old?'update':'create',actor:who,at:sdk.serverTimestamp()});
+ });q74require(who,'assistant');
+}
+function q74memberForm(host,who,old,request,areas){
+ const prior=host.querySelector('[data-q74memberform]');if(prior)prior.remove();
+ const form=document.createElement('form');form.dataset.q74memberform='1';form.className='a702form';
+ form.innerHTML='<h3>إعداد حساب موظف</h3><label>الاسم<input name="name" maxlength="120" required></label><label>الدور الأساسي<select name="role"><option value="accountant">محاسب</option><option value="researcher">باحث</option><option value="delegate">مندوب</option></select></label><fieldset><legend>أدوار إضافية</legend><label><input type="checkbox" name="role_accountant" value="yes">محاسب</label><label><input type="checkbox" name="role_researcher" value="yes">باحث</label><label><input type="checkbox" name="role_delegate" value="yes">مندوب</label></fieldset><label>الحارة<select name="areaId"><option value="">اختر الحارة</option></select></label><label>بداية الصلاحية<input type="date" name="start" required></label><label>نهاية الصلاحية<input type="date" name="end" required></label><label>الحالة<select name="mode"><option value="active">نشط</option><option value="stopped">موقوف</option><option value="limited">مقيد</option></select></label><label>حد المسودات<input type="number" name="draftLimit" min="0" max="10000" value="0"></label><fieldset><legend>الصلاحيات الميدانية</legend><label><input type="checkbox" name="cap_exchange" value="yes" checked>تبادل البيانات والتكليفات</label><label><input type="checkbox" name="cap_progress" value="yes" checked>تقارير الإنجاز</label><label><input type="checkbox" name="cap_probe" value="yes" checked>فحص الاتصال</label></fieldset><button type="submit" class="primary">حفظ الحساب</button><button type="button" data-cancel>إلغاء</button><p role="status"></p>';
+ const e=form.elements;e.name.value=old?.name||request?.name||'';e.role.value=old?.role||'researcher';
+ const opts=areas.slice();if(old?.areaId&&!opts.some(a=>a.id===old.areaId))opts.push({id:old.areaId,name:old.areaId+' — الحارة السابقة'});
+ for(const a of opts){const opt=document.createElement('option');opt.value=a.id;opt.textContent=a.name;e.areaId.append(opt)}
+ if(!areas.length)q74text(form,'لم تنشر الإدارة دليل الحارات بعد. يمكن اعتماد محاسب أو الإبقاء على حارة الحساب الحالية.');
+ if(old){e.areaId.value=old.areaId||'';for(const role of q74roles(old))if(role!==old.role&&e['role_'+role])e['role_'+role].checked=true;for(const k of ['exchange','progress','probe'])e['cap_'+k].checked=perm676has(old,k);e.mode.value=old.operationMode||(old.active?'active':'stopped');e.draftLimit.value=old.draftLimit||0}
+ const date=new Date(Date.now()+10800000).toISOString().slice(0,10);
+ e.start.value=old?mem665day(old.startsAt):date;e.end.value=old?mem665day(old.endsAt,true):new Date(Date.parse(date+'T00:00:00Z')+29*86400000).toISOString().slice(0,10);
+ form.querySelector('[data-cancel]').onclick=()=>form.remove();
+ form.onsubmit=async event=>{event.preventDefault();const b=form.querySelector('[type=submit]'),p=form.querySelector('[role=status]');if(b.disabled)return;b.disabled=true;
+ try{const v=q74memberInput(Object.fromEntries(new FormData(form)),areas,old);await q74memberSave(who,old?.uid||request?.uid,old,v);form.remove();await q74adminLoad(host,who)}catch(err){p.textContent=String(err.message||err)}finally{b.disabled=false}};
+ host.prepend(form);
+}
+async function q74followup(host,who,rows){
+ const {root,sdk}=await q74service(who,'assistant');
+ const prev=host.querySelector('[data-q74followup]');if(prev)prev.remove();
+ const section=document.createElement('section');section.dataset.q74followup='1';section.className='panel';host.append(section);q74text(section,'متابعة المراسلات والتكليفات','h3');
+ const targets=q74fieldTargets(rows),sel=document.createElement('select');section.append(sel);
+ for(const m of targets){const o=document.createElement('option');o.value=m.uid;o.textContent=m.name;sel.append(o)}
+ const result=document.createElement('div');section.append(result);
+ const load=async()=>{
+  const m=targets.find(x=>x.uid===sel.value);if(!m)return;
+  const {root,sdk}=await q74service(who,'assistant');
+  const [msgs,tasks]=await Promise.all([sdk.getDocsFromServer(sdk.query(sdk.collection(root,'correspondence',m.uid,'areas',m.areaId,'messages'),sdk.limit(100))),sdk.getDocsFromServer(sdk.query(sdk.collection(root,'assignments',m.uid,'areas',m.areaId,'items'),sdk.limit(100)))]);
+  q74require(who,'assistant');if(!result.isConnected||sel.value!==m.uid)return;result.replaceChildren();
+  q74text(result,'المراسلات ('+msgs.size+')','h4');
+  for(const doc of msgs.docs){const d=doc.data(),card=document.createElement('div');card.className='panel';result.append(card);q74text(card,d.subject,'b');q74text(card,d.body);q74text(card,d.direction==='toAdmin'?'وارد من المندوب':'صادر من الإدارة');
+   if(d.direction==='toAdmin'&&d.readAt===null)q74button(card,'تأكيد القراءة',async()=>{await q74service(who,'assistant');await sdk.updateDoc(doc.ref,{readAt:sdk.serverTimestamp()});await load()})}
+  q74text(result,'التكليفات ('+tasks.size+')','h4');for(const x of tasks.docs){const d=x.data();q74text(result,d.title+' — '+(task696states[d.state]||d.state));if(d.progress)q74text(result,d.progress)}
+  if(msgs.size>=100||tasks.size>=100)q74text(result,'تظهر أول 100 نتيجة؛ قد تكون القائمة جزئية.');
+ };
+ q74button(section,'عرض',load);if(targets.length)await load();
+}
+const q74portalWithLedger=q74panel;
+q74panel=function(host){
+ q74portalWithLedger(host);const a=q74auth(),root=host.querySelector('[data-q74]');
+ if(a?.owner&&root)q74button(root,'نشر دليل الحارات للمديرين المساعدين',async()=>{if(await q74publishAreas(a.who))root.querySelector('[data-q74status]').textContent='تم نشر دليل الحارات.'});
 };
