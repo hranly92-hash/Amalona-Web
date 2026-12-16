@@ -76,13 +76,44 @@ if(process.env.REALTIME_CANDIDATE==='1'){
  html=html.replace(oldPoll,"if(!document.hidden&&!access705local()&&navigator.onLine&&cloud663user&&!hub668busy&&Date.now()-access701lastCheck>=30000){access701lastCheck=Date.now();void hub668refresh(true).catch(()=>{})}");
  const startup="access701start();render();notice695start();session694start();";
  if(html.split(startup).length!==2)throw Error('Startup marker missing');
- html=html.replace(startup,"try{access701start();render();notice695start();session694start();}catch(e){q72fault='startup';q72block();return;}");
+ html=html.replace(startup,'void q73begin();');
+ // Independent early recovery remains available even if the primary script cannot execute.
+ const body='<body class="a41waiting">';
+ if(html.split(body).length!==2)throw Error('Startup body marker missing');
+ const watchdog=String.raw`<script>
+ (function(){
+  var failed=false;
+  function show(){
+   if(failed||window.__amalonaBootReady||document.querySelector('#access701gate:not([hidden]),dialog[open]'))return;
+   failed=true;
+   var panel=document.createElement('section');
+   panel.id='q73startupRecovery';panel.setAttribute('role','alert');panel.dir='rtl';
+   panel.style.cssText='position:fixed;inset:0;z-index:2147483647;background:#f6f7fa;display:grid;place-items:center;padding:20px;font:16px Tahoma,Arial,sans-serif;color:#242a36';
+   var card=document.createElement('div');card.style.cssText='width:min(100%,360px);background:white;border:1px solid #e7e8ed;border-radius:18px;padding:22px;text-align:center;display:grid;gap:12px';
+   card.innerHTML='<h2 style="color:#a91d63;margin:0">آمالنا</h2><h3>تعذر بدء التشغيل</h3><p>لم تُحذف بياناتك. أعد المحاولة أو تحقق من التحديثات دون حذف التطبيق.</p><button type="button">إعادة المحاولة</button><button type="button">التحقق من التحديثات</button><p role="status" aria-live="polite"></p>';
+   var buttons=card.querySelectorAll('button'),status=card.lastElementChild;
+   buttons[0].onclick=function(){location.reload()};
+   buttons[1].onclick=async function(){try{
+    if(window.AmalonaNative&&typeof window.AmalonaNative.checkAppUpdate==='function'){window.AmalonaNative.checkAppUpdate();return}
+    var reg=await navigator.serviceWorker.getRegistration();if(!reg)throw Error('no worker');await reg.update();status.textContent='تم طلب التحديث. أعد فتح التطبيق.';
+   }catch(e){status.textContent='تعذر التحقق من التحديث. أعد فتح رابط آمالنا الرسمي.'}};
+   panel.append(card);
+   for(var el of document.querySelectorAll('header,.layout,.appfoot,#f31nav')){el.inert=true;el.style.visibility='hidden'}
+   document.body.append(panel)
+  }
+  window.__amalonaBootFailed=show;
+  window.addEventListener('error',function(){if(!window.__amalonaBootReady)setTimeout(show,0)});
+  window.addEventListener('unhandledrejection',function(){if(!window.__amalonaBootReady)setTimeout(show,0)});
+  setTimeout(show,12000);
+ })();
+ </script>`;
+ html=html.replace(body,()=>body+watchdog).replaceAll('6.5.72','6.5.73');
 }
 fs.writeFileSync(path,html);
 for(const [file,changes] of [
  ['workspace-registry.js',[['amalona.workspaces.directory.v1','amalona.fresh.workspaces.directory.v1']]],
  ['browser.js',[['amalona-universal-journal-v1','amalona-fresh-journal-v1'],['amalona-universal-v1','amalona-fresh-db-v1']]],
- ['sw.js',[['amalona-universal-v6563-exchange-reconciliation',(process.env.REALTIME_CANDIDATE==='1'?'amalona-universal-v6572-stability':process.env.MESSAGES_CANDIDATE==='1'?'amalona-universal-v6568-messages':process.env.NOTIFICATIONS_CANDIDATE==='1'?'amalona-universal-v6567-notifications':process.env.PIN_ENTRY_CANDIDATE==='1'?'amalona-universal-v6565-pin-entry':'amalona-universal-v6564-fresh-start')]]]
+ ['sw.js',[['amalona-universal-v6563-exchange-reconciliation',(process.env.REALTIME_CANDIDATE==='1'?'amalona-universal-v6573-entry-stability':process.env.MESSAGES_CANDIDATE==='1'?'amalona-universal-v6568-messages':process.env.NOTIFICATIONS_CANDIDATE==='1'?'amalona-universal-v6567-notifications':process.env.PIN_ENTRY_CANDIDATE==='1'?'amalona-universal-v6565-pin-entry':'amalona-universal-v6564-fresh-start')]]]
 ]){
  const p='dist/'+file;if(!fs.existsSync(p))continue;
  let data=fs.readFileSync(p,'utf8');for(const [from,to] of changes){if(!data.includes(from))throw Error('Missing storage marker '+from);data=data.split(from).join(to)}fs.writeFileSync(p,data);
