@@ -37,6 +37,8 @@ async function main(){
   await assertFails(update(a1,'a1','a1',{active:false,operationMode:'stopped'}));
   await assertFails(update(a1,'a1','a2',{active:false,operationMode:'stopped'}));
   await assertFails(update(a1,'a1','acc',{role:'assistant',roles:['assistant']}));
+  const before=(await getDoc(member(a1,'acc'))).data();
+  await assertFails(setDoc(member(a1,'acc'),{...before,active:false,operationMode:'stopped',revision:before.revision+1,updatedBy:'a1',updatedAt:serverTimestamp()}));
   await assertSucceeds(update(a1,'a1','acc',{active:false,operationMode:'stopped'}));
   await assertSucceeds(getDocs(collection(root(a1),'accountAudit')));
   const fin=db=>doc(root(db),'staffFinance','current');
