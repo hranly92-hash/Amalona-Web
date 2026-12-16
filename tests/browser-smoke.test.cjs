@@ -14,7 +14,7 @@ async function main(){
  const ctx=await browser.newContext({viewport:{width:1280,height:900}});
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  await page.goto('http://127.0.0.1:'+server.address().port);
- await page.waitForFunction(version=>document.querySelector('.appfoot')?.textContent.includes(version),process.env.REALTIME_CANDIDATE==='1'?'V6.5.73':process.env.MESSAGES_CANDIDATE==='1'?'V6.5.68':process.env.NOTIFICATIONS_CANDIDATE==='1'?'V6.5.67':process.env.PIN_ENTRY_CANDIDATE==='1'?'V6.5.65':process.env.FRESH_START==='1'?'V6.5.64':'V6.5.63');
+ await page.waitForFunction(version=>document.querySelector('.appfoot')?.textContent.includes(version),process.env.STAFF_ROLES_CANDIDATE==='1'?'V6.5.74':process.env.REALTIME_CANDIDATE==='1'?'V6.5.73':process.env.MESSAGES_CANDIDATE==='1'?'V6.5.68':process.env.NOTIFICATIONS_CANDIDATE==='1'?'V6.5.67':process.env.PIN_ENTRY_CANDIDATE==='1'?'V6.5.65':process.env.FRESH_START==='1'?'V6.5.64':'V6.5.63');
 
  if(process.env.DIRECT_EXCHANGE_CANDIDATE==='1'){
   assert.deepEqual(await page.evaluate(()=>{
@@ -245,7 +245,7 @@ async function main(){
  await page.evaluate(()=>window.AmalonaWeb.flush());
  await page.evaluate(async()=>{await window.u6offline()});
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:60000});
- await page.reload();await page.waitForFunction(version=>document.querySelector('.appfoot')?.textContent.includes(version),process.env.REALTIME_CANDIDATE==='1'?'V6.5.73':process.env.MESSAGES_CANDIDATE==='1'?'V6.5.68':process.env.NOTIFICATIONS_CANDIDATE==='1'?'V6.5.67':process.env.PIN_ENTRY_CANDIDATE==='1'?'V6.5.65':process.env.FRESH_START==='1'?'V6.5.64':'V6.5.63');
+ await page.reload();await page.waitForFunction(version=>document.querySelector('.appfoot')?.textContent.includes(version),process.env.STAFF_ROLES_CANDIDATE==='1'?'V6.5.74':process.env.REALTIME_CANDIDATE==='1'?'V6.5.73':process.env.MESSAGES_CANDIDATE==='1'?'V6.5.68':process.env.NOTIFICATIONS_CANDIDATE==='1'?'V6.5.67':process.env.PIN_ENTRY_CANDIDATE==='1'?'V6.5.65':process.env.FRESH_START==='1'?'V6.5.64':'V6.5.63');
  assert.equal(await page.evaluate(()=>db.settings.name),'Synthetic persistence test');
 
  const fresh=process.env.FRESH_START==='1',storageNames={db:fresh?'amalona-fresh-db-v1':'amalona-universal-v1',journal:fresh?'amalona-fresh-journal-v1':'amalona-universal-journal-v1'};
