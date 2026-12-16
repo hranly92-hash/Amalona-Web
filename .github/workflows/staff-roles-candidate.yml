@@ -1,7 +1,7 @@
 name: Verify staff roles candidate
 on:
   push:
-    branches: [v6574-staff-roles]
+    branches: [v6574-staff-roles, v6575-unified-login]
   workflow_dispatch:
 permissions:
   contents: read
