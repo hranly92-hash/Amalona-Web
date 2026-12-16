@@ -10,7 +10,7 @@ async function main(){
   const data=(role,roles,areaId='',active=true)=>({name:'Synthetic staff',role,...(roles?{roles}:{}),areaId,active,operationMode:active?'active':'stopped',startsAt:Timestamp.fromMillis(now-86400000),endsAt:Timestamp.fromMillis(now+86400000),revision:1,updatedAt:serverTimestamp(),updatedBy:'owner',permissions:{exchange:!!areaId,progress:!!areaId,probe:!!areaId},draftLimit:0,pinResetRevision:0});
   await env.withSecurityRulesDisabled(async c=>{
    const db=c.firestore();await setDoc(root(db),{ownerUid:'owner',pendingUid:'',revision:1});
-   for(const uid of ['a1','a2','acc','field','mixed','stopped','bad','duplicate','escalate'])await setDoc(doc(root(db),'requests',uid),{name:'Synthetic',email:uid+'@example.test',createdAt:serverTimestamp()});
+   for(const uid of ['a1','a2','acc','field','mixed','stopped','bad','duplicate','escalate','newstaff','badarea'])await setDoc(doc(root(db),'requests',uid),{name:'Synthetic',email:uid+'@example.test',createdAt:serverTimestamp()});
   });
   const owner=auth('owner'),a1=auth('a1'),a2=auth('a2'),acc=auth('acc'),field=auth('field'),mixed=auth('mixed'),stopped=auth('stopped');
   await assertSucceeds(setDoc(member(owner,'a1'),data('assistant',['assistant','accountant'])));
@@ -61,6 +61,45 @@ async function main(){
   await assertFails(getDoc(doc(root(a1),'backups','latest')));
   await assertFails(getDoc(doc(root(a1),'directExchange','field','areas','a','operations','secret')));
   await assertFails(getDoc(doc(root(acc),'families','f1')));
+
+  const area=db=>doc(root(db),'staffAreas','a');
+  await assertSucceeds(setDoc(area(owner),{name:'Synthetic area',active:true,updatedBy:'owner',updatedAt:serverTimestamp()}));
+  await assertSucceeds(getDoc(area(a1)));await assertFails(getDoc(area(acc)));
+  await assertFails(setDoc(area(a1),{name:'Changed',active:true,updatedBy:'a1',updatedAt:serverTimestamp()}));
+  const approve=(id,areaId,roles=['researcher','accountant'])=>{
+   const b=writeBatch(a1);b.set(member(a1,id),{...data('researcher',roles,areaId),updatedBy:'a1'});
+   b.set(doc(root(a1),'accountAudit',id+'_1'),{memberUid:id,revision:1,action:'create',actor:'a1',at:serverTimestamp()});return b.commit();
+  };
+  await assertFails(approve('badarea','notpublished'));
+  await assertSucceeds(approve('newstaff','a'));
+  await assertSucceeds(update(a1,'a1','newstaff',{name:'Edited staff',roles:['researcher','delegate']}));
+  await assertFails(update(a1,'a1','newstaff',{roles:['researcher','assistant']}));
+  const ledger=(db,id='v1')=>doc(root(db),'staffLedger',id);
+  const entry=who=>({kind:'receipt',date:'2026-12-16',currency:'YER',amount:12500,category:'Synthetic',reference:'R-1',note:'',state:'draft',revision:1,createdBy:who,createdAt:serverTimestamp(),updatedBy:who,updatedAt:serverTimestamp()});
+  const writeLedger=(db,id,row,who)=>{
+   const b=writeBatch(db),ref=ledger(db,id);b.set(ref,row);
+   b.set(doc(ref,'audit',String(row.revision)),{revision:row.revision,actor:who,state:row.state,at:serverTimestamp()});return b.commit();
+  };
+  await assertFails(setDoc(ledger(acc),entry('acc')));
+  await assertSucceeds(writeLedger(acc,'v1',entry('acc'),'acc'));
+  await assertSucceeds(getDoc(ledger(a1)));await assertSucceeds(getDoc(ledger(owner)));
+  await assertFails(getDoc(ledger(field)));await assertFails(getDoc(ledger(stopped)));
+  await assertFails(writeLedger(field,'v2',entry('field'),'field'));
+  const old=(await getDoc(ledger(acc))).data();
+  const rev=(who,patch)=>({...old,...patch,revision:2,updatedBy:who,updatedAt:serverTimestamp()});
+  await assertFails(writeLedger(acc,'v1',rev('acc',{state:'posted'}),'acc'));
+  await assertFails(writeLedger(a1,'v1',rev('a1',{state:'posted',amount:10}),'a1'));
+  await assertFails(writeLedger(acc,'v1',rev('acc',{amount:-1}),'acc'));
+  await assertSucceeds(writeLedger(acc,'v1',rev('acc',{amount:15000}),'acc'));
+  await assertFails(writeLedger(a1,'v1',rev('a1',{state:'posted'}),'a1'));
+  const edited=(await getDoc(ledger(a1))).data();
+  await assertSucceeds(writeLedger(a1,'v1',{...edited,state:'posted',revision:3,updatedBy:'a1',updatedAt:serverTimestamp()},'a1'));
+  const posted=(await getDoc(ledger(owner))).data();
+  await assertFails(writeLedger(owner,'v1',{...posted,amount:1,revision:4,updatedBy:'owner',updatedAt:serverTimestamp()},'owner'));
+  await assertSucceeds(getDocs(collection(ledger(acc),'audit')));
+  await assertSucceeds(update(a1,'a1','acc',{active:false,operationMode:'stopped'}));
+  await assertFails(getDoc(ledger(acc)));
+  console.log('DELEGATED MEMBER APPROVAL, PUBLISHED AREAS, SHARED LEDGER, ATOMIC AUDIT AND STALE REVISION CHECKS PASSED');
   assert.equal((await getDoc(root(owner))).data().ownerUid,'owner');
   console.log('MULTIPLE STAFF ROLES, ASSISTANT DELEGATION, REVOCATION, AUDIT, FINANCE SUMMARY AND OWNER ISOLATION PASSED');
  }finally{await env.cleanup()}
