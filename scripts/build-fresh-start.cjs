@@ -133,10 +133,10 @@ if(process.env.STAFF_ROLES_CANDIDATE==='1'){
  new (require('node:vm').Script)(entryDesign);
  html=html.replace(marker,()=>entryDesign+'\n'+marker);
  // Append settings to the existing navigation before role-based filtering runs.
- const navEnd='</span></button></div><script src="./vendor/fflate.js">';
+ const navEnd='<span>التقارير</span></button></div><script src=';
  const navSettings='<button type="button" data-page="settings" aria-label="الإعدادات"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m9 3-.8 2.5-2.4 1L3.3 6l-1 3 2.1 1.7v2.6L2.3 15l1 3 2.5-.5 2.4 1L9 21h6l.8-2.5 2.4-1 2.5.5 1-3-2.1-1.7v-2.6L21.7 9l-1-3-2.5.5-2.4-1L15 3z"/></svg><span>الإعدادات</span></button>';
- swap(navEnd,'</span></button>'+navSettings+'</div><script src="./vendor/fflate.js">');
- swap('</head>','<style>#f31nav:not([hidden]){grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}#f31nav button[hidden]{display:none!important}</style></head>');
+ swap(navEnd,'<span>التقارير</span></button>'+navSettings+'</div><script src=');
+ html=html.replace('</head>','<style>#f31nav:not([hidden]){grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}#f31nav button[hidden]{display:none!important}</style></head>');
  html=html.replaceAll('6.5.73','6.5.77').replaceAll('6.5.74','6.5.77');
 }
 
