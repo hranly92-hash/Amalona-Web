@@ -1,0 +1,31 @@
+name: Amalona cross-browser acceptance
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/cross-browser-acceptance.yml','tests/workspace-ui.test.cjs','tests/pin-entry-browser.test.cjs','tests/browser-smoke.test.cjs']
+permissions:
+  contents: read
+jobs:
+  browser:
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      AMALONA_BROWSER: ${{ matrix.engine }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - run: bash scripts/build-firebase.sh
+      - run: node tests/workspace-ui.test.cjs
+      - run: node scripts/build-direct-candidate.cjs
+      - run: STAFF_ROLES_CANDIDATE=1 REALTIME_CANDIDATE=1 MESSAGES_CANDIDATE=1 NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 node scripts/build-fresh-start.cjs
+      - run: STAFF_ROLES_CANDIDATE=1 REALTIME_CANDIDATE=1 MESSAGES_CANDIDATE=1 NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 FRESH_START=1 DIRECT_EXCHANGE_CANDIDATE=1 node tests/browser-smoke.test.cjs
+      - run: STAFF_ROLES_CANDIDATE=1 node tests/pin-entry-browser.test.cjs

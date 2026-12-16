@@ -1,4 +1,4 @@
-const {chromium}=require('playwright');
+const chromium=require('playwright')[process.env.AMALONA_BROWSER==='webkit'?'webkit':'chromium'];
 const assert=require('node:assert/strict');
 const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
 const root=path.resolve('dist');
