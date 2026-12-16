@@ -100,6 +100,22 @@ async function main(){
   assert.deepEqual(staffErrors,[]);
   await staffCtx.close();console.log('STAFF PIN GATE AND ROLE REVOCATION PASSED');
  }
+ if(process.env.STAFF_ROLES_CANDIDATE==='1'){
+  const oc=await browser.newContext({serviceWorkers:'block'});await prior(oc);const op=await oc.newPage();
+  await op.goto(freshUrl);await op.waitForSelector('#access701gate input[name=pin]');
+  const result=await op.evaluate(async()=>{
+   const who='synthetic-owner',t=Date.now();cloud663user={uid:who,email:'owner@example.test',emailVerified:true};
+   gov664identity=who;gov664record={ownerUid:who};access701record(who,null,true);
+   const checked=access701cache.grant.checked;let code='unavailable',memberReads=0;
+   gov664connect=async()=> 'root';gov664sdk={getDocFromServer:async p=>{if(p==='root'){const e=Error(code);e.code=code;throw e}memberReads++;return {exists:()=>false}},doc:(...p)=>p.join('/'),collection:(...p)=>p.join('/'),getDocsFromServer:async()=>({docs:[]}),writeBatch:()=>({set(){},commit:async()=>{throw Error('denied')}})};
+   await gov664refresh();await mem665load();
+   const transient=gov664record?.ownerUid===who&&access701cache.grant.role==='owner'&&access701cache.grant.checked===checked&&access701fresh;
+   code='permission-denied';await gov664refresh();await mem665load();
+   const revoked=!gov664record&&access701cache.grant.mode==='stopped'&&memberReads===1;
+   return {transient,revoked};
+  });
+  assert.deepEqual(result,{transient:true,revoked:true});await oc.close();console.log('OWNER TRANSIENT NETWORK ERROR AND CONFIRMED REVOCATION PASSED');
+ }
  const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});await prior(ctx);
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const url='http://127.0.0.1:'+server.address().port;
