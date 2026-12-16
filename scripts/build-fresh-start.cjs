@@ -84,7 +84,9 @@ if(process.env.REALTIME_CANDIDATE==='1'){
  (function(){
   var failed=false;
   function show(){
-   if(failed||window.__amalonaBootReady||document.querySelector('#access701gate:not([hidden]),dialog[open]'))return;
+   if(failed||window.__amalonaBootReady)return;
+   var visible=function(el){return el&&el.getClientRects().length&&getComputedStyle(el).visibility!=='hidden'&&el.textContent.trim()};
+   if(visible(document.querySelector('#access701gate:not([hidden])'))||visible(document.querySelector('dialog[open]')))return;
    failed=true;
    var panel=document.createElement('section');
    panel.id='q73startupRecovery';panel.setAttribute('role','alert');panel.dir='rtl';
