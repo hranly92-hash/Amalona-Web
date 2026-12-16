@@ -229,9 +229,9 @@ function q80ledgerTotals(rows,complete){
  return {complete:true,reason:'',totals:[...totals]};
 }
 async function q74ledgerLoad(host,who){
- const {root,sdk}=await q74service(who,'finance'),snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'staffLedger'),sdk.limit(501)));
+ const {root,sdk}=await q74service(who,'finance'),snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'staffLedger'),sdk.limit(5000)));
  const auth=q74require(who,'finance');if(!host.isConnected)return;
- const complete=snap.docs.length<=500,rows=snap.docs.slice(0,500).map(x=>({...x.data(),id:x.id})).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.id.localeCompare(a.id));
+ const complete=snap.docs.length<5000,rows=snap.docs.map(x=>({...x.data(),id:x.id})).sort((a,b)=>String(b.date).localeCompare(String(a.date))||b.id.localeCompare(a.id));
  host.replaceChildren();q74text(host,'السجل المالي المؤسسي المشترك','h3');
  q74text(host,'القيود الجديدة مشتركة بين الأجهزة. الكشوف المحلية القديمة مستقلة، ولا تدخل في الإجماليات هنا.');
  const refresh=()=>q74ledgerLoad(host,who);q74button(host,'إضافة سند / بند موازنة',()=>q74ledgerForm(host,who,null,refresh));
@@ -239,8 +239,10 @@ async function q74ledgerLoad(host,who){
  const summary=q80ledgerTotals(rows,complete);
  q74text(host,summary.complete?'إجماليات القيود المعتمدة حسب العملة':summary.reason,'h4');
  for(const [currency,t] of summary.totals)q74text(host,currency+' | قبض '+f61fmt(t.receipt)+' | صرف '+f61fmt(t.payment)+' | صافي الحركة '+f61fmt(t.receipt-t.payment)+' | موازنة '+f61fmt(t.budget));
- for(const r of rows){
-  const card=document.createElement('div');card.className='panel';host.append(card);
+ const listing=document.createElement('div'),navigation=document.createElement('div');navigation.className='tools';host.append(navigation,listing);let page=0;const size=100,pages=Math.max(1,Math.ceil(rows.length/size));
+ const draw=()=>{if(!host.isConnected)return;q74require(who,'finance');navigation.replaceChildren();listing.replaceChildren();q74text(navigation,'صفحة '+(page+1)+' من '+pages+' — '+rows.length+' قيد'+(complete?'':' (عرض جزئي)'));if(page>0)q74button(navigation,'السابق',()=>{page--;draw()});if(page+1<pages)q74button(navigation,'التالي',()=>{page++;draw()});
+ for(const r of rows.slice(page*size,(page+1)*size)){
+  const card=document.createElement('div');card.className='panel';listing.append(card);
   q74text(card,q74ledgerKinds[r.kind]+' — '+r.category+' — '+f61fmt(r.amount)+' '+r.currency,'b');
   q74text(card,r.date+' | '+q74ledgerStates[r.state]+' | مراجعة '+r.revision);if(r.reference)q74text(card,'المرجع: '+r.reference);if(r.note)q74text(card,r.note);
   if(r.state==='draft'){
@@ -249,6 +251,7 @@ async function q74ledgerLoad(host,who){
   }
   const audit=document.createElement('div');q74button(card,'سجل العملية',()=>q74ledgerAudit(audit,who,r.id));card.append(audit);
  }
+ };draw();
 }
 const q74previousPanel=q74panel;
 q74panel=function(host){

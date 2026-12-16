@@ -105,6 +105,7 @@ async function main(){
    return {ok:q80ledgerTotals(rows,true),partial:q80ledgerTotals(rows,false).complete,invalid:q80ledgerTotals([...rows,{state:'posted',kind:'receipt',currency:'YER',amount:-1}],true).complete};
   });
   assert.deepEqual(finance,{ok:{complete:true,reason:'',totals:[['YER',{receipt:10000,payment:2500,budget:0}],['SAR',{receipt:0,payment:0,budget:1500}]]},partial:false,invalid:false});
+  assert.deepEqual(await sp.evaluate(()=>q80ledgerTotals(Array.from({length:3000},()=>({state:'posted',kind:'receipt',currency:'YER',amount:125})),true).totals),[['YER',{receipt:375000,payment:0,budget:0}]]);
 
   assert.ok(await sp.evaluate(()=>document.querySelector('.layout').inert&&q74auth().assistant&&!q74auth().owner));
   assert.ok(await sp.evaluate(()=>{try{doAction('addFamily');return false}catch{return true}}));

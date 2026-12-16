@@ -20,7 +20,7 @@ jobs:
           set -euo pipefail
           mkdir -p audit/ci audit/runtime
           cp package.json audit/ci/package.json
-          (cd audit/ci && npm install --package-lock-only --ignore-scripts --save-exact firebase@12.19.0 @firebase/rules-unit-testing@5.0.2 firebase-tools@15.39.0 playwright)
+          (cd audit/ci && npm install --package-lock-only --ignore-scripts --save-exact firebase@13.5.1 @firebase/rules-unit-testing@6.0.0 firebase-tools@15.40.0 playwright)
           (cd audit/runtime && npm init -y && npm install --package-lock-only --ignore-scripts --save-exact @noble/ciphers@2.4.0 esbuild@0.28.2)
       - name: Audit build and bundled-crypto dependency trees separately
         run: |
