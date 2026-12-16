@@ -139,7 +139,18 @@ async function main(){
    const revoked=!gov664record&&access701cache.grant.mode==='stopped'&&memberReads===1;
    return {transient,revoked};
   });
-  assert.deepEqual(result,{transient:true,revoked:true});await oc.close();console.log('OWNER TRANSIENT NETWORK ERROR AND CONFIRMED REVOCATION PASSED');
+  assert.deepEqual(result,{transient:true,revoked:true});
+  assert.deepEqual(await op.evaluate(()=>{
+   const g={role:'delegate',area:'a'},d=blank();
+   d.exchange32={field:{area:'a',direct64:true,base:{}}};
+   d.families=[{id:'f1',area:'b'}];
+   d.requests=[{id:'move1',fid:'f1',kind:'move',state:'approved',area:'a',before:{area:'a'},data:{area:'b'},reason:'approved move'}];
+   d.directExchange64={baseline:{f1:{revision:1,hash:'A'.repeat(43)+'='}}};
+   const allowed=access701scope(g,d),wrongArea=access701scope({...g,area:'c'},d),reason=q84scopeReason({...g,area:'c'},d);
+   d.directExchange64.baseline.f1.needsRefresh=true;const unverified=access701scope(g,d);
+   d.directExchange64.baseline.f1.needsRefresh=false;d.requests=[];const noMove=access701scope(g,d);
+   return {allowed,wrongArea,reason,unverified,noMove};
+  }),{allowed:true,wrongArea:false,reason:'different-area',unverified:false,noMove:false});await oc.close();console.log('OWNER TRANSIENT NETWORK ERROR AND CONFIRMED REVOCATION PASSED');
  }
  const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});await prior(ctx);
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));

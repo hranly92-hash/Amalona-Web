@@ -118,3 +118,59 @@ function q79mountLock(host){if(!host||host.querySelector('[data-q79-lock]')||!['
  const wrap=document.createElement('section');wrap.className='panel';wrap.dataset.q79Lock='1';const label=document.createElement('label');label.textContent='قفل التطبيق تلقائيًا عند عدم الاستخدام';label.htmlFor='q79idleLock';const sel=document.createElement('select');sel.id='q79idleLock';sel.setAttribute('aria-label',label.textContent);for(const n of q79lockChoices){const option=document.createElement('option');option.value=String(n);option.textContent=n?n+' دقيقة':'عدم القفل التلقائي';sel.append(option)}sel.value=String(q79lockMinutes());const note=document.createElement('p');note.className='sub';note.textContent='إعداد لهذا الحساب على هذا الجهاز فقط. لا يغير صلاحيات الإدارة أو مدة اعتماد الحساب. يظل القفل اليدوي والرمز عند إعادة الفتح متاحين. عدم القفل قد يكشف البيانات لمن يمسك الجهاز.';sel.onchange=()=>{try{q79setLock(Number(sel.value));toast('تم حفظ مدة القفل')}catch(e){sel.value=String(q79lockMinutes());toast(String(e.message||e))}};wrap.append(label,sel,note);host.append(wrap)
 }
 const q79oldMount=access707mount;access707mount=function(){q79oldMount();q79mountLock(document.getElementById('access707settings'))};
+
+/* V6.5.84: align local scope checks with verified direct-exchange move history.
+ * Never change the assigned area, rewrite family data, or bypass a stopped grant. */
+const q84priorScope=access701scope;
+function q84moveEvidence(d,f,area){
+ const field=d.exchange32?.field,baseline=d.directExchange64?.baseline;
+ if(field?.area!==area||field.direct64!==true||!x32id(f.id)||!baseline||!Object.hasOwn(baseline,f.id))return false;
+ const b=baseline[f.id];
+ if(!b||!Number.isSafeInteger(b.revision)||b.revision<1||b.needsRefresh===true||typeof b.hash!=='string'||!(/^[A-Za-z0-9+/]{43}=$/).test(b.hash))return false;
+ return direct64Core.validMove({family:f,requests:d.requests.filter(r=>r.fid===f.id)},area)
+}
+function q84fieldScope(g,d){
+ const field=d.exchange32?.field;
+ return !!g&&['delegate','researcher'].includes(g.role)&&x32id(g.area)&&field?.area===g.area&&field.direct64===true&&d.families.every(f=>f.area===g.area||Object.hasOwn(field.base||{},f.id)||d.requests.some(r=>r.fid===f.id&&r.kind==='new'&&r.area===g.area)||q84moveEvidence(d,f,g.area))
+}
+access701scope=function(g,d=db){return q84priorScope(g,d)||q84fieldScope(g,d)};
+function q84scopeReason(g,d){
+ if(!g||!['delegate','researcher'].includes(g.role))return 'role';
+ if(!x32id(g.area))return 'assignment';
+ if(!d.exchange32?.field)return 'missing-field';
+ if(d.exchange32.field.area!==g.area)return 'different-area';
+ return access701scope(g,d)?'matched':'unverified-records'
+}
+function q84scopeMount(){
+ const gate=document.getElementById('access701gate'),host=gate?.querySelector('#access701controls');
+ if(!gate||gate.hidden||gate.dataset.state!=='scope'||q72fault||!host||host.querySelector('#q84scopeCheck'))return;
+ const message=document.createElement('p');message.className='sub';message.textContent='بياناتك محفوظة. لا تحذف التطبيق ولا تمسح التخزين.';
+ const b=document.createElement('button');b.id='q84scopeCheck';b.type='button';b.textContent='فحص نطاق الحارة';
+ b.onclick=()=>access701handle(q84checkScope);host.append(message,b)
+}
+async function q84checkScope(){
+ if(access701state()!=='scope'||q72fault||access705local()||!navigator.onLine)throw Error('يلزم الاتصال بالإنترنت للتحقق من النطاق');
+ const who=cloud663user?.uid,id=access705entry?.id;
+ if(!who||access701cache.bound!==who||access705entry?.kind!=='institutional'||access705entry.uid!==who)throw Error('تحقق بحساب Google المرتبط بهذه المساحة');
+ const provider=new cloud663sdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+ await cloud663sdk.reauthenticateWithPopup(cloud663user,provider);
+ if(cloud663user?.uid!==who||access705entry?.id!==id)throw Error('تغير الحساب أثناء التحقق');
+ const root=await gov664connect(),sdk=gov664sdk,snap=await sdk.getDocFromServer(sdk.doc(root,'members',who));
+ if(cloud663user?.uid!==who||access705entry?.id!==id)throw Error('تغير الحساب أثناء التحقق');
+ access701record(who,snap.exists()?snap.data():null,false);
+ access701screen(true);
+ if(access701state()!=='scope')return;
+ const g=access701cache.grant,field=db.exchange32?.field,reason=q84scopeReason(g,db);
+ const status=document.getElementById('access701message');
+ if(!status)return;
+ const info={
+ assignment:'لم تحدد الإدارة حارة صالحة لهذا الحساب.',
+ 'missing-field':'بيانات الجهاز موجودة لكن علامة نطاق الحارة غير متاحة؛ يلزم الدعم لاستردادها دون استبدال البيانات.',
+ 'different-area':'تختلف الحارة المحفوظة عن الحارة المعتمدة في الإدارة. اطلب من المدير مراجعة التكليف الصحيح قبل فتح البيانات.',
+ 'unverified-records':'الحارة متطابقة لكن توجد سجلات لا يتوفر دليل كافٍ على نطاقها. يلزم مراجعة الإدارة دون حذف البيانات.',
+ role:'الدور الحالي غير متوافق مع مساحة العمل المحفوظة.',
+ matched:'النطاق متطابق؛ أعد فتح التطبيق.'
+ };
+ status.textContent=(info[reason]||'تعذر مطابقة النطاق')+(reason==='different-area'&&x32id(field?.area)&&x32id(g?.area)?' — رمز الحارة على الجهاز: '+field.area+' | المعتمد: '+g.area:'');
+}
+const q84priorScreen=access701screen;access701screen=function(force=false){const r=q84priorScreen(force);q84scopeMount();return r};

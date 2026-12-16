@@ -124,12 +124,12 @@ jobs:
           import {readFileSync,writeFileSync} from 'node:fs';
           const html=readFileSync('dist/index.html','utf8');
           const worker=readFileSync('dist/sw.js','utf8');
-          if(!html.includes('<title>آمالنا V6.5.83') || !html.includes("['الإصدار','V6.5.83']") || !html.includes('function direct64inbox') || !html.includes('function n67identity') || !html.includes('function m68compose') || !html.includes('function m69sync') || !html.includes('function m70layout') || !html.includes('function q71open') || !html.includes('function q72validCache') || !html.includes('function q75decoratePin') || !html.includes('function q74ledgerWrite') || !html.includes('function q74memberSave') || !html.includes('function q83settingsLayout') || !html.includes('function q82ledgerBatch') || !html.includes('function q80ledgerTotals') || !worker.includes('amalona-universal-v6583-unified-entry-')) throw Error('Production build is not V6.5.83; deployment blocked');
+          if(!html.includes('<title>آمالنا V6.5.84') || !html.includes("['الإصدار','V6.5.84']") || !html.includes('function direct64inbox') || !html.includes('function n67identity') || !html.includes('function m68compose') || !html.includes('function m69sync') || !html.includes('function m70layout') || !html.includes('function q71open') || !html.includes('function q72validCache') || !html.includes('function q75decoratePin') || !html.includes('function q74ledgerWrite') || !html.includes('function q74memberSave') || !html.includes('function q84checkScope') || !html.includes('function q83settingsLayout') || !html.includes('function q82ledgerBatch') || !html.includes('function q80ledgerTotals') || !worker.includes('amalona-universal-v6584-unified-entry-')) throw Error('Production build is not V6.5.84; deployment blocked');
           // Deploy exactly the validated files without a second predeploy build.
           const cfg=JSON.parse(readFileSync('firebase.json','utf8'));
           delete cfg.hosting.predeploy;
           writeFileSync('firebase.production.generated.json',JSON.stringify(cfg));
-          console.log('Production V6.5.83 verified before upload');
+          console.log('Production V6.5.84 verified before upload');
           NODE
       - run: npx --no-install firebase deploy --non-interactive --config firebase.production.generated.json --only firestore:rules,hosting --project amalona-3c58f
       - name: Verify live web release matches deployed build
@@ -141,7 +141,7 @@ jobs:
           const hash = bytes => createHash('sha256').update(bytes).digest('hex');
           for (const name of ['index.html','sw.js','browser.js']) {
             const expected = readFileSync('dist/'+name);
-            if(name==='index.html') assert.ok(expected.toString().includes('<title>آمالنا V6.5.83'),'Wrong production version');
+            if(name==='index.html') assert.ok(expected.toString().includes('<title>آمالنا V6.5.84'),'Wrong production version');
             let actual;
             for(let i=0;i<6;i++){
               const response=await fetch('https://amalona-3c58f.web.app/'+name+'?release='+process.env.GITHUB_SHA+'-'+i,{cache:'no-store'});
