@@ -85,7 +85,7 @@ access701screen=function(force=false){
  const host=$('#access701controls'),button=(title,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=title;b.onclick=()=>access701handle(fn);host.append(b);return b};
  if(!pin65stageOpen){
   const form=document.createElement('form');form.className='a702form';form.innerHTML='<label>رمز الدخول<input name="pin" type="password" inputmode="numeric" maxlength="6" required dir="ltr" autocomplete="off"></label>'+(!stage?'<label>تأكيد الرمز<input name="repeat" type="password" inputmode="numeric" maxlength="6" required dir="ltr"></label>':'')+'<button class="primary" type="submit">'+(stage?'دخول':'حفظ ودخول')+'</button>';
-  host.append(form);form.onsubmit=e=>{e.preventDefault();const v=new FormData(form);access701handle(()=>pin65submit(v.get('pin'),v.get('repeat')))};return
+  host.append(form);form.onsubmit=e=>{e.preventDefault();const v=new FormData(form);access701handle(()=>pin65submit(v.get('pin'),v.get('repeat')))};button('التحقق من التحديثات',access702update);return
  }
  // The starter settings surface cannot read, edit, export or send institution records.
  if(cloud663user){
@@ -103,7 +103,7 @@ access701screen=function(force=false){
 const pin65oldMount=access707mount;
 access707mount=function(){
  pin65oldMount();const host=$('#access707settings');if(!host||access701state()!=='active'||host.querySelector('#pin65account'))return;
- const b=document.createElement('button');b.id='pin65account';b.type='button';b.textContent=access705local()?'ربط البريد الإلكتروني / طلب الانضمام':'تبديل الحساب المؤسسي';
+ const b=document.createElement('button');b.id='pin65account';b.type='button';b.textContent=access705local()?'ربط البريد الإلكتروني / طلب الانضمام':'إضافة أو تبديل البريد المؤسسي';
  b.onclick=()=>access701handle(async()=>{
   if(access701state()!=='active'||!navigator.onLine)throw Error('يلزم فتح الحساب والاتصال بالإنترنت');
   if(!confirm('ربط حساب مؤسسي مستقل؟ تبقى بيانات الحساب الحالي محفوظة. على الويب يُحفظ مفتاح التشفير داخل ملف المتصفح؛ احفظ نسخة احتياطية مشفرة.'))return;
