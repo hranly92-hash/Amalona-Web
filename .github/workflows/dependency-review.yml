@@ -27,7 +27,7 @@ jobs:
           set -euo pipefail
           for tree in ci runtime; do
             (cd audit/$tree && { npm audit --json > report.json || test "$?" -eq 1; })
-            node -e "const r=require('./audit/$tree/report.json');if(r.error||!r.metadata)process.exit(2);console.log('$tree',JSON.stringify(r.metadata.vulnerabilities));for(const [n,v] of Object.entries(r.vulnerabilities||{}))if(['high','critical'].includes(v.severity))console.log(n,v.severity,JSON.stringify(v.fixAvailable))"
+            node -e "const r=require('./audit/$tree/report.json');if(r.error||!r.metadata)process.exit(2);console.log('$tree',JSON.stringify(r.metadata.vulnerabilities));for(const [n,v] of Object.entries(r.vulnerabilities||{}))console.log(n,v.severity,JSON.stringify(v.fixAvailable))"
           done
       - uses: actions/upload-artifact@v4
         if: always()
@@ -36,3 +36,40 @@ jobs:
           path: audit/**/report.json
       - name: Fail review for unresolved high or critical findings
         run: node -e "for(const t of ['ci','runtime']){const v=require('./audit/'+t+'/report.json').metadata.vulnerabilities;if(v.high||v.critical)process.exitCode=1}"
+  compatible-remediation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Resolve isolated candidate without lifecycle scripts or forced upgrades
+        run: |
+          set -euo pipefail
+          mkdir -p audit/compat
+          cp package.json audit/compat/package.json
+          cd audit/compat
+          npm install --package-lock-only --ignore-scripts --save-exact firebase@13.5.1 @firebase/rules-unit-testing@6.0.0 firebase-tools@15.40.0 playwright
+          cp package-lock.json baseline-lock.json
+          (npm audit --json > baseline.json || test "$?" -eq 1)
+          (npm audit fix --package-lock-only --ignore-scripts --audit-level=moderate > remediation.txt 2>&1 || test "$?" -eq 1)
+          (npm audit --json > candidate.json || test "$?" -eq 1)
+          node -e "const a=require('./baseline.json'),b=require('./candidate.json');if(a.error||b.error||!a.metadata||!b.metadata)process.exit(2);console.log('Baseline',JSON.stringify(a.metadata.vulnerabilities));console.log('Candidate',JSON.stringify(b.metadata.vulnerabilities));for(const [n,v] of Object.entries(b.vulnerabilities||{}))console.log(n,v.severity,JSON.stringify(v.fixAvailable));const x=require('./baseline-lock.json'),y=require('./package-lock.json');for(const n of ['firebase','@firebase/rules-unit-testing','firebase-tools','playwright'])if(x.packages['node_modules/'+n].version!==y.packages['node_modules/'+n].version)throw Error('Unexpected direct dependency change: '+n);if(b.metadata.vulnerabilities.high||b.metadata.vulnerabilities.critical)process.exit(1)"
+      - name: Exercise isolated candidate against synthetic Firebase rules
+        run: |
+          set -euo pipefail
+          (cd audit/compat && npm ci --ignore-scripts)
+          ln -s "$PWD/audit/compat/node_modules" node_modules
+          ./node_modules/.bin/firebase emulators:exec --only firestore --project demo-amalona --config firebase.fresh-start.test.json "node tests/fresh-start-rules.test.cjs && node tests/staff-roles-rules.test.cjs"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: compatible-remediation-report
+          path: |
+            audit/compat/*.json
+            audit/compat/remediation.txt
