@@ -152,7 +152,7 @@ async function n67poll(manual=false){
    }catch(e){n67error=true;n67guard(who)}
   }
   if(targets.length)n67cursor=(n67cursor+cap)%targets.length;
-  if(targets.length>cap)n67partial=true;
+  if(cap>0&&targets.length>cap)n67partial=true;
   // Confirmation is emitted only after the existing validated receipt routine
   // finishes and persists its result; never infer successful delivery.
   if(!direct64busy&&(db.directExchange64?.history||[]).some(r=>r.sender===who&&r.status!=='confirmed')){

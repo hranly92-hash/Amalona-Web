@@ -2,8 +2,8 @@
 /* V6.5.69: scoped live subscriptions, conversation view and immediate foreground notices. */
 let m69session='',m69starting=false,m69subs=new Map(),m69retry=new Map(),m69chatState=null;
 function m69key(t){return t.uid+':'+t.areaId}
-function m69identity(){return !document.hidden&&access701state()==='active'?m68identity():''}
-function m69scope(who,t){return m69identity()===who&&m68targets().some(x=>m69key(x)===m69key(t))}
+function m69identity(){return access701state()==='active'?m68identity():''}
+function m69scope(who,t){return !document.hidden&&m69identity()===who&&m68targets().some(x=>m69key(x)===m69key(t))}
 function m69stop(k){const sub=m69subs.get(k);m69subs.delete(k);try{sub?.stop?.()}catch(e){}}
 function m69clear(){for(const k of [...m69subs.keys()])m69stop(k);m69retry.clear();m69chatState=null}
 function m69healthy(kind){const ts=m68targets();return !!m69identity()&&ts.length>0&&ts.every(t=>m69subs.get(kind+':'+m69key(t))?.ready)}
@@ -11,7 +11,7 @@ function m69watch(sdk,k,q,valid,handler){
  if(m69subs.has(k)||Date.now()<(m69retry.get(k)||0))return;
  const sub={ready:false,stop:null};m69subs.set(k,sub);
  const fail=()=>{if(m69subs.get(k)!==sub)return;m69stop(k);m69retry.set(k,Date.now()+30000)};
- try{sub.stop=sdk.onSnapshot(q,snap=>{if(m69subs.get(k)!==sub||!valid())return;if(snap.metadata?.fromCache||snap.metadata?.hasPendingWrites)return;sub.ready=true;try{handler(snap)}catch(e){fail()}},fail);if(m69subs.get(k)!==sub)sub.stop?.()}catch(e){fail()}
+ try{sub.stop=sdk.onSnapshot(q,{includeMetadataChanges:true},snap=>{if(m69subs.get(k)!==sub||!valid())return;if(snap.metadata?.fromCache||snap.metadata?.hasPendingWrites)return;sub.ready=true;try{handler(snap)}catch(e){fail()}},fail);if(m69subs.get(k)!==sub)sub.stop?.()}catch(e){fail()}
 }
 function m69incoming(owner){return owner?'toAdmin':'toMember'}
 function m69rows(snap,t){return snap.docs.filter(d=>!d.metadata?.hasPendingWrites).map(d=>({...d.data(),id:d.id,target:t})).filter(x=>x.member===t.uid&&x.area===t.areaId)}
@@ -30,7 +30,7 @@ function m69tasks(who,t,snap,owner){
 async function m69sync(){
  const who=m69identity(),role=task696role(),owner=role==='owner',session=who?who+':'+role:'';
  if(session!==m69session){m69clear();m69session=session}
- if(!who||!navigator.onLine){for(const k of [...m69subs.keys()])m69stop(k);return}
+ if(!who||document.hidden||!navigator.onLine){for(const k of [...m69subs.keys()])m69stop(k);return}
  if(m69starting||hub668busy)return;
  m69starting=true;
  try{
@@ -70,6 +70,7 @@ function m69paintChat(chat,rows){
 }
 async function m69chat(t){
  const who=m69identity();m68guard(who);if(!m69scope(who,t))throw Error('الحساب غير مخول');
+ for(const k of [...m69subs.keys()])if(k.startsWith('chat:'))m69stop(k);
  const chat={who,target:t,rows:[],initial:false},owner=task696role()==='owner';m69chatState=chat;let busy=false,id=crypto.randomUUID(),locked='';
  modal(owner?t.name:'إدارة مؤسسة آمالنا','<div class="tools"><button type="button" id="m69back">المراسلات</button><button type="button" id="m69attach">رسالة مفصلة / مرفق</button></div><p class="sub" id="m69status">جارٍ الاتصال بالمحادثة…</p><div id="m69conversation" style="max-height:45dvh;min-height:140px;overflow:auto;padding:5px"></div>'+field('الرسالة',texta('body',''),true)+'<p class="sub">لا ترسل بيانات أسر حساسة أو كلمات مرور.</p>',async v=>{
  if(busy)return false;m68guard(who);if(!m69scope(who,t))throw Error('تغيرت صلاحية المحادثة');
