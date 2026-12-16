@@ -47,6 +47,36 @@ async function main(){
  await faultCtx.close();
  // Existing unclaimed installations may still have earlier access metadata.
  const prior=async ctx=>ctx.addInitScript(()=>{if(location.protocol==='http:'&&!localStorage.getItem('amalona.fresh.access701.v1'))localStorage.setItem('amalona.fresh.access701.v1','{}')});
+ if(process.env.STAFF_ROLES_CANDIDATE==='1'){
+  const staffCtx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});await prior(staffCtx);
+  const sp=await staffCtx.newPage(),staffErrors=[];sp.on('pageerror',e=>staffErrors.push(e.message));
+  await sp.goto(freshUrl);await sp.waitForSelector('#access701gate input[name=repeat]');
+  await sp.locator('[name=pin]').fill('527184');await sp.locator('[name=repeat]').fill('527184');await sp.locator('#access701gate button[type=submit]').click();
+  await sp.waitForFunction(()=>pin65stageOpen);
+  await sp.evaluate(()=>{
+   const t=Date.now(),uid='synthetic-staff';
+   cloud663user={uid,email:'synthetic@example.test',emailVerified:true};hub668refresh=async()=>{};access701lastCheck=Date.now();
+   access701record(uid,{role:'assistant',roles:['assistant','accountant'],areaId:'',active:true,operationMode:'active',startsAt:{toMillis:()=>t-1000},endsAt:{toMillis:()=>t+86400000}});
+   access701screen(true);
+  });
+  await sp.waitForFunction(()=>access701state()==='pin');
+  assert.equal(await sp.locator('[data-q74]').count(),0);
+  await sp.locator('[name=pin]').fill('527184');await sp.locator('#access701gate button[type=submit]').click();
+  await sp.waitForFunction(()=>access701state()==='staff-active');
+  await sp.getByRole('button',{name:'الحسابات والطلبات والتكليفات',exact:true}).waitFor();
+  await sp.getByRole('button',{name:'عرض ملخص كشوف الصرف',exact:true}).waitFor();
+  assert.ok(await sp.evaluate(()=>document.querySelector('.layout').inert&&q74auth().assistant&&!q74auth().owner));
+  assert.ok(await sp.evaluate(()=>{try{doAction('addFamily');return false}catch{return true}}));
+  assert.deepEqual(await sp.evaluate(()=>q74roles({role:'researcher',roles:['researcher','accountant']})),['researcher','accountant']);
+  assert.deepEqual(await sp.evaluate(()=>q74roles({role:'assistant',roles:['assistant','researcher']})),[]);
+  await sp.evaluate(()=>{
+   const t=Date.now();access701record(cloud663user.uid,{role:'assistant',roles:['assistant','accountant'],areaId:'',active:false,operationMode:'stopped',startsAt:{toMillis:()=>t-1000},endsAt:{toMillis:()=>t+86400000}});access701screen(true);
+  });
+  await sp.waitForFunction(()=>access701state()==='stopped'&&q74auth()===null);
+  assert.equal(await sp.locator('[data-q74]').count(),0);
+  assert.deepEqual(staffErrors,[]);
+  await staffCtx.close();console.log('STAFF PIN GATE AND ROLE REVOCATION PASSED');
+ }
  const ctx=await browser.newContext({serviceWorkers:'block',viewport:{width:390,height:844}});await prior(ctx);
  const page=await ctx.newPage(),errors=[];page.on('pageerror',e=>errors.push(e.message));
  const url='http://127.0.0.1:'+server.address().port;
