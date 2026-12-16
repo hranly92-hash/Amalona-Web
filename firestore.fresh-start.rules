@@ -348,6 +348,26 @@ service cloud.firestore {
     function owner() {
       return verified() && get(/databases/$(database)/documents/institutionFresh/governance).data.ownerUid == request.auth.uid;
     }
+    // Staff authority is separate from the immutable institution owner.
+    function hasStaffRole(m, role) {
+      return m.role == role || ('roles' in m && m.roles is list && m.roles.hasAny([role]));
+    }
+    function staffRole(role) {
+      let m = get(/databases/$(database)/documents/institutionFresh/governance/members/$(request.auth.uid)).data;
+      return verified() && m.active == true && (!('operationMode' in m) || m.operationMode == 'active') &&
+        request.time >= m.startsAt && request.time < m.endsAt && hasStaffRole(m, role);
+    }
+    function assistant() { return verified() && staffRole('assistant'); }
+    function financeReader() { return owner() || assistant() || (verified() && staffRole('accountant')); }
+    function validStaffRoles(d) {
+      return !('roles' in d) ||
+        (d.roles is list && d.roles.size() >= 1 && d.roles.size() <= 4 &&
+         d.roles.toSet().size() == d.roles.size() &&
+         d.roles.hasOnly(['assistant','accountant','researcher','delegate']) &&
+         d.roles.hasAll([d.role]) &&
+         (!d.roles.hasAny(['researcher','delegate']) || d.role in ['researcher','delegate']));
+    }
+
     function recent() {
       return verified() && request.auth.token.auth_time is int &&
         request.auth.token.auth_time * 1000 >= request.time.toMillis() - 300000 &&
@@ -368,7 +388,7 @@ service cloud.firestore {
           d.revision is int && d.revision == resource.data.revision + 1 &&
           d.updatedAt == request.time && d.actorUid == request.auth.uid;
       }
-      allow get: if verified() && (isOwner() || pending());
+      allow get: if verified() && (isOwner() || pending() || assistant());
       // The existing verified owner alone may initialize the new empty institution.
       // Existing members and requests cannot grant themselves access to the new namespace.
       allow create: if verified() &&
@@ -401,8 +421,8 @@ service cloud.firestore {
           d.email is string && d.email == request.auth.token.email &&
           d.email.size() <= 254 && d.createdAt == request.time;
       }
-      allow get: if owner() || (verified() && request.auth.uid == uid);
-      allow list: if owner();
+      allow get: if owner() || assistant() || (verified() && request.auth.uid == uid);
+      allow list: if owner() || assistant();
       allow create: if verified() && request.auth.uid == uid && !owner() && validRequest();
       allow update, delete: if false;
     }
@@ -424,10 +444,10 @@ service cloud.firestore {
         let d = request.resource.data;
         return uid.size() > 0 && uid.size() <= 128 &&
           d.keys().hasAll(['name','role','areaId','active','startsAt','endsAt','revision','updatedAt','updatedBy']) &&
-          d.keys().hasOnly(['name','role','areaId','active','startsAt','endsAt','revision','updatedAt','updatedBy','permissions','operationMode','draftLimit','pinResetRevision']) &&
+          d.keys().hasOnly(['name','role','areaId','active','startsAt','endsAt','revision','updatedAt','updatedBy','permissions','operationMode','draftLimit','pinResetRevision','roles']) &&
           (!('draftLimit' in d) || (d.draftLimit is int && d.draftLimit >= 0 && d.draftLimit <= 10000)) &&
           (!('pinResetRevision' in d) || (d.pinResetRevision is int && d.pinResetRevision >= 0)) &&
-          validPermissions(d) && (!('operationMode' in d) || (d.operationMode in ['active','limited','stopped'] && d.active == (d.operationMode == 'active') && (d.operationMode != 'limited' || d.role in ['delegate','researcher']))) &&
+          validStaffRoles(d) && validPermissions(d) && (!('operationMode' in d) || (d.operationMode in ['active','limited','stopped'] && d.active == (d.operationMode == 'active') && (d.operationMode != 'limited' || d.role in ['delegate','researcher']))) &&
           d.name is string && d.name.size() > 0 && d.name.size() <= 120 &&
           d.role in ['assistant','accountant','researcher','delegate'] &&
           d.areaId is string && d.areaId.size() <= 128 &&
@@ -438,10 +458,17 @@ service cloud.firestore {
           d.updatedAt == request.time && d.updatedBy == request.auth.uid &&
           uid != get(/databases/$(database)/documents/institutionFresh/governance).data.ownerUid;
       }
-      allow get: if owner() || (verified() && request.auth.uid == uid);
-      allow list: if owner();
+      allow get: if owner() || assistant() || (verified() && request.auth.uid == uid);
+      allow list: if owner() || assistant();
       allow create: if owner() && recent() && hasRequest(uid) && valid() && request.resource.data.revision == 1 && (!('pinResetRevision' in request.resource.data) || request.resource.data.pinResetRevision == 0);
-      allow update: if owner() && recent() && valid() &&
+      function delegatedStatusOnly() {
+        return assistant() && uid != request.auth.uid &&
+          !hasStaffRole(resource.data,'assistant') && !hasStaffRole(request.resource.data,'assistant') &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['active','operationMode','revision','updatedAt','updatedBy']) &&
+          request.resource.data.operationMode in ['active','stopped'];
+      }
+      allow update: if (owner() || delegatedStatusOnly()) && recent() && valid() &&
+        (!('roles' in resource.data) || ('roles' in request.resource.data)) &&
         request.resource.data.revision == resource.data.revision + 1 && (!('pinResetRevision' in resource.data) || ('pinResetRevision' in request.resource.data && request.resource.data.pinResetRevision >= resource.data.pinResetRevision && request.resource.data.pinResetRevision <= resource.data.pinResetRevision + 1));
       allow delete: if false;
     }
@@ -589,8 +616,9 @@ service cloud.firestore {
           ((!exists(memberPath()) && d.action == 'create' && d.revision == 1) ||
            (exists(memberPath()) && d.action == 'update' && d.revision == get(memberPath()).data.revision + 1));
       }
-      allow get, list: if owner();
-      allow create: if owner() && recent() && validAudit();
+      allow get, list: if owner() || assistant();
+      allow create: if (owner() || (assistant() && request.resource.data.memberUid != request.auth.uid &&
+        !hasStaffRole(getAfter(memberPath()).data,'assistant'))) && recent() && validAudit();
       allow update, delete: if false;
     }
     // Standalone assignments: owner creates; only the active assigned account can read and advance execution.
@@ -612,8 +640,8 @@ service cloud.firestore {
           d.priority in ['عادية','عاجلة'] && d.state == 'sent' && d.progress == '' &&
           d.createdAt == request.time && d.updatedAt == request.time && d.createdBy == request.auth.uid && d.updatedBy == request.auth.uid;
       }
-      allow get, list: if owner() || recipientTask();
-      allow create: if owner() && assignedTask() && validCreate();
+      allow get, list: if owner() || assistant() || recipientTask();
+      allow create: if (owner() || assistant()) && assignedTask() && validCreate();
       allow update: if recipientTask() &&
         request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','progress','updatedAt','updatedBy']) &&
         request.resource.data.progress is string && request.resource.data.progress.size() <= 1000 &&
@@ -733,17 +761,31 @@ service cloud.firestore {
           (d.replyTo == '' || d.replyTo.matches('^[A-Za-z0-9_-]{1,100}$')) &&
           d.createdAt == request.time && d.readAt == null;
       }
-      allow get, list: if owner() || memberMessage();
+      allow get, list: if owner() || assistant() || memberMessage();
       allow create: if verified() && validMessage() &&
-        ((owner() && assignedMessage() && request.resource.data.direction == 'toMember') ||
+        (((owner() || assistant()) && assignedMessage() && request.resource.data.direction == 'toMember') ||
          (memberMessage() && request.resource.data.direction == 'toAdmin'));
-      allow update: if ((owner() && resource.data.direction == 'toAdmin') ||
+      allow update: if (((owner() || assistant()) && resource.data.direction == 'toAdmin') ||
           (memberMessage() && resource.data.direction == 'toMember')) &&
           resource.data.readAt == null && request.resource.data.readAt == request.time &&
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['readAt']);
       allow delete: if false;
     }
 
+
+    // Published cash-summary snapshots only; raw family/finance tables remain private.
+    match /institutionFresh/governance/staffFinance/{id} {
+      function validSummary() {
+        let d = request.resource.data;
+        return id == 'current' && d.keys().hasAll(['body','updatedAt','updatedBy']) &&
+          d.keys().hasOnly(['body','updatedAt','updatedBy']) &&
+          d.body is string && d.body.size() > 0 && d.body.size() <= 12000 &&
+          d.updatedAt == request.time && d.updatedBy == request.auth.uid;
+      }
+      allow get: if id == 'current' && financeReader();
+      allow create, update: if owner() && validSummary();
+      allow list, delete: if false;
+    }
     // No direct access to family, aid or finance collections.
     match /{document=**} { allow read, write: if false; }
   }
