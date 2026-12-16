@@ -46,7 +46,7 @@ async function direct64revisions(d,area){
 function direct64metaFor(t,direction,who){
  return {operationId:crypto.randomUUID(),direction,sender:who,member:t.uid,area:t.areaId,recipient:direction==='toMember'?t.uid:'owner'}
 }
-async function direct64send(t){
+async function direct64send(t,resumed=false){
  const who=cloud663user?.uid,owner=mem665owner(),direction=owner?'toMember':'toAdmin';
  const makeMeta=()=>direct64metaFor(t,direction,who),m=makeMeta();
  direct64scope(m,who,true);
@@ -54,7 +54,9 @@ async function direct64send(t){
  const prior=db,stamp=JSON.stringify(prior),next=clone(prior),state=direct64ensure(next);
  const pending=state.outbox.filter(p=>p.meta.sender===who&&p.meta.member===m.member&&p.meta.area===m.area&&p.meta.direction===direction);
  if(pending.length){
+  if(resumed)throw Error('لا تزال عمليات معلقة؛ أعد المحاولة من الصادر');
   for(const p of pending)await direct64retry(p);
+  if(!owner)return direct64send(t,true);
   toast('تم استئناف الإرسال المعلق. أرسل التعديلات الجديدة عند الحاجة');return true
  }
  let prepared;
@@ -77,7 +79,7 @@ async function direct64send(t){
    changes.push({familyId:id,baseRevision:base?base.revision:(fresh?0:null),bundle:b})
   }
   const aid=a33deltas(next);
-  if(!changes.length&&!aid.length&&!work.length){toast(waiting.size?'توجد تحديثات بانتظار اعتماد الإدارة':'لا توجد تعديلات جديدة للإرسال');return true}
+  if(!changes.length&&!aid.length&&!work.length){toast(waiting.size?'توجد تحديثات بانتظار اعتماد الإدارة':resumed?'تم إرسال العمليات المعلقة؛ لا توجد تعديلات أخرى':'لا توجد تحديثات أسر أو إنجازات محلية جديدة. التكليفات الإلكترونية تُحدّث عند حفظها.');return true}
   prepared=changes.length?await direct64Transport.prepareBatches(changes,100,makeMeta,(meta,group)=>{
    const payload={protocol:4,operationId:meta.operationId,sender:who,area:m.area,changes:group};
    direct64Core.validateOperation(payload,{uid:who,area:m.area,active:true,exchange:true},b=>!!x32checkBundle(b,next));return payload
@@ -93,7 +95,7 @@ async function direct64send(t){
   try{await direct64retry(p);sent++}
   catch(e){throw Error('تم إرسال '+sent+' من '+prepared.length+' عمليات. الباقي محفوظ في الصادر للاستئناف. '+String(e.message||e))}
  }
- toast('تم إرسال جميع البيانات إلى الخادم');return true
+ toast(owner?'تم إرسال جميع البيانات إلى الخادم':'تم إرسال تحديثات الحارة المتاحة إلى الخادم، ولا يشترط وجود تكليف');return true
 }
 async function direct64retry(p){
  const m=p.meta,who=cloud663user?.uid;direct64scope(m,who,true);
@@ -406,7 +408,7 @@ async function direct64menu(kind){
  document.querySelectorAll('[data-direct64retry]').forEach(b=>b.onclick=()=>direct64run(async()=>{close();await direct64retry(rows[Number(b.dataset.direct64retry)])}));return
  }
  if(kind==='receive'&&!owner){await direct64inbox(m);return}
- if(kind==='send'&&!owner){if(confirm('إرسال التعديلات إلى الإدارة؟'))await direct64send(m);return}
+ if(kind==='send'&&!owner){if(confirm('إرسال تحديثات الأسر والإنجازات المحلية المتاحة إلى الإدارة؟ لا يشترط وجود تكليف. التكليفات الإلكترونية تُحدّث عند حفظها.'))await direct64send(m);return}
  modal(kind==='send'?'إرسال بيانات الحارة':'التحديثات الواردة',field('المندوب والحارة',select('target',targets.map(t=>[t.uid,t.name+' — '+areaName(t.areaId)]),targets[0].uid,true),true),async v=>{
  const target=targets.find(x=>x.uid===v.target);if(!target)throw Error('اختر المندوب');
  if(kind==='send')return direct64send(target);
