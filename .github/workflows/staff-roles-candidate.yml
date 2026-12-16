@@ -1,0 +1,28 @@
+name: Verify staff roles candidate
+on:
+  push:
+    branches: [v6574-staff-roles]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - run: npm install --no-save --package-lock=false firebase@12.19.0 @firebase/rules-unit-testing@5.0.2 firebase-tools@15.39.0 playwright
+      - run: cmp firestore.rules firestore.permissions.candidate.rules && cmp firestore.rules firestore.fresh-start.rules
+      - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.fresh-start.test.json "node tests/staff-roles-rules.test.cjs && node tests/fresh-start-rules.test.cjs"
+      - run: bash scripts/build-firebase.sh
+      - run: node scripts/build-direct-candidate.cjs
+      - run: STAFF_ROLES_CANDIDATE=1 REALTIME_CANDIDATE=1 MESSAGES_CANDIDATE=1 NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 node scripts/build-fresh-start.cjs
+      - run: npx playwright install --with-deps chromium
+      - run: STAFF_ROLES_CANDIDATE=1 node tests/pin-entry-browser.test.cjs
