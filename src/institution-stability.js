@@ -45,6 +45,7 @@ function q72block(message=''){
  if(q72emptyResetAllowed())button('إعادة إنشاء رمز المساحة الفارغة',()=>{if(!q72emptyResetAllowed())throw Error('تغيرت المساحة');if(!confirm('إعادة إعداد رمز المساحة الفارغة فقط؟ لن تُحذف أي قاعدة بيانات.'))return;localStorage.removeItem(pin65key());q72fault='';pin65stageOpen=false;pin65stageKey='';access701screenKey='';access701screen(true)});
  if(q72canRecoverInstitution())button('استرداد عبر حساب Google المعتمد',q72recover);
  button('إعادة فتح التطبيق',()=>location.reload());
+ button('التحقق من التحديثات',access702update);
  const p=document.createElement('p');p.className='sub';p.textContent='إذا تعذر الاسترداد، استخدم النسخة الاحتياطية المشفرة أو اطلب الدعم. لا يوجد تجاوز للرمز في المساحة المستقلة.';host.append(p)
 }
 async function q72recover(){
@@ -78,3 +79,28 @@ access701nativePrompt=async function(){
  await q72bio();
  if(q72fault||access701cache.bound!==who||access705entry?.id!==workspace||(access701cache.pinResetRevision||0)!==rev)throw Error('تغيرت صلاحية الحساب أثناء التحقق')
 };
+
+// V6.5.73: a pristine installation starts in its own local workspace.
+// Never repurpose an existing database, grant, pending enrollment or PIN.
+function q73firstLocalEligible(){
+ if(!access705enabled||access705fault||!access705dir||access705entry?.kind!=='unclaimed'||access705entry.id!=='legacy'||cloud663user||!access701empty(db)||db.requests.length||db.seq!==1000)return false;
+ const entries=access705dir.read().entries;
+ return entries.length===1&&!localStorage.getItem(access701key)&&localStorage.getItem(pin65key())===null
+}
+async function q73begin(){
+ try{
+  if(q73firstLocalEligible()){
+   document.body.classList.add('a41waiting');
+   for(const el of document.querySelectorAll('header,.layout,.appfoot'))el.inert=true;
+   const target=access705dir.add('local',{});
+   if(window.AmalonaWeb)localStorage.setItem('amalona.fresh.entry6565.device.'+target.id,'1');
+   await access705switch(target.id);
+   return;
+  }
+  access701start();render();notice695start();session694start();
+  window.__amalonaBootReady=true;
+ }catch(e){
+  try{q72fault='startup';q72block();window.__amalonaBootReady=true}
+  catch(f){window.__amalonaBootFailed?.()}
+ }
+}
