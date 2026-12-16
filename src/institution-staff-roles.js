@@ -315,7 +315,7 @@ async function q74followup(host,who,rows){
   q74require(who,'assistant');if(!result.isConnected||sel.value!==m.uid)return;result.replaceChildren();
   q74text(result,'المراسلات ('+msgs.size+')','h4');
   for(const doc of msgs.docs){const d=doc.data(),card=document.createElement('div');card.className='panel';result.append(card);q74text(card,d.subject,'b');q74text(card,d.body);q74text(card,d.direction==='toAdmin'?'وارد من المندوب':'صادر من الإدارة');
-   if(d.direction==='toAdmin'&&d.readAt===null)q74button(card,'تأكيد القراءة',async()=>{await q74service(who,'assistant');await sdk.updateDoc(doc.ref,{readAt:sdk.serverTimestamp()});await load()})}
+   if(d.direction==='toAdmin'&&d.readAt===null)q74button(card,'تأكيد القراءة',async()=>{await q74service(who,'assistant');await sdk.runTransaction(gov664db,async tx=>{q74require(who,'assistant');const current=await tx.get(doc.ref);if(current.exists()&&current.data().readAt===null&&current.data().direction==='toAdmin')tx.set(doc.ref,{...current.data(),readAt:sdk.serverTimestamp()})});await load()})}
   q74text(result,'التكليفات ('+tasks.size+')','h4');for(const x of tasks.docs){const d=x.data();q74text(result,d.title+' — '+(task696states[d.state]||d.state));if(d.progress)q74text(result,d.progress)}
   if(msgs.size>=100||tasks.size>=100)q74text(result,'تظهر أول 100 نتيجة؛ قد تكون القائمة جزئية.');
  };
