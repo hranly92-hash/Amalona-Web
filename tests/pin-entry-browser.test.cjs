@@ -22,6 +22,12 @@ async function main(){
  const fp=await freshCtx.newPage(),freshErrors=[];fp.on('pageerror',e=>freshErrors.push(e.message));
  const freshUrl='http://127.0.0.1:'+server.address().port;
  await fp.goto(freshUrl);await fp.waitForFunction(()=>access705local()&&access701state()==='setup');
+ if(process.env.STAFF_ROLES_CANDIDATE==='1'){
+ assert.equal(await fp.locator('#access701gate.q75entry .q75slots').count(),2);
+ assert.equal(await fp.locator('#access701gate.q75entry .q75slots span').count(),12);
+ assert.ok(!(await fp.locator('#access701gate').innerText()).includes('إعداد وبرمجة'));
+ assert.equal(await fp.locator('#q75update').count(),1);
+ }
  assert.equal(await fp.locator('#access701gate input[name=repeat]').count(),1);
  assert.ok(!(await fp.locator('#access701controls').innerText()).includes('Google'));
  await fp.locator('[name=pin]').fill('482716');await fp.locator('[name=repeat]').fill('482716');await fp.locator('#access701gate button[type=submit]').click();
@@ -30,6 +36,11 @@ async function main(){
  await fp.evaluate(()=>{db.settings.name='Synthetic fresh local';if(!persist())throw Error('save failed')});
  await fp.evaluate(()=>AmalonaWeb.finishWrites());
  await fp.reload();await fp.waitForFunction(()=>access701state()==='pin');
+ if(process.env.STAFF_ROLES_CANDIDATE==='1'){
+ assert.equal(await fp.locator('#access701gate.q75entry .q75slots span').count(),6);
+ assert.equal(await fp.locator('#access701controls .access707picker').count(),0);
+ assert.ok(!(await fp.locator('#access701gate').innerText()).includes('إعداد وبرمجة'));
+ }
  await fp.locator('[name=pin]').fill('482716');await fp.locator('#access701gate button[type=submit]').click();
  await fp.waitForFunction(()=>access701state()==='active');
  assert.equal(await fp.evaluate(()=>db.settings.name),'Synthetic fresh local');
