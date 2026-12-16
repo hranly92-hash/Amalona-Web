@@ -26,6 +26,8 @@ on:
       - 'tests/institution-usage.test.cjs'
       - 'tests/fresh-start-rules.test.cjs'
       - 'tests/direct-notifications.test.cjs'
+      - 'tests/chat-layout.test.cjs'
+      - 'tests/browser-smoke.test.cjs'
       - '.github/workflows/deploy-firebase.yml'
 concurrency:
   group: amalona-production
