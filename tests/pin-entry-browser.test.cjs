@@ -140,6 +140,7 @@ async function main(){
    return {transient,revoked};
   });
   assert.deepEqual(result,{transient:true,revoked:true});
+  assert.deepEqual(await op.evaluate(()=>{const areas=[{id:'old-id',name:'حارة'},{id:'new-id',name:'حارة'}];return [q85areaLookup(areas,'old-id'),q85areaLookup(areas,'missing')] }),[[{id:'old-id',name:'حارة'}],[]]);
   assert.deepEqual(await op.evaluate(()=>{
    const g={role:'delegate',area:'a'},d=blank();
    d.exchange32={field:{area:'a',direct64:true,base:{}}};
