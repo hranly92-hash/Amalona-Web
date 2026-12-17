@@ -276,6 +276,7 @@ async function q74publishAreas(who){
  const {root,sdk}=await q74service(who,'owner');
  const source=db.areas.map(a=>({id:String(a.id),name:String(a.name||'').trim()}));
  if(source.length>500||source.some(a=>!x32id(a.id)||!a.name||a.name.length>120)||new Set(source.map(a=>a.id)).size!==source.length)throw Error('راجع سجل الحارات أو عددها قبل النشر.');
+ if(new Set(source.map(a=>q86areaName(a.name))).size!==source.length)throw Error('توجد أسماء حارات متكررة؛ صحح الأسماء قبل النشر.');
  const prior=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'staffAreas'),sdk.limit(501)));q74require(who,'owner');
  if(prior.size>500)throw Error('السجل المشترك يتجاوز الحد؛ راجع الدعم.');
  const changes=new Map(source.map(a=>[a.id,{name:a.name,active:true}]));
@@ -368,5 +369,5 @@ function q85areaDiagnostic(host,who){
 const q85previousPortal=q74panel;
 q74panel=function(host){
  q85previousPortal(host);const a=q74auth(),root=host.querySelector('[data-q74]');
- if(a?.owner&&root&&!root.querySelector('[data-q85area]'))q85areaDiagnostic(root,a.who);
+ if(a?.owner&&root&&!root.querySelector('[data-q85area]')){const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='تشخيص متقدم للدعم الفني';details.append(summary);root.append(details);q85areaDiagnostic(details,a.who);}
 };

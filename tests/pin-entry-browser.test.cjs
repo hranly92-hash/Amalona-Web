@@ -140,6 +140,7 @@ async function main(){
    return {transient,revoked};
   });
   assert.deepEqual(result,{transient:true,revoked:true});
+  assert.equal(await op.evaluate(()=>q86areaName('  حَارة   الوحدة ')===q86areaName('حارة الوحدة')),true);
   assert.deepEqual(await op.evaluate(async()=>{
    const d=blank(),g={role:'delegate',area:'new-area'};
    d.areas=[{id:'old-area',name:'Test area'}];d.exchange32={field:{id:'direct64-old-area',area:'old-area',direct64:true,base:{}},dispatches:[],receipts:[]};
