@@ -10,6 +10,8 @@ on:
       - 'firestore.cleanup.candidate.rules'
       - 'firestore.backup.candidate.rules'
       - 'firestore.permissions.candidate.rules'
+      - 'firestore.rules'
+      - 'tests/staff-roles-rules.test.cjs'
       - 'tests/permissions.test.cjs'
       - 'firebase.permissions.test.json'
       - 'tests/backup.test.cjs'
@@ -40,15 +42,15 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: '22'
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v5
         with:
           distribution: temurin
-          java-version: '21'
-      - run: npm install --no-save --package-lock=false firebase @firebase/rules-unit-testing firebase-tools
+          java-version: '25'
+      - run: npm install --no-save --package-lock=false firebase@13.5.1 @firebase/rules-unit-testing@6.0.0 firebase-tools@16.0.0
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.members.test.json 'node tests/members.test.cjs'
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.institution.test.json 'node tests/institution.test.cjs'
 
@@ -61,3 +63,4 @@ jobs:
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.backup.test.json 'node tests/backup.test.cjs'
       - run: node tests/backup-crypto.test.cjs
       - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.permissions.test.json 'node tests/permissions.test.cjs'
+      - run: npx firebase emulators:exec --only firestore --project demo-amalona --config firebase.fresh-start.test.json 'node tests/fresh-start-rules.test.cjs && node tests/staff-roles-rules.test.cjs'
