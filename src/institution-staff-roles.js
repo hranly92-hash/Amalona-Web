@@ -351,7 +351,7 @@ q74panel=function(host){
  if(a?.owner&&root)q74button(root,'نشر دليل الحارات للمديرين المساعدين',async()=>{if(await q74publishAreas(a.who))root.querySelector('[data-q74status]').textContent='تم نشر دليل الحارات.'});
 };
 
-/* V6.5.86: read-only area identity lookup, never aliases or rewrites a dataset. */
+/* V6.5.87: read-only area identity lookup, never aliases or rewrites a dataset. */
 function q85areaLookup(areas,code){
  const id=String(code||'').trim();if(!x32id(id))throw Error('أدخل رمز الحارة كاملاً كما يظهر على جهاز المندوب.');
  return areas.filter(a=>a.id===id).map(a=>({id:a.id,name:String(a.name||'')}));

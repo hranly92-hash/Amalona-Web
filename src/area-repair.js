@@ -1,7 +1,7 @@
-/* V6.5.86 — names for people; identifiers and verified hashes for the system.
+/* V6.5.87 — names for people; identifiers and verified hashes for the system.
  * Only a same-name, same-record-set repair can be applied here. Complex transfers
  * remain blocked; original data is never overwritten by a fresh snapshot. */
-const q86name=s=>String(s||'').normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('ar');
+const q86name=s=>q86areaName(s).toLocaleLowerCase('ar');
 const q86hash=h=>typeof h==='string'&&/^[A-Za-z0-9+/]{43}=$/.test(h);
 function q86map(value,from,to){
  if(Array.isArray(value))return value.map(v=>q86map(v,from,to));
@@ -13,6 +13,7 @@ function q86candidate(d,g){
  if(!g||!['delegate','researcher'].includes(g.role)||!x32id(old)||!x32id(next)||old===next||!field?.direct64||!local||!q86name(local.name)||local.name.length>120)throw Error('لا تتوفر مطابقة آمنة لهذه المساحة.');
  if(d.families.length>1000||d.families.some(f=>!x32id(f.id)||f.area!==old)||new Set(d.families.map(f=>f.id)).size!==d.families.length)throw Error('توجد أسر منقولة أو سجلات تتطلب مراجعة الإدارة.');
  if(d.campaigns.length||d.stock.length||a36tasks(d).length||d.access701drafts?.length||d.exchange32?.dispatches?.length||d.cloud673outbox?.length||d.directExchange64?.outbox?.length||d.directExchange64?.history?.some(h=>h.status!=='confirmed'))throw Error('توجد مساعدات أو تكليفات أو عمليات محلية تحتاج معالجة خاصة؛ لم تتغير البيانات.');
+ if(d.areas.filter(a=>a.id===old).length!==1||d.areas.filter(a=>a.id===next).length>1)throw Error('تكرار في تعريف الحارة؛ يلزم مراجعة الإدارة.');
  const target=d.areas.find(a=>a.id===next);
  if(target&&q86name(target.name)!==q86name(local.name))throw Error('اسم الحارة الجديدة لا يطابق الحارة السابقة.');
  return {oldArea:old,newArea:next,name:local.name,count:d.families.length};
@@ -124,6 +125,6 @@ async function q86ownerList(host,who){
  if(snap.size>=100)q74text(host,'قد توجد طلبات أخرى خارج أول 100 نتيجة.');
 }
 const q86previousPortal=q74panel;
-q74panel=function(host){q86previousPortal(host);const a=q74auth(),root=host.querySelector('[data-q74]');if(a?.owner&&root){root.querySelector('[data-q85area]')?.remove();const list=document.createElement('div');q74button(root,'طلبات إصلاح ارتباط الحارات',()=>q86ownerList(list,a.who));root.append(list)}};
+q74panel=function(host){q86previousPortal(host);const a=q74auth(),root=host.querySelector('[data-q74]');if(a?.owner&&root){const diagnostic=root.querySelector('[data-q85area]');if(diagnostic)diagnostic.closest('details')?.remove();const list=document.createElement('div');q74button(root,'طلبات إصلاح ارتباط الحارات',()=>q86ownerList(list,a.who));root.append(list)}};
 const q86previousMount=access707mount;
 access707mount=function(){q86previousMount();const host=document.getElementById('access707settings');if(host&&access701state()==='active'&&db.q86RecoveryBackup&&!host.querySelector('#q86backup')){const b=q74button(host,'حفظ نسخة ما قبل إصلاح الارتباط',()=>download('amalona-before-area-repair.amalonabackup',db.q86RecoveryBackup,'application/octet-stream'));b.id='q86backup'}};
