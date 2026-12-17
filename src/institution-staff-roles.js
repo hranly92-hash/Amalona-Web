@@ -104,6 +104,9 @@ async function q74adminLoad(host,who){
   if(m.uid!==who&&!q74roles(m).includes('assistant')){
    q74button(item,'تعديل الصلاحيات',()=>q74memberForm(host,who,m,null,areaRows));
   }
+  if(q74auth()?.owner&&m.uid!==who&&['delegate','researcher'].includes(m.role)&&m.active===true){
+   q74button(item,'إلغاء اعتماد البريد',async()=>{await q91unlink(who,m);await q74adminLoad(host,who)});
+  }
   if(m.uid!==who&&!q74roles(m).includes('assistant')&&m.operationMode!=='limited'){
    const on=m.active!==true;q74button(item,on?'تفعيل':'إيقاف',async()=>{await q74status(who,m.uid,on);await q74adminLoad(host,who)});
   }host.append(item);
@@ -371,3 +374,21 @@ q74panel=function(host){
  q85previousPortal(host);const a=q74auth(),root=host.querySelector('[data-q74]');
  if(a?.owner&&root&&!root.querySelector('[data-q85area]')){const details=document.createElement('details');const summary=document.createElement('summary');summary.textContent='تشخيص متقدم للدعم الفني';details.append(summary);root.append(details);q85areaDiagnostic(details,a.who);}
 };
+
+/* Withdraw institutional access without deleting the external identity or audit. */
+async function q91unlink(who,member){
+ if(!confirm('إلغاء اعتماد بريد «'+member.name+'»؟ يتوقف وصول الحساب للمؤسسة، ولا تُحذف الأسر أو الأعمال. يمكن للإدارة إعادة تفعيله بالبريد نفسه.'))return;
+ const {root,sdk}=await q74service(who,'owner'),user=cloud663user;
+ if(member.uid===who||!['delegate','researcher'].includes(member.role))throw Error('لا يمكن إلغاء هذا الحساب.');
+ const provider=new cloud663sdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});
+ await cloud663sdk.reauthenticateWithPopup(user,provider);await user.getIdToken(true);q74require(who,'owner');
+ const ref=sdk.doc(root,'members',member.uid);
+ await sdk.runTransaction(gov664db,async tx=>{
+  q74require(who,'owner');const snap=await tx.get(ref);
+  if(!snap.exists()||snap.data().revision!==member.revision||!['delegate','researcher'].includes(snap.data().role))throw Error('تغير الحساب؛ حدّث القائمة.');
+  const d=snap.data(),revision=d.revision+1;
+  tx.set(ref,{...d,active:false,operationMode:'stopped',revision,updatedAt:sdk.serverTimestamp(),updatedBy:who});
+  tx.set(sdk.doc(root,'accountAudit',member.uid+'_'+revision),{memberUid:member.uid,revision,action:'update',actor:who,at:sdk.serverTimestamp()});
+ });
+ q74require(who,'owner');await mem665load();toast('أُلغي اعتماد البريد. يمكن إعادة التفعيل بالبريد نفسه.');
+}

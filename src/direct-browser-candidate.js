@@ -46,26 +46,29 @@ async function direct64revisions(d,area){
 function direct64metaFor(t,direction,who){
  return {operationId:crypto.randomUUID(),direction,sender:who,member:t.uid,area:t.areaId,recipient:direction==='toMember'?t.uid:'owner'}
 }
-async function direct64send(t,resumed=false){
+async function direct64send(t,resumed=false,repairNonce=''){
  const who=cloud663user?.uid,owner=mem665owner(),direction=owner?'toMember':'toAdmin';
  const makeMeta=()=>direct64metaFor(t,direction,who),m=makeMeta();
  direct64scope(m,who,true);
+ if(repairNonce&&(!owner||!x32id(repairNonce)))throw Error('معرّف تحديث الحارة غير صالح');
  if(!owner)await direct64status();
  const prior=db,stamp=JSON.stringify(prior),next=clone(prior),state=direct64ensure(next);
  const pending=state.outbox.filter(p=>p.meta.sender===who&&p.meta.member===m.member&&p.meta.area===m.area&&p.meta.direction===direction);
  if(pending.length){
   if(resumed)throw Error('لا تزال عمليات معلقة؛ أعد المحاولة من الصادر');
   for(const p of pending)await direct64retry(p);
-  if(!owner)return direct64send(t,true);
+  if(!owner||repairNonce)return direct64send(t,true,repairNonce);
   toast('تم استئناف الإرسال المعلق. أرسل التعديلات الجديدة عند الحاجة');return true
  }
- let prepared;
+ let prepared,refreshCount=0;
+ const repairTag=repairNonce?{repairNonce}:{};
  if(owner){
-  const records=await direct64revisions(next,m.area);
-  prepared=await direct64Transport.prepareBatches(records,100,makeMeta,(_meta,group)=>({protocol:4,kind:'snapshot',year:next.year,area:m.area,areaName:areaName(m.area),areas:next.areas.map(a=>({id:a.id,name:a.name})),years:Object.keys(next.cycles),records:group}));
+  const records=await direct64revisions(next,m.area);refreshCount=records.length;
+  if(repairNonce&&refreshCount>1000)throw Error('تجاوز عدد الأسر حد تحديث الحارة الآمن');
+  prepared=await direct64Transport.prepareBatches(records,100,makeMeta,(_meta,group)=>({protocol:4,kind:'snapshot',year:next.year,area:m.area,areaName:areaName(m.area),areas:next.areas.map(a=>({id:a.id,name:a.name})),years:Object.keys(next.cycles),records:group,...repairTag}));
   const aid=a33scope(next,m.area);
-  prepared.push(await direct64Transport.prepare(makeMeta(),{protocol:4,kind:'aid-allocation',area:m.area,aid}));
-  prepared.push(await direct64Transport.prepare(makeMeta(),{protocol:4,kind:'work-allocation',area:m.area,work:a36scope(next,m.area)}));
+  prepared.push(await direct64Transport.prepare(makeMeta(),{protocol:4,kind:'aid-allocation',area:m.area,aid,...repairTag}));
+  prepared.push(await direct64Transport.prepare(makeMeta(),{protocol:4,kind:'work-allocation',area:m.area,work:a36scope(next,m.area),...repairTag}));
  }else{
   const moved=next.families.filter(f=>f.area!==m.area);
   if(moved.some(f=>!direct64Core.validMove(x32bundle(next,f.id),m.area)||!state.baseline[f.id]&&!Object.hasOwn(next.exchange32?.field?.base||{},f.id)))throw Error('توجد حركة خارج نطاق الحارة تحتاج مراجعة؛ لم تُستبعد سجلاتك');
@@ -95,7 +98,7 @@ async function direct64send(t,resumed=false){
   try{await direct64retry(p);sent++}
   catch(e){throw Error('تم إرسال '+sent+' من '+prepared.length+' عمليات. الباقي محفوظ في الصادر للاستئناف. '+String(e.message||e))}
  }
- toast(owner?'تم إرسال جميع البيانات إلى الخادم':'تم إرسال تحديثات الحارة المتاحة إلى الخادم، ولا يشترط وجود تكليف');return true
+ toast(owner?'تم إرسال جميع البيانات إلى الخادم':'تم إرسال تحديثات الحارة المتاحة إلى الخادم، ولا يشترط وجود تكليف');return repairNonce?{operations:prepared.map(p=>p.meta.operationId),refreshCount}:true
 }
 async function direct64retry(p){
  const m=p.meta,who=cloud663user?.uid;direct64scope(m,who,true);
@@ -299,6 +302,12 @@ async function direct64open(m){
  const root=await gov664connect(),sdk=gov664sdk,p=await direct64Transport.fetchPrepared(sdk,root,m,meta=>direct64scope(meta,who,false));
  const payload=await direct64Transport.open(p,mem665owner()?'owner':who);
  direct64scope(m,who,false);
+ if(m.direction==='toMember'&&payload.repairNonce&&!db.directExchange64?.received?.[m.operationId])throw Error('هذه دفعة من تحديث كامل للحارة؛ استقبلها عبر موافقة إصلاح الارتباط، وليس منفردة.');
+ const cutoff=db.q91refreshCutoff;
+ if(m.direction==='toMember'&&cutoff?.area===m.area&&!db.directExchange64?.received?.[m.operationId]){
+  const head=await sdk.getDocFromServer(sdk.doc(root,'directExchange',m.member,'areas',m.area,'operations',m.operationId));
+  direct64scope(m,who,false);if(!head.exists()||!(head.data().createdAt?.toMillis?.()>cutoff.at))throw Error('هذا الإرسال أقدم من تحديث الحارة المعتمد. اطلب أحدث بيانات الإدارة.');
+ }
  if(['work-allocation','work-progress'].includes(payload.kind))await direct64receiveWork(payload,m,p.digest);else if(['aid-allocation','aid-delivery'].includes(payload.kind))await direct64receiveAid(payload,m,p.digest);else if(m.direction==='toMember')await direct64snapshotReceive(payload,m,p.digest);else await direct64merge(payload,m,p.digest)
 }
 async function direct64inbox(t){
@@ -324,7 +333,8 @@ async function direct64inbox(t){
  const applied=x=>owner?state.receipts?.[x.sender+':'+x.id]?.digest===x.digest:state.received?.[x.id]===x.digest;
  // Oldest first so family data is installed before linked aid/task allocations.
  // Keep applied items available for retrying a missing cloud confirmation.
- const sorted=all.sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)||a.id.localeCompare(b.id));
+ const cutoff=db.q91refreshCutoff;
+ const sorted=all.filter(x=>owner||cutoff?.area!==t.areaId||applied(x)||(x.createdAt?.toMillis?.()||0)>cutoff.at).sort((a,b)=>(a.createdAt?.toMillis?.()||0)-(b.createdAt?.toMillis?.()||0)||a.id.localeCompare(b.id));
  const pending=sorted.filter(x=>!applied(x)),completed=sorted.filter(applied).reverse();
  const rows=[...pending,...completed.slice(0,20)];
  modal(owner?'التحديثات الواردة':'بيانات الحارة الواردة','<p class="sub">التبادل المباشر — دون أصل تسليم. الجديد: '+pending.length+' • المحفوظ محليًا: '+completed.length+'</p>'+

@@ -1,6 +1,6 @@
 /* V6.5.88 — names for people; identifiers and verified hashes for the system.
- * Only a same-name, same-record-set repair can be applied here. Complex transfers
- * remain blocked; original data is never overwritten by a fresh snapshot. */
+ * Same-set relinking is retained. An explicit full refresh downloads every
+ * current administration batch before replacing active records. */
 const q86name=s=>q86areaName(s).toLocaleLowerCase('ar');
 const q86hash=h=>typeof h==='string'&&/^[A-Za-z0-9+/]{43}=$/.test(h);
 function q86map(value,from,to){
@@ -113,7 +113,8 @@ async function q86apply(v){
   }
   const ref=a.sdk.doc(a.root,'areaRepairs',a.who),snap=await a.sdk.getDocFromServer(ref),r=snap.data();
   if(!snap.exists()||r.memberRevision!==a.member.revision||!r.approvedAt||Date.now()-r.approvedAt.toMillis()>=86400000||Date.now()<r.approvedAt.toMillis())throw Error('الموافقة غير صالحة أو منتهية.');
-  const next=await q86plan(prior,a.grant,r);
+  if(r.mode==='refresh'&&!confirm('استقبال كشف الإدارة كاملًا؟ تُحفظ جميع بياناتك السابقة وتعديلاتك غير المدمجة في نسخة استرداد مشفرة، ولا تُدمج تلقائيًا في الكشف الجديد.'))return;
+  const next=r.mode==='refresh'?await q91fetchRefresh(prior,a,r):await q86plan(prior,a.grant,r);
   next.q86RecoveryBackup=await backup675seal(JSON.stringify({format:'amalona-database-backup-v1',created:now(),database:prior}),v.password);
   // Recheck the assignment after all asynchronous hashing and encryption.
   const latest=await a.sdk.getDocFromServer(a.sdk.doc(a.root,'members',a.who)),approved=await a.sdk.getDocFromServer(ref);
@@ -123,6 +124,7 @@ async function q86apply(v){
   access701unlocked=a.who;access701lastUse=Date.now();
   try{x32save(next)}finally{access701unlocked=''}
   await direct64flush();access701screen(true);
+  if(r.mode==='refresh')toast('تم حفظ كشف الإدارة الكامل ونسخة الاسترداد. أعد تأكيد الاستلام من الوارد عند الحاجة.');
  }finally{access701unlocked='';q86busy=false}
 }
 const q86previousScreen=access701screen;
@@ -136,7 +138,7 @@ async function q86approve(who,uid,r){
  const d=db,stamp=JSON.stringify(d),matches=d.areas.filter(a=>q86name(a.name)===q86name(r.name));
  if(matches.length!==1||matches[0].id!==r.newArea||d.areas.some(a=>a.id===r.oldArea))throw Error('اسم الحارة غير فريد أو الحارة الأصلية موجودة؛ راجع التكليف دون دمج.');
  const rows=await direct64revisions(clone(d),r.newArea);
- if(rows.length!==r.count||await direct64Hash(rows.map(x=>x.familyId).sort())!==r.fingerprint)throw Error('الأسر الموجودة لدى الإدارة لا تطابق مجموعة أسر المندوب. يلزم مراجعة خاصة.');
+ if(rows.length!==r.count||await direct64Hash(rows.map(x=>x.familyId).sort())!==r.fingerprint)throw Error('تغيرت مجموعة الأسر. استخدم «اعتماد وإرسال كشف الإدارة المحدث» بدل المطابقة دون استبدال.');
  const auxHash=await q88auxHash({...a33scope(d,r.newArea),work:a36scope(d,r.newArea)});
  const proof=[];for(const row of rows){const old=q86map(row.bundle,r.newArea,r.oldArea);proof.push({id:row.familyId,revision:row.revision,hash:await direct64Hash(row.bundle),oldHash:await direct64Hash(old),legacyHash:await x32hash(row.bundle)})}
  if(!confirm('اعتماد إصلاح ارتباط حارة «'+r.name+'»؟ تطابق اسم الحارة ومعرفات '+rows.length+' أسرة. لن يتغير تكليف المندوب.'))return;
@@ -148,7 +150,8 @@ async function q86ownerList(host,who){
  host.replaceChildren();const pending=snap.docs.filter(x=>x.data().state==='pending');q74text(host,'طلبات مطابقة الحارات: '+pending.length,'h3');
  for(const doc of pending){const r=doc.data(),member=await sdk.getDocFromServer(sdk.doc(root,'members',doc.id));q74require(who,'owner');if(!host.isConnected)return;
   const card=document.createElement('section');card.className='panel';host.append(card);q74text(card,member.data()?.name||'مندوب','b');q74text(card,'الحارة: '+r.name+' • '+r.count+' أسرة');
-  q74button(card,'اعتماد مطابقة الحارة',async()=>{await q86approve(who,doc.id,r);await q86ownerList(host,who)});
+  q74button(card,'مطابقة دون استبدال الأسر',async()=>{await q86approve(who,doc.id,r);await q86ownerList(host,who)});
+  const refresh=q74button(card,'اعتماد وإرسال كشف الإدارة المحدث',async()=>{await q91approveRefresh(who,doc.id,r);await q86ownerList(host,who)});refresh.classList.add('primary');
  }
  if(snap.size>=100)q74text(host,'قد توجد طلبات أخرى خارج أول 100 نتيجة.');
 }
@@ -229,3 +232,83 @@ render=function(...args){const result=q90previousRender(...args);q90banner();ret
 window.addEventListener('online',()=>void q90poll(true));
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)void q90poll(true)});
 setInterval(()=>void q90poll(),15000);
+
+/* Full refresh: all server-approved batches, one scoped write, encrypted recovery. */
+function q91validApproval(d,g,r){
+ const c=q86candidate(d,g);
+ if(r?.mode!=='refresh'||r.state!=='approved'||r.oldArea!==c.oldArea||r.newArea!==c.newArea||q86name(r.name)!==q86name(c.name)||r.count!==c.count||
+ !x32id(r.nonce)||!x32id(r.approvedBy)||!Array.isArray(r.rows)||r.rows.length!==0||
+ !Array.isArray(r.operations)||r.operations.length<3||r.operations.length>1002||new Set(r.operations).size!==r.operations.length||r.operations.some(x=>!x32id(x))||
+ !Number.isSafeInteger(r.refreshCount)||r.refreshCount<0||r.refreshCount>1000)throw Error('موافقة تحديث الحارة غير صالحة.');
+ return c;
+}
+async function q91buildRefresh(d,g,r,items){
+ const c=q91validApproval(d,g,r);
+ if(r.fingerprint!==await q86fingerprint(d)||!Array.isArray(items)||items.length!==r.operations.length||
+ items.some((x,i)=>x.id!==r.operations[i]||!(/^[a-f0-9]{64}$/).test(x.digest)||x.payload?.protocol!==4||x.payload.area!==c.newArea||x.payload.repairNonce!==r.nonce))throw Error('دفعات التحديث غير كاملة أو غير مطابقة.');
+ const snapshots=items.filter(x=>x.payload.kind==='snapshot'),aid=items.filter(x=>x.payload.kind==='aid-allocation'),work=items.filter(x=>x.payload.kind==='work-allocation');
+ if(!snapshots.length||aid.length!==1||work.length!==1||snapshots.length+2!==items.length)throw Error('لم يكتمل كشف الإدارة.');
+ const p=snapshots[0].payload;
+ if(!Number.isInteger(p.year)||!Array.isArray(p.years)||!p.years.includes(String(p.year))||p.years.some(y=>typeof y!=='string'||!/^20[0-9]{2}$/.test(y))||
+ !Array.isArray(p.areas)||p.areas.length>5000||p.areas.some(a=>!x32id(a?.id)||typeof a.name!=='string'||!a.name.trim()||a.name.length>300)||new Set(p.areas.map(a=>a.id)).size!==p.areas.length||
+ q86name(p.areaName)!==q86name(c.name)||!p.areas.some(a=>a.id===c.newArea&&q86name(a.name)===q86name(c.name)))throw Error('تعريف الحارة المرسل غير مطابق.');
+ const header=JSON.stringify([p.year,p.years,p.areas,p.areaName]);
+ if(snapshots.some(x=>{const v=x.payload;return !Array.isArray(v.records)||v.records.length>1000||JSON.stringify([v.year,v.years,v.areas,v.areaName])!==header}))throw Error('تغيرت بيانات الحارة بين الدفعات.');
+ const rows=snapshots.flatMap(x=>x.payload.records);
+ if(rows.length!==r.refreshCount||new Set(rows.map(x=>x.familyId)).size!==rows.length)throw Error('عدد الأسر أو معرفاتها في كشف الإدارة غير مكتمل.');
+ let next=blank();next.settings=clone(d.settings);if(d.workspace705)next.workspace705=clone(d.workspace705);
+ next.year=p.year;next.areas=clone(p.areas);next.cycles=Object.fromEntries(p.years.map(y=>[y,{year:Number(y),started:today(),tasks:{}}]));
+ for(const row of rows){
+  if(!x32id(row.familyId)||row.bundle?.family?.id!==row.familyId||row.bundle.family.area!==c.newArea||!Number.isSafeInteger(row.revision)||row.revision<1)throw Error('سجل أسرة خارج الكشف المعتمد.');
+  x32checkBundle(row.bundle,next);
+ }
+ const plan=direct64DB.receive(next,c.newArea,rows.map(x=>x.bundle));
+ if(plan.conflicts.length||plan.next.families.length!==r.refreshCount)throw Error('تعارض في كشف الإدارة؛ لم تتغير بياناتك.');
+ next=plan.next;next.seq=Math.max(1000,...next.families.map(f=>f.number));
+ const field={id:'direct64-'+c.newArea,area:c.newArea,base:{},created:now(),exported:false,direct64:true};x32meta(next).field=field;
+ const state=direct64ensure(next);
+ for(const row of rows){state.baseline[row.familyId]={revision:row.revision,hash:await direct64Hash(row.bundle)};field.base[row.familyId]=await x32hash(row.bundle)}
+ next=direct64Aid.receive(next,c.newArea,aid[0].payload.aid);next=direct64Work.receive(next,c.newArea,work[0].payload.work);
+ for(const x of items)direct64ensure(next).received[x.id]=x.digest;
+ const at=r.approvedAt?.toMillis?.();if(!Number.isFinite(at))throw Error('توقيت الموافقة غير صالح.');
+ next.q91refreshCutoff={area:c.newArea,at};
+ if(!access701scope(g,next))throw Error('تعذر تأكيد نطاق الكشف الجديد.');
+ return next;
+}
+async function q91fetchRefresh(prior,a,r){
+ q91validApproval(prior,a.grant,r);
+ const guard=()=>{
+  if(cloud663user?.uid!==a.who||access705entry?.id!==a.id||access701cache.grant?.uid!==a.who||access701cache.grant?.area!==r.newArea||access701state()!=='scope'||!access701fresh||access701policy(access701cache.grant)!=='active'||!navigator.onLine)throw Error('تغيرت صلاحية الاستقبال.');
+ };
+ const items=[];
+ for(const id of r.operations){
+  guard();const meta={operationId:id,direction:'toMember',sender:r.approvedBy,member:a.who,area:r.newArea,recipient:a.who};
+  const prepared=await direct64Transport.fetchPrepared(a.sdk,a.root,meta,guard),payload=await direct64Transport.open(prepared,a.who);
+  items.push({id,digest:prepared.digest,payload});
+ }
+ guard();return q91buildRefresh(prior,a.grant,r,items);
+}
+async function q91approveRefresh(who,uid,r){
+ const {root,sdk}=await q74service(who,'owner');await q86reauth();q74require(who,'owner');
+ const matches=db.areas.filter(a=>q86name(a.name)===q86name(r.name));
+ if(matches.length!==1||matches[0].id!==r.newArea||db.areas.some(a=>a.id===r.oldArea))throw Error('اسم الحارة غير فريد أو الحارة الأصلية ما زالت موجودة؛ راجع التكليف.');
+ const ref=sdk.doc(root,'areaRepairs',uid),m=sdk.doc(root,'members',uid);
+ const [request,member]=await Promise.all([sdk.getDocFromServer(ref),sdk.getDocFromServer(m)]);
+ if(!request.exists()||request.data().state!=='pending'||request.data().nonce!==r.nonce||!member.exists()||member.data().revision!==r.memberRevision||member.data().areaId!==r.newArea||mem665state(member.data())!=='نشط'||!perm676has(member.data(),'exchange'))throw Error('تغير الطلب أو صلاحية المندوب.');
+ if(!confirm('إرسال كشف حارة «'+r.name+'» الحالي كاملًا، دون اشتراط تطابق العدد القديم؟ سيحفظ المندوب نسخة استرداد قبل التحديث.'))return;
+ await mem665load();q74require(who,'owner');
+ if(direct64busy)throw Error('توجد عملية تبادل جارية؛ أعد المحاولة.');
+ direct64busy=true;
+ try{
+  const target=mem665rows.find(x=>x.uid===uid&&x.areaId===r.newArea&&x.revision===r.memberRevision);
+  if(!target)throw Error('لم يتم تأكيد حساب المندوب.');
+  const result=await direct64send(target,false,r.nonce);
+  if(!result||!Array.isArray(result.operations)||result.operations.length<3||result.operations.length>1002)throw Error('لم يكتمل إرسال كشف الإدارة.');
+  await sdk.runTransaction(gov664db,async tx=>{
+   q74require(who,'owner');const current=await tx.get(ref),latest=await tx.get(m);
+   if(!current.exists()||current.data().state!=='pending'||current.data().nonce!==r.nonce||!latest.exists()||latest.data().revision!==r.memberRevision||latest.data().areaId!==r.newArea||mem665state(latest.data())!=='نشط'||!perm676has(latest.data(),'exchange'))throw Error('تغير الطلب أو الصلاحية أثناء الإرسال.');
+   tx.set(ref,{...current.data(),state:'approved',mode:'refresh',rows:[],operations:result.operations,refreshCount:result.refreshCount,approvedBy:who,approvedAt:sdk.serverTimestamp()});
+  });
+  toast('تم إرسال كشف الحارة واعتماد التحديث.');
+ }finally{direct64busy=false}
+}

@@ -207,6 +207,12 @@ async function main(){
    withAid.directExchange64.history=[{status:'sent'}];try{await q86plan(withAid,g,aidApproval)}catch{pending=true}
    if(!badAux||!pending)throw Error('Unsafe ancillary repair was accepted');
    const rejected=async v=>{try{await q86plan(d,g,v);return false}catch{return true}};
+   const fresh={...approval,mode:'refresh',nonce:'refresh-id',approvedBy:'owner',approvedAt:{toMillis:()=>Date.now()},rows:[],operations:['snapshot','aid','work'],refreshCount:1};
+   const packet={protocol:4,area:'new-area',repairNonce:'refresh-id'},bundle=clone(current);bundle.family.id='f2';bundle.family.number=1002;
+   const items=[{id:'snapshot',digest:'a'.repeat(64),payload:{...packet,kind:'snapshot',year:2026,years:['2026'],areaName:'Test area',areas:[{id:'new-area',name:'Test area'}],records:[{familyId:'f2',revision:1,bundle}]}},{id:'aid',digest:'b'.repeat(64),payload:{...packet,kind:'aid-allocation',aid:{campaigns:[],stock:[]}}},{id:'work',digest:'c'.repeat(64),payload:{...packet,kind:'work-allocation',work:[]}}];
+   const refreshed=await q91buildRefresh(d,g,fresh,items);
+   if(refreshed.families.length!==1||refreshed.families[0].id!=='f2'||JSON.stringify(d)!==before||!refreshed.q91refreshCutoff||!refreshed.directExchange64.received.snapshot)throw Error('Authoritative refresh failed');
+   let incomplete=false;try{await q91buildRefresh(d,g,{...fresh,refreshCount:2},items)}catch{incomplete=true}if(!incomplete)throw Error('Incomplete snapshot accepted');
    const mismatch=await rejected({...approval,name:'Different'}),badHash=await rejected({...approval,rows:[{...approval.rows[0],oldHash:'B'.repeat(43)+'='}]});
    return [next.exchange32.field.area,next.families[0].name,next.directExchange64.baseline.f1.revision,JSON.stringify(d)===before,mismatch,badHash,q86name('  Test   area ')===q86name('test area')];
   }),['new-area','Edited locally',2,true,true,true,true]);

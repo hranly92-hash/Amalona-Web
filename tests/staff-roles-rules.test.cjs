@@ -55,7 +55,13 @@ async function main(){
   await assertFails(setDoc(repair(owner),{...approved,auxHash:'invalid'}));
   await assertSucceeds(setDoc(repair(owner),{...approved,auxHash:'B'.repeat(43)+'='}));
   assert.equal((await getDoc(repair(field))).data().state,'approved');
-  console.log('AREA REPAIR OWNER APPROVAL, SCOPE AND SELF-APPROVAL DENIAL PASSED');
+  await assertSucceeds(setDoc(repair(field),{...pending,count:2,nonce:'refresh-test'}));
+  const pendingRefresh=(await getDoc(repair(owner))).data(),refresh={...pendingRefresh,state:'approved',mode:'refresh',rows:[],operations:['snapshot','aid','work'],refreshCount:1,approvedBy:'owner',approvedAt:serverTimestamp()};
+  await assertFails(setDoc(repair(field),refresh));
+  await assertFails(setDoc(repair(owner),{...refresh,operations:['incomplete']}));
+  await assertSucceeds(setDoc(repair(owner),refresh));
+  assert.equal((await getDoc(repair(field))).data().refreshCount,1);
+  console.log('AREA REPAIR OWNER APPROVAL, FULL REFRESH, SCOPE AND SELF-APPROVAL DENIAL PASSED');
   const fin=db=>doc(root(db),'staffFinance','current');
   await assertSucceeds(setDoc(fin(owner),{body:'Synthetic aggregate only',updatedAt:serverTimestamp(),updatedBy:'owner'}));
   await assertSucceeds(getDoc(fin(a1)));await assertSucceeds(getDoc(fin(mixed)));
