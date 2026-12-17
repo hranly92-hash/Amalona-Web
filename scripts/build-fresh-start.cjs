@@ -145,6 +145,10 @@ if(process.env.STAFF_ROLES_CANDIDATE==='1'){
  const navSettings='<button type="button" data-page="settings" aria-label="الإعدادات"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m9 3-.8 2.5-2.4 1L3.3 6l-1 3 2.1 1.7v2.6L2.3 15l1 3 2.5-.5 2.4 1L9 21h6l.8-2.5 2.4-1 2.5.5 1-3-2.1-1.7v-2.6L21.7 9l-1-3-2.5.5-2.4-1L15 3z"/></svg><span>الإعدادات</span></button>';
  swap(navEnd,'<span>التقارير</span></button>'+navSettings+'</div><script src=');
  html=html.replace('</head>','<style>#f31nav:not([hidden]){grid-template-columns:none!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}#f31nav button[hidden]{display:none!important}</style></head>');
+ // Scope the browser Firebase auth session to the workspace. Keep the legacy name
+ // for the original database; newly isolated accounts verify Google once per device.
+ const authName="const name='amalona-fresh-cloud-v1';";
+ if(html.includes(authName))swap(authName,"const name=access705storageKey('amalona-fresh-cloud-v1');");
  // Preserve the verified owner during transient reads, never convert a network error into a stop.
  swap("async function gov664refresh(){","let q78govCheck={uid:'',status:'unknown'};\nasync function gov664refresh(){");
  swap("const uid=cloud663user.uid;gov664busy=true;gov664record=null;gov664message=","const uid=cloud663user.uid,prior=gov664record?.ownerUid===uid?gov664record:null;gov664busy=true;q78govCheck={uid,status:'checking'};gov664message=");
