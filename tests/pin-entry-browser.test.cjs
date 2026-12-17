@@ -61,6 +61,50 @@ async function main(){
   console.log('ACCOUNT IDLE LOCK CHOICES AND REOPEN PIN PASSED');
  }
  assert.ok(await fp.locator('#pin65account').isEnabled());
+
+ // Shared phone: from the locked first profile, open a separate enrollment.
+ if(process.env.STAFF_ROLES_CANDIDATE==='1'){
+  await fp.evaluate(()=>{access701unlocked='';access701screen(true)});
+  await fp.waitForFunction(()=>access701state()==='pin');
+  const original=await fp.evaluate(()=>access705entry.id);
+  await fp.locator('[data-q89-users] summary').click();
+  assert.equal(await fp.locator('[data-q89-workspace]:disabled').count(),1);
+  fp.once('dialog',d=>d.accept());
+  await fp.locator('[data-q89-add]').click();
+  await fp.waitForFunction(id=>access705entry?.id!==id&&access705entry?.kind==='enrollment'&&document.querySelector('#access701gate input[name=repeat]'),original);
+  assert.equal(await fp.evaluate(()=>db.families.length),0);
+  assert.equal(await fp.evaluate(()=>!!access701cache.pin),false);
+  assert.equal(await fp.evaluate(()=>q89shared()),true);
+  assert.equal(await fp.evaluate(()=>access701bioAvailable()),false);
+  await fp.locator('[name=pin]').fill('731829');
+  await fp.locator('[name=repeat]').fill('731829');
+  await fp.locator('#access701gate button[type=submit]').click();
+  await fp.waitForFunction(()=>pin65stageOpen);
+  // Simulate the verified Google result and server grant without live personal data.
+  await fp.evaluate(()=>{
+   const uid='shared-device-delegate',email='second@example.test',t=Date.now();
+   cloud663user={uid,email,emailVerified:true};access705entry=access705dir.claim(access705entry.id,uid,email);
+   hub668refresh=async()=>{};access701lastCheck=t;
+   access701record(uid,{role:'delegate',areaId:'second-area',active:true,operationMode:'active',startsAt:{toMillis:()=>t-1000},endsAt:{toMillis:()=>t+86400000}});
+   access701screen(true);
+  });
+  await fp.waitForFunction(()=>access701state()==='pin');
+  await fp.locator('[name=pin]').fill('482716');
+  await fp.locator('#access701gate button[type=submit]').click();
+  await fp.waitForFunction(()=>document.querySelector('#access701message')?.textContent.includes('غير صحيح'));
+  await fp.locator('[name=pin]').fill('731829');
+  await fp.locator('#access701gate button[type=submit]').click();
+  await fp.waitForFunction(()=>access701state()==='onboard');
+  assert.equal(await fp.evaluate(()=>access701cache.bound),'shared-device-delegate');
+  assert.equal(await fp.evaluate(()=>db.families.length),0);
+  await fp.locator('[data-q89-users] summary').click();
+  await fp.locator('[data-q89-workspace="'+original+'"]').click();
+  await fp.waitForFunction(id=>access705entry?.id===id&&access701state()==='pin',original);
+  await fp.locator('[name=pin]').fill('482716');
+  await fp.locator('#access701gate button[type=submit]').click();
+  await fp.waitForFunction(()=>access701state()==='active');
+  assert.equal(await fp.evaluate(()=>db.settings.name),'Synthetic fresh local');
+ }
  assert.deepEqual(freshErrors,[]);
  await freshCtx.close();
  const faultCtx=await browser.newContext({serviceWorkers:'block'}),faultPage=await faultCtx.newPage();
