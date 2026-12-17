@@ -144,7 +144,7 @@ async function q86approve(who,uid,r){
  await sdk.runTransaction(gov664db,async tx=>{q74require(who,'owner');const current=await tx.get(ref),member=await tx.get(m);if(!current.exists()||current.data().state!=='pending'||current.data().nonce!==r.nonce||!member.exists()||member.data().revision!==r.memberRevision||member.data().areaId!==r.newArea||mem665state(member.data())!=='نشط'||db!==d||JSON.stringify(db)!==stamp)throw Error('تغير الطلب أو بيانات الإدارة؛ أعد تحميل الطلب.');tx.set(ref,{...current.data(),state:'approved',rows:proof,auxHash,approvedBy:who,approvedAt:sdk.serverTimestamp()})});
 }
 async function q86ownerList(host,who){
- const {root,sdk}=await q74service(who,'owner'),snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'areaRepairs'),sdk.limit(100)));q74require(who,'owner');if(!host.isConnected)return;
+ const {root,sdk}=await q74service(who,'owner'),snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'areaRepairs'),sdk.where('state','==','pending'),sdk.limit(100)));q74require(who,'owner');if(!host.isConnected)return;
  host.replaceChildren();const pending=snap.docs.filter(x=>x.data().state==='pending');q74text(host,'طلبات مطابقة الحارات: '+pending.length,'h3');
  for(const doc of pending){const r=doc.data(),member=await sdk.getDocFromServer(sdk.doc(root,'members',doc.id));q74require(who,'owner');if(!host.isConnected)return;
   const card=document.createElement('section');card.className='panel';host.append(card);q74text(card,member.data()?.name||'مندوب','b');q74text(card,'الحارة: '+r.name+' • '+r.count+' أسرة');
@@ -156,3 +156,76 @@ const q86previousPortal=q74panel;
 q74panel=function(host){q86previousPortal(host);const a=q74auth(),root=host.querySelector('[data-q74]');if(a?.owner&&root){const diagnostic=root.querySelector('[data-q85area]');if(diagnostic)diagnostic.closest('details')?.remove();const list=document.createElement('div');q74button(root,'طلبات إصلاح ارتباط الحارات',()=>q86ownerList(list,a.who));root.append(list)}};
 const q86previousMount=access707mount;
 access707mount=function(){q86previousMount();const host=document.getElementById('access707settings');if(host&&access701state()==='active'&&db.q86RecoveryBackup&&!host.querySelector('#q86backup')){const b=q74button(host,'حفظ نسخة ما قبل إصلاح الارتباط',()=>download('amalona-before-area-repair.amalonabackup',db.q86RecoveryBackup,'application/octet-stream'));b.id='q86backup'}};
+
+/* V6.5.90: simpler recovery UX. Read-only status tracking never grants access.
+ * Approval, PIN verification, record proof and encrypted backup stay mandatory. */
+function q90repairStatus(r,c,fingerprint,at=Date.now()){
+ if(!r||r.oldArea!==c.oldArea||r.newArea!==c.newArea||q86name(r.name)!==q86name(c.name)||r.count!==c.count||r.fingerprint!==fingerprint)return 'none';
+ if(r.state==='pending')return 'pending';
+ const approved=r.approvedAt?.toMillis?.();
+ return r.state==='approved'&&Number.isFinite(approved)&&approved<=at&&at-approved<86400000?'approved':'none'
+}
+let q90lastKey='',q90last=0,q90busy=false,q90count=0,q90ownerUid='';
+function q90memberKey(){
+ const who=cloud663user?.uid,g=access701cache.grant,e=access705entry;
+ return !q72fault&&who&&e?.kind==='institutional'&&e.uid===who&&access701cache.bound===who&&g?.uid===who&&access701fresh&&access701policy(g)==='active'&&access701state()==='scope'&&q84scopeReason(g,db)==='different-area'?who+':'+e.id+':'+g.area:''
+}
+function q90ownerKey(){const a=q74auth();return a?.owner?a.who+':'+access705entry?.id:''}
+function q90banner(){
+ const owner=q90ownerKey(),main=document.querySelector('main'),old=document.getElementById('q90repairBanner');
+ if(!owner||owner!==q90ownerUid||!q90count||!main){old?.remove();return}
+ if(old?.isConnected){old.querySelector('button').textContent='طلبات إصلاح الارتباط ('+q90count+(q90count===100?'+':'')+')';return}
+ const box=document.createElement('section');box.id='q90repairBanner';box.className='panel';box.style.cssText='margin-bottom:10px;border-inline-start:4px solid #a91d63';
+ q74text(box,'يوجد طلب من المندوبين يحتاج مراجعتك.','b');
+ const button=q74button(box,'طلبات إصلاح الارتباط ('+q90count+(q90count===100?'+':'')+')',()=>q90openOwner(owner));
+ button.classList.add('primary');main.prepend(box)
+}
+async function q90openOwner(key){
+ if(q90ownerKey()!==key)throw Error('تحقق من صلاحية المدير.');
+ if(document.getElementById('q90repairDialog'))return;
+ const who=cloud663user.uid,dialog=document.createElement('dialog');dialog.id='q90repairDialog';dialog.style.cssText='padding:16px;max-width:min(92vw,550px)';
+ dialog.dataset.owner=key;dialog.addEventListener('close',()=>dialog.remove());
+ q74button(dialog,'إغلاق',()=>dialog.close());const list=document.createElement('div');list.dataset.q74='1';const status=q74text(list,'');status.dataset.q74status='1';
+ const rows=document.createElement('div');list.append(rows);dialog.append(list);document.body.append(dialog);dialog.showModal();
+ try{await q86ownerList(rows,who)}catch(e){status.textContent=String(e.message||e)}
+}
+async function q90poll(force=false){
+ if(document.hidden||!navigator.onLine||q90busy||q86busy||access705switching)return;
+ const member=q90memberKey(),owner=q90ownerKey(),key=member?'m:'+member:owner?'o:'+owner:'';
+ if(!key){q90lastKey='';q90count=0;q90ownerUid='';q90banner();return}
+ if(!force&&key===q90lastKey&&Date.now()-q90last<(member?15000:60000))return;
+ q90lastKey=key;q90last=Date.now();q90busy=true;
+ try{
+  const who=cloud663user.uid,root=await gov664connect(),sdk=gov664sdk;
+  if(member){
+   if(q90memberKey()!==member)return;
+   const c=q86candidate(db,access701cache.grant),fingerprint=await q86fingerprint(db);
+   const snap=await sdk.getDocFromServer(sdk.doc(root,'areaRepairs',who));
+   if(q90memberKey()!==member||q86busy)return;
+   const host=document.querySelector('#access701gate #access701controls');if(!host)return;
+   let line=host.querySelector('#q90repairStatus');if(!line){line=document.createElement('p');line.id='q90repairStatus';line.setAttribute('role','status');line.className='sub';host.prepend(line)}
+   const status=q90repairStatus(snap.exists()?snap.data():null,c,fingerprint);
+   const request=host.querySelector('#q86request');
+   if(request){request.textContent=status==='none'?'تحقق من بريدي وأرسل طلب المطابقة':'متابعة طلب المطابقة';request.hidden=status==='approved'}
+   line.textContent=status==='pending'?'تم إرسال الطلب إلى المدير. ستظهر الموافقة هنا تلقائيًا.':status==='approved'?'تمت موافقة المدير. أكمل التحقق بالرمز لحفظ بياناتك وفتح الحساب.':'بياناتك محفوظة. أرسل طلب المطابقة مرة واحدة.';
+   if(status==='approved')q86applyForm();else host.querySelector('#q86apply')?.remove();
+  }else if(owner&&q90ownerKey()===owner){
+   const snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'areaRepairs'),sdk.where('state','==','pending'),sdk.limit(100)));
+   if(q90ownerKey()!==owner)return;
+   q90ownerUid=owner;q90count=snap.docs.filter(d=>d.data().state==='pending').length;q90banner()
+  }
+ }catch(e){/* Existing manual recovery remains available; never unlock on network failure. */}
+ finally{q90busy=false}
+}
+const q90previousScreen=access701screen;
+access701screen=function(force=false){
+ const result=q90previousScreen(force),key=q90ownerKey(),dialog=document.getElementById('q90repairDialog');
+ if(dialog&&dialog.dataset.owner!==key)dialog.close();
+ q90banner();if(!q86busy)void q90poll();
+ return result
+};
+const q90previousRender=render;
+render=function(...args){const result=q90previousRender(...args);q90banner();return result};
+window.addEventListener('online',()=>void q90poll(true));
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)void q90poll(true)});
+setInterval(()=>void q90poll(),15000);
