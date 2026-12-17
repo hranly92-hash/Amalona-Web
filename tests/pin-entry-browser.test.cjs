@@ -185,6 +185,12 @@ async function main(){
   });
   assert.deepEqual(result,{transient:true,revoked:true});
   assert.equal(await op.evaluate(()=>q86areaName('  حَارة   الوحدة ')===q86areaName('حارة الوحدة')),true);
+  assert.deepEqual(await op.evaluate(()=>{
+   const c={oldArea:'old',newArea:'new',name:'حارة الوحدة',count:3},fingerprint='synthetic-proof',t=Date.now();
+   const r={...c,fingerprint,state:'pending'};
+   const approved={...r,state:'approved',approvedAt:{toMillis:()=>t-1000}};
+   return [q90repairStatus(r,c,fingerprint,t),q90repairStatus(approved,c,fingerprint,t),q90repairStatus({...approved,approvedAt:{toMillis:()=>t-86400000}},c,fingerprint,t),q90repairStatus(approved,c,'different-proof',t),q90repairStatus({...approved,newArea:'wrong'},c,fingerprint,t)]
+  }),['pending','approved','none','none','none']);
   assert.deepEqual(await op.evaluate(async()=>{
    const d=blank(),g={role:'delegate',area:'new-area'};
    d.areas=[{id:'old-area',name:'Test area'}];d.exchange32={field:{id:'direct64-old-area',area:'old-area',direct64:true,base:{}},dispatches:[],receipts:[]};
