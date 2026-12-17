@@ -73,3 +73,60 @@ access701screen=function(force=false){
  }
  return result;
 };
+
+/* V6.5.89 candidate: shared-device entry; existing workspaces remain isolated.
+ * An account label is only a selector, never a credential or permission grant. */
+function q89entries(){try{return access705dir?.read()?.entries||[]}catch(e){return []}}
+function q89shared(){return q89entries().filter(e=>e.kind!=='unclaimed').length>1}
+const q89oldBioAvailable=access701bioAvailable;
+access701bioAvailable=function(){return !q89shared()&&q89oldBioAvailable()};
+const q89oldBioLogin=access701bioLogin;
+access701bioLogin=async function(){if(q89shared())throw Error('الجهاز مشترك؛ أدخل الرمز الخاص بحسابك.');return q89oldBioLogin()};
+const q89oldAutoBio=access703autoBio;
+access703autoBio=function(){if(!q89shared())return q89oldAutoBio()};
+async function q89addUser(){
+ if(!access705dir||!access705entry||access705fault||access705switching||!navigator.onLine)throw Error('يلزم الاتصال بالإنترنت وإكمال التحقق أولًا.');
+ if(access701busy||hub668busy||session694busy||cloud663busy||backup675busy||parcel672busy||cloud673busy||document.querySelector('#dlg')?.open)throw Error('أنهِ العملية المفتوحة قبل تبديل الحساب.');
+ if(access705entry.kind==='enrollment'){access701screen(true);return}
+ const pending=q89entries().find(e=>e.kind==='enrollment');
+ if(pending){await access705switch(pending.id);return}
+ if(!confirm('إضافة حساب موظف على هذا الجهاز؟ تبقى بيانات الحساب الحالي محفوظة. اختر رمزًا خاصًا بالحساب الآخر، ثم تحقق من بريده المعتمد.'))return;
+ const e=access705dir.add('enrollment');
+ // Use the same device-bound storage mechanism as the established PIN-first flow,
+ // but NEVER copy the previous user's PIN hash, grant, or database.
+ if(window.AmalonaWeb)localStorage.setItem('amalona.fresh.entry6565.device.'+e.id,'1');
+ await access705switch(e.id)
+}
+function q89accountLabel(e){return e.email||(e.kind==='local'?'حساب محلي • '+e.id.slice(-6):e.kind==='enrollment'?'حساب بانتظار الربط':e.label)}
+function q89mount(host){
+ if(!host||!access705entry||!access705dir||access705switching||host.querySelector('[data-q89-users]'))return;
+ const block=document.createElement('section');block.dataset.q89Users='1';block.style.cssText='display:grid;gap:8px;width:100%;margin-top:8px';
+ const current=document.createElement('p');current.textContent='الحساب الحالي: '+q89accountLabel(access705entry);current.className='sub';current.style.cssText='overflow-wrap:anywhere;margin:0;text-align:center';block.append(current);
+ const details=document.createElement('details');details.className='panel';const summary=document.createElement('summary');summary.textContent='تبديل المستخدم';details.append(summary);
+ const button=(parent,label,fn)=>{const b=document.createElement('button');b.type='button';b.textContent=label;b.style.cssText='width:100%;margin-top:6px;min-height:42px;overflow-wrap:anywhere';b.onclick=()=>access701handle(fn);parent.append(b);return b};
+ for(const entry of q89entries().filter(e=>e.kind!=='unclaimed'||e.id===access705entry.id)){
+  const b=button(details,(entry.id===access705entry.id?'✓ ':'')+q89accountLabel(entry),()=>access705switch(entry.id));b.disabled=entry.id===access705entry.id;b.dataset.q89Workspace=entry.id
+ }
+ block.append(details);
+ if(access705entry.kind!=='enrollment')button(block,'دخول بحساب آخر',q89addUser).dataset.q89Add='1';
+ if(q89shared()){const note=document.createElement('p');note.className='sub';note.textContent='جهاز مشترك: يلزم الرمز الخاص بكل مستخدم.';block.append(note)}
+ host.append(block)
+}
+const q89oldScreen=access701screen;
+access701screen=function(force=false){
+ const result=q89oldScreen(force),gate=document.getElementById('access701gate');
+ if(!gate||gate.hidden||!access701ready||access705fault||access705switching||q72fault)return result;
+ const host=gate.querySelector('.a702card')||gate.querySelector('#access701controls');
+ if(q89shared())for(const b of gate.querySelectorAll('.a703finger'))b.remove();
+ q89mount(host);
+ return result
+};
+const q89oldMount=access707mount;
+access707mount=function(){
+ q89oldMount();
+ const host=document.getElementById('access707settings');
+ if(!host||!['active','staff-active'].includes(access701state()))return;
+ // Do not inherit the unlocked account's PIN when adding another person.
+ const old=host.querySelector('#pin65account');if(old){old.textContent='دخول بحساب آخر';old.onclick=()=>access701handle(q89addUser)}
+ q89mount(host)
+};
