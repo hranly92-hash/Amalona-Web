@@ -149,6 +149,13 @@ async function main(){
    d.directExchange64={baseline:{f1:{revision:1,hash:oldHash}},history:[],outbox:[]};d.families[0].name='Edited locally';
    const approval={state:'approved',oldArea:'old-area',newArea:'new-area',name:'Test area',count:1,fingerprint:await q86fingerprint(d),rows:[{id:'f1',revision:2,oldHash,hash:await direct64Hash(current),legacyHash:await x32hash(current)}]};
    const before=JSON.stringify(d),next=await q86plan(d,g,approval);
+   const withAid=clone(d);withAid.stock=[{id:'s1',name:'Test',qty:2}];withAid.campaigns=[{id:'c1',stock:'s1',area:'old-area',qty:2,aid33:{quotas:{'old-area':2},plans:{},type:''},deliveries:[]}];
+   withAid.work36=[{id:'t1',area:'old-area',staff:'',title:'Test',state:'جديدة',priority:'عادية',due:'',note:'',progress:'',events:[]}];
+   const aux=q88aux(withAid,'old-area','new-area'),aidApproval={...approval,auxHash:await q88auxHash(aux)},aidBefore=JSON.stringify(withAid),aidNext=await q86plan(withAid,g,aidApproval);
+   if(JSON.stringify(withAid)!==aidBefore||aidNext.campaigns[0].aid33.quotas['new-area']!==2||aidNext.work36[0].area!=='new-area'||aidNext.stock[0].qty!==2)throw Error('Ancillary repair failed');
+   let badAux=false,pending=false;try{await q86plan(withAid,g,{...aidApproval,auxHash:'B'.repeat(43)+'='})}catch{badAux=true}
+   withAid.directExchange64.history=[{status:'sent'}];try{await q86plan(withAid,g,aidApproval)}catch{pending=true}
+   if(!badAux||!pending)throw Error('Unsafe ancillary repair was accepted');
    const rejected=async v=>{try{await q86plan(d,g,v);return false}catch{return true}};
    const mismatch=await rejected({...approval,name:'Different'}),badHash=await rejected({...approval,rows:[{...approval.rows[0],oldHash:'B'.repeat(43)+'='}]});
    return [next.exchange32.field.area,next.families[0].name,next.directExchange64.baseline.f1.revision,JSON.stringify(d)===before,mismatch,badHash,q86name('  Test   area ')===q86name('test area')];

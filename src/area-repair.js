@@ -1,4 +1,4 @@
-/* V6.5.87 — names for people; identifiers and verified hashes for the system.
+/* V6.5.88 — names for people; identifiers and verified hashes for the system.
  * Only a same-name, same-record-set repair can be applied here. Complex transfers
  * remain blocked; original data is never overwritten by a fresh snapshot. */
 const q86name=s=>q86areaName(s).toLocaleLowerCase('ar');
@@ -8,11 +8,33 @@ function q86map(value,from,to){
  if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,['area','areaId','sourceArea','targetArea','fromArea','toArea'].includes(k)&&v===from?to:q86map(v,from,to)]));
  return value;
 }
+// Only verified allocations and tasks may be relinked. Never rewrite an encrypted outbox.
+function q88aux(d,from,to){
+ const aid={campaigns:clone(d.campaigns),stock:clone(d.stock)},work=clone(a36tasks(d));
+ if(!a33validateScope(aid,from)||work.some(t=>!a36validate(t,from))||new Set(work.map(t=>t.id)).size!==work.length)throw Error('توجد حصص أو تكليفات غير مؤكدة أو خارج نطاق الحارة.');
+ const mapped=q86map(aid,from,to);
+ for(const c of mapped.campaigns){
+  for(const key of ['quotas','plans']){
+   const obj=c.aid33[key]||{};
+   if(from!==to&&Object.hasOwn(obj,from)){obj[to]=obj[from];delete obj[from]}
+  }
+ }
+ if(!a33validateScope(mapped,to))throw Error('تعذر التحقق من حصص الحارة بعد المطابقة.');
+ return {...mapped,work:q86map(work,from,to)};
+}
+function q88auxHash(aux){
+ const sort=rows=>rows.slice().sort((a,b)=>String(a.id).localeCompare(String(b.id)));
+ return direct64Hash({campaigns:sort(aux.campaigns).map(c=>({...c,deliveries:sort(c.deliveries)})),stock:sort(aux.stock),work:sort(aux.work)});
+}
 function q86candidate(d,g){
  const old=d.exchange32?.field?.area,next=g?.area,field=d.exchange32?.field,local=d.areas.find(a=>a.id===old);
  if(!g||!['delegate','researcher'].includes(g.role)||!x32id(old)||!x32id(next)||old===next||!field?.direct64||!local||!q86name(local.name)||local.name.length>120)throw Error('لا تتوفر مطابقة آمنة لهذه المساحة.');
  if(d.families.length>1000||d.families.some(f=>!x32id(f.id)||f.area!==old)||new Set(d.families.map(f=>f.id)).size!==d.families.length)throw Error('توجد أسر منقولة أو سجلات تتطلب مراجعة الإدارة.');
- if(d.campaigns.length||d.stock.length||a36tasks(d).length||d.access701drafts?.length||d.exchange32?.dispatches?.length||d.cloud673outbox?.length||d.directExchange64?.outbox?.length||d.directExchange64?.history?.some(h=>h.status!=='confirmed'))throw Error('توجد مساعدات أو تكليفات أو عمليات محلية تحتاج معالجة خاصة؛ لم تتغير البيانات.');
+ if(d.access701drafts?.length)throw Error('توجد مسودات أسر محلية غير مدمجة؛ لم تتغير البيانات.');
+ if(d.exchange32?.dispatches?.length||d.cloud673outbox?.length||d.directExchange64?.outbox?.length)throw Error('توجد حزم إرسال محفوظة لم تُرسل بعد؛ يلزم مراجعة الإدارة. لم تتغير البيانات.');
+ if(d.directExchange64?.history?.some(h=>h.status!=='confirmed'))throw Error('توجد عمليات مرسلة بانتظار تأكيد الدمج؛ يلزم مراجعة الإدارة. لم تتغير البيانات.');
+ if(a33deltas(d).length)throw Error('توجد عمليات صرف أو مرتجعات محلية لم تُطابق مع الإدارة؛ لم تتغير البيانات.');
+ q88aux(d,old,next);
  if(d.areas.filter(a=>a.id===old).length!==1||d.areas.filter(a=>a.id===next).length>1)throw Error('تكرار في تعريف الحارة؛ يلزم مراجعة الإدارة.');
  const target=d.areas.find(a=>a.id===next);
  if(target&&q86name(target.name)!==q86name(local.name))throw Error('اسم الحارة الجديدة لا يطابق الحارة السابقة.');
@@ -30,7 +52,12 @@ async function q86plan(d,g,approval){
   if(actual===r.oldHash&&await direct64Hash(q86map(b,c.oldArea,c.newArea))!==r.hash)throw Error('تعذر التحقق من تطابق السجل بعد الربط.');
   baselines[f.id]={revision:r.revision,hash:r.hash};legacy[f.id]=r.legacyHash;
  }
+ const aux=q88aux(d,c.oldArea,c.newArea);
+ if(aux.campaigns.length||aux.stock.length||aux.work.length){
+  if(!q86hash(approval.auxHash)||await q88auxHash(aux)!==approval.auxHash)throw Error('المساعدات أو التكليفات لا تطابق سجل الإدارة؛ لم تُستبدل البيانات.');
+ }
  const next=clone(d);
+ next.campaigns=aux.campaigns;next.stock=aux.stock;if(Object.hasOwn(d,'work36')||aux.work.length)next.work36=aux.work;
  for(const k of ['families','requests','cycles','staff','logs'])next[k]=q86map(next[k],c.oldArea,c.newArea);
  next.areas=next.areas.filter(a=>a.id!==c.oldArea);if(!next.areas.some(a=>a.id===c.newArea))next.areas.push({...clone(d.areas.find(a=>a.id===c.oldArea)),id:c.newArea});
  const field=next.exchange32.field;field.area=c.newArea;field.id='direct64-'+c.newArea;field.base=legacy;
@@ -110,10 +137,11 @@ async function q86approve(who,uid,r){
  if(matches.length!==1||matches[0].id!==r.newArea||d.areas.some(a=>a.id===r.oldArea))throw Error('اسم الحارة غير فريد أو الحارة الأصلية موجودة؛ راجع التكليف دون دمج.');
  const rows=await direct64revisions(clone(d),r.newArea);
  if(rows.length!==r.count||await direct64Hash(rows.map(x=>x.familyId).sort())!==r.fingerprint)throw Error('الأسر الموجودة لدى الإدارة لا تطابق مجموعة أسر المندوب. يلزم مراجعة خاصة.');
+ const auxHash=await q88auxHash({...a33scope(d,r.newArea),work:a36scope(d,r.newArea)});
  const proof=[];for(const row of rows){const old=q86map(row.bundle,r.newArea,r.oldArea);proof.push({id:row.familyId,revision:row.revision,hash:await direct64Hash(row.bundle),oldHash:await direct64Hash(old),legacyHash:await x32hash(row.bundle)})}
  if(!confirm('اعتماد إصلاح ارتباط حارة «'+r.name+'»؟ تطابق اسم الحارة ومعرفات '+rows.length+' أسرة. لن يتغير تكليف المندوب.'))return;
  const ref=sdk.doc(root,'areaRepairs',uid),m=sdk.doc(root,'members',uid);
- await sdk.runTransaction(gov664db,async tx=>{q74require(who,'owner');const current=await tx.get(ref),member=await tx.get(m);if(!current.exists()||current.data().state!=='pending'||current.data().nonce!==r.nonce||!member.exists()||member.data().revision!==r.memberRevision||member.data().areaId!==r.newArea||mem665state(member.data())!=='نشط'||db!==d||JSON.stringify(db)!==stamp)throw Error('تغير الطلب أو بيانات الإدارة؛ أعد تحميل الطلب.');tx.set(ref,{...current.data(),state:'approved',rows:proof,approvedBy:who,approvedAt:sdk.serverTimestamp()})});
+ await sdk.runTransaction(gov664db,async tx=>{q74require(who,'owner');const current=await tx.get(ref),member=await tx.get(m);if(!current.exists()||current.data().state!=='pending'||current.data().nonce!==r.nonce||!member.exists()||member.data().revision!==r.memberRevision||member.data().areaId!==r.newArea||mem665state(member.data())!=='نشط'||db!==d||JSON.stringify(db)!==stamp)throw Error('تغير الطلب أو بيانات الإدارة؛ أعد تحميل الطلب.');tx.set(ref,{...current.data(),state:'approved',rows:proof,auxHash,approvedBy:who,approvedAt:sdk.serverTimestamp()})});
 }
 async function q86ownerList(host,who){
  const {root,sdk}=await q74service(who,'owner'),snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'areaRepairs'),sdk.limit(100)));q74require(who,'owner');if(!host.isConnected)return;

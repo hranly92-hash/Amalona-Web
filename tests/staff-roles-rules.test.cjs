@@ -52,7 +52,8 @@ async function main(){
   await assertFails(setDoc(repair(field),approved));
   await assertFails(setDoc(repair(a1),{...approved,approvedBy:'a1'}));
   await assertFails(setDoc(repair(owner),{...approved,name:'Other area'}));
-  await assertSucceeds(setDoc(repair(owner),approved));
+  await assertFails(setDoc(repair(owner),{...approved,auxHash:'invalid'}));
+  await assertSucceeds(setDoc(repair(owner),{...approved,auxHash:'B'.repeat(43)+'='}));
   assert.equal((await getDoc(repair(field))).data().state,'approved');
   console.log('AREA REPAIR OWNER APPROVAL, SCOPE AND SELF-APPROVAL DENIAL PASSED');
   const fin=db=>doc(root(db),'staffFinance','current');
