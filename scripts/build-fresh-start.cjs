@@ -120,7 +120,8 @@ if(process.env.STAFF_ROLES_CANDIDATE==='1'){
   if(html.split(from).length!==2)throw Error('Staff role integration marker missing or ambiguous: '+from.slice(0,100));
   html=html.replace(from,()=>to)
  };
- swap("...areas.map(a=>[a.id,a.name])],old?.areaId||'')","...areas.map(a=>[a.id,a.name+' — '+a.id])],old?.areaId||'')");
+ swap("db.areas.some(x=>x.name===name&&x.id!==a?.id)","db.areas.some(x=>q86name(x.name)===q86name(name)&&x.id!==a?.id)");
+ swap("name:'الحارة المسجلة — '+old.areaId","name:'الحارة السابقة (تحتاج مطابقة)'");
  swap("mem665save(uid,old,{name,role,areaId,","mem665save(uid,old,{name,role,roles:q74selected(v),areaId,");
  swap("tx.set(member,{name:v.name,role:v.role,areaId:","tx.set(member,{name:v.name,role:v.role,roles:v.roles||[v.role],areaId:");
  swap("h.textContent=d.name+' — '+(mem665roles[d.role]||d.role);","h.textContent=d.name+' — '+q74roles(d).map(r=>mem665roles[r]).join('، ');");
@@ -136,6 +137,9 @@ if(process.env.STAFF_ROLES_CANDIDATE==='1'){
  const settings83=fs.readFileSync('src/settings-layout.js','utf8');
  new (require('node:vm').Script)(settings83);
  html=html.replace(marker,()=>settings83+'\n'+marker);
+ const repair86=fs.readFileSync('src/area-repair.js','utf8');
+ new (require('node:vm').Script)(repair86);
+ html=html.replace(marker,()=>repair86+'\n'+marker);
  // Append settings to the existing navigation before role-based filtering runs.
  const navEnd='<span>التقارير</span></button></div><script src=';
  const navSettings='<button type="button" data-page="settings" aria-label="الإعدادات"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="m9 3-.8 2.5-2.4 1L3.3 6l-1 3 2.1 1.7v2.6L2.3 15l1 3 2.5-.5 2.4 1L9 21h6l.8-2.5 2.4-1 2.5.5 1-3-2.1-1.7v-2.6L21.7 9l-1-3-2.5.5-2.4-1L15 3z"/></svg><span>الإعدادات</span></button>';
@@ -156,14 +160,14 @@ if(process.env.STAFF_ROLES_CANDIDATE==='1'){
  swap("if(Date.now()-access701lastUse>=300000&&access701unlocked)","if(q79idleExpired())");
  swap("for(const type of ['pointerdown','keydown','touchstart'])document.addEventListener(type,()=>{access701lastUse=Date.now()},{passive:true,capture:true});","for(const type of ['pointerdown','pointermove','keydown','touchstart','touchmove','wheel','input'])document.addEventListener(type,e=>{if(e.isTrusted)access701lastUse=Date.now()},{passive:true,capture:true});");
  html=html.replaceAll('https://www.gstatic.com/firebasejs/13.4.0/','https://www.gstatic.com/firebasejs/13.5.1/');
- html=html.replaceAll('6.5.73','6.5.85').replaceAll('6.5.74','6.5.85');
+ html=html.replaceAll('6.5.73','6.5.86').replaceAll('6.5.74','6.5.86');
 }
 
 fs.writeFileSync(path,html);
 for(const [file,changes] of [
  ['workspace-registry.js',[['amalona.workspaces.directory.v1','amalona.fresh.workspaces.directory.v1']]],
  ['browser.js',[['amalona-universal-journal-v1','amalona-fresh-journal-v1'],['amalona-universal-v1','amalona-fresh-db-v1']]],
- ['sw.js',[['amalona-universal-v6563-exchange-reconciliation',(process.env.STAFF_ROLES_CANDIDATE==='1'?'amalona-universal-v6585-unified-entry':process.env.REALTIME_CANDIDATE==='1'?'amalona-universal-v6573-entry-stability':process.env.MESSAGES_CANDIDATE==='1'?'amalona-universal-v6568-messages':process.env.NOTIFICATIONS_CANDIDATE==='1'?'amalona-universal-v6567-notifications':process.env.PIN_ENTRY_CANDIDATE==='1'?'amalona-universal-v6565-pin-entry':'amalona-universal-v6564-fresh-start')]]]
+ ['sw.js',[['amalona-universal-v6563-exchange-reconciliation',(process.env.STAFF_ROLES_CANDIDATE==='1'?'amalona-universal-v6586-unified-entry':process.env.REALTIME_CANDIDATE==='1'?'amalona-universal-v6573-entry-stability':process.env.MESSAGES_CANDIDATE==='1'?'amalona-universal-v6568-messages':process.env.NOTIFICATIONS_CANDIDATE==='1'?'amalona-universal-v6567-notifications':process.env.PIN_ENTRY_CANDIDATE==='1'?'amalona-universal-v6565-pin-entry':'amalona-universal-v6564-fresh-start')]]]
 ]){
  const p='dist/'+file;if(!fs.existsSync(p))continue;
  let data=fs.readFileSync(p,'utf8');for(const [from,to] of changes){if(!data.includes(from))throw Error('Missing storage marker '+from);data=data.split(from).join(to)}fs.writeFileSync(p,data);

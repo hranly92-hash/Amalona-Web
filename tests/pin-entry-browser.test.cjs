@@ -140,6 +140,18 @@ async function main(){
    return {transient,revoked};
   });
   assert.deepEqual(result,{transient:true,revoked:true});
+  assert.deepEqual(await op.evaluate(async()=>{
+   const d=blank(),g={role:'delegate',area:'new-area'};
+   d.areas=[{id:'old-area',name:'Test area'}];d.exchange32={field:{id:'direct64-old-area',area:'old-area',direct64:true,base:{}},dispatches:[],receipts:[]};
+   d.families=[{id:'f1',area:'old-area',name:'Original',number:1001,count:1,active:true,history:[]}];
+   const old=x32bundle(d,'f1'),current=q86map(old,'old-area','new-area'),oldHash=await direct64Hash(old);
+   d.directExchange64={baseline:{f1:{revision:1,hash:oldHash}},history:[],outbox:[]};d.families[0].name='Edited locally';
+   const approval={state:'approved',oldArea:'old-area',newArea:'new-area',name:'Test area',count:1,fingerprint:await q86fingerprint(d),rows:[{id:'f1',revision:2,oldHash,hash:await direct64Hash(current),legacyHash:await x32hash(current)}]};
+   const before=JSON.stringify(d),next=await q86plan(d,g,approval);
+   const rejected=async v=>{try{await q86plan(d,g,v);return false}catch{return true}};
+   const mismatch=await rejected({...approval,name:'Different'}),badHash=await rejected({...approval,rows:[{...approval.rows[0],oldHash:'B'.repeat(43)+'='}]});
+   return [next.exchange32.field.area,next.families[0].name,next.directExchange64.baseline.f1.revision,JSON.stringify(d)===before,mismatch,badHash,q86name('  Test   area ')===q86name('test area')];
+  }),['new-area','Edited locally',2,true,true,true,true]);
   assert.deepEqual(await op.evaluate(()=>{const areas=[{id:'old-id',name:'حارة'},{id:'new-id',name:'حارة'}];return [q85areaLookup(areas,'old-id'),q85areaLookup(areas,'missing')] }),[[{id:'old-id',name:'حارة'}],[]]);
   assert.deepEqual(await op.evaluate(()=>{
    const g={role:'delegate',area:'a'},d=blank();

@@ -100,7 +100,7 @@ async function q74adminLoad(host,who){
  const rows=members.docs.map(x=>({...x.data(),uid:x.id}));
  host.replaceChildren();q74text(host,'الحسابات المعتمدة ('+rows.length+')','h3');
  for(const m of rows){
-  const item=document.createElement('div');item.className='panel';q74text(item,m.name+' — '+q74roles(m).map(r=>q74roleNames[r]).join('، '),'b');q74text(item,mem665state(m)+(m.areaId?' • '+m.areaId:''));
+  const item=document.createElement('div');item.className='panel';q74text(item,m.name+' — '+q74roles(m).map(r=>q74roleNames[r]).join('، '),'b');q74text(item,mem665state(m)+(m.areaId?' • '+(areaRows.find(a=>a.id===m.areaId)?.name||'حارة تحتاج مطابقة'):''));
   if(m.uid!==who&&!q74roles(m).includes('assistant')){
    q74button(item,'تعديل الصلاحيات',()=>q74memberForm(host,who,m,null,areaRows));
   }
@@ -313,8 +313,8 @@ function q74memberForm(host,who,old,request,areas){
  const form=document.createElement('form');form.dataset.q74memberform='1';form.className='a702form';
  form.innerHTML='<h3>إعداد حساب موظف</h3><label>الاسم<input name="name" maxlength="120" required></label><label>الدور الأساسي<select name="role"><option value="accountant">محاسب</option><option value="researcher">باحث</option><option value="delegate">مندوب</option></select></label><fieldset><legend>أدوار إضافية</legend><label><input type="checkbox" name="role_accountant" value="yes">محاسب</label><label><input type="checkbox" name="role_researcher" value="yes">باحث</label><label><input type="checkbox" name="role_delegate" value="yes">مندوب</label></fieldset><label>الحارة<select name="areaId"><option value="">اختر الحارة</option></select></label><label>بداية الصلاحية<input type="date" name="start" required></label><label>نهاية الصلاحية<input type="date" name="end" required></label><label>الحالة<select name="mode"><option value="active">نشط</option><option value="stopped">موقوف</option><option value="limited">مقيد</option></select></label><label>حد المسودات<input type="number" name="draftLimit" min="0" max="10000" value="0"></label><fieldset><legend>الصلاحيات الميدانية</legend><label><input type="checkbox" name="cap_exchange" value="yes" checked>تبادل البيانات والتكليفات</label><label><input type="checkbox" name="cap_progress" value="yes" checked>تقارير الإنجاز</label><label><input type="checkbox" name="cap_probe" value="yes" checked>فحص الاتصال</label></fieldset><button type="submit" class="primary">حفظ الحساب</button><button type="button" data-cancel>إلغاء</button><p role="status"></p>';
  const e=form.elements;e.name.value=old?.name||request?.name||'';e.role.value=old?.role||'researcher';
- const opts=areas.slice();if(old?.areaId&&!opts.some(a=>a.id===old.areaId))opts.push({id:old.areaId,name:old.areaId+' — الحارة السابقة'});
- for(const a of opts){const opt=document.createElement('option');opt.value=a.id;opt.textContent=a.name+' — '+a.id;e.areaId.append(opt)}
+ const opts=areas.slice();if(old?.areaId&&!opts.some(a=>a.id===old.areaId))opts.push({id:old.areaId,name:'الحارة السابقة (تحتاج مطابقة)'});
+ for(const a of opts){const opt=document.createElement('option');opt.value=a.id;opt.textContent=a.name;e.areaId.append(opt)}
  if(!areas.length)q74text(form,'لم تنشر الإدارة دليل الحارات بعد. يمكن اعتماد محاسب أو الإبقاء على حارة الحساب الحالية.');
  if(old){e.areaId.value=old.areaId||'';for(const role of q74roles(old))if(role!==old.role&&e['role_'+role])e['role_'+role].checked=true;for(const k of ['exchange','progress','probe'])e['cap_'+k].checked=perm676has(old,k);e.mode.value=old.operationMode||(old.active?'active':'stopped');e.draftLimit.value=old.draftLimit||0}
  const date=new Date(Date.now()+10800000).toISOString().slice(0,10);
@@ -350,7 +350,7 @@ q74panel=function(host){
  if(a?.owner&&root)q74button(root,'نشر دليل الحارات للمديرين المساعدين',async()=>{if(await q74publishAreas(a.who))root.querySelector('[data-q74status]').textContent='تم نشر دليل الحارات.'});
 };
 
-/* V6.5.85: read-only area identity lookup, never aliases or rewrites a dataset. */
+/* V6.5.86: read-only area identity lookup, never aliases or rewrites a dataset. */
 function q85areaLookup(areas,code){
  const id=String(code||'').trim();if(!x32id(id))throw Error('أدخل رمز الحارة كاملاً كما يظهر على جهاز المندوب.');
  return areas.filter(a=>a.id===id).map(a=>({id:a.id,name:String(a.name||'')}));

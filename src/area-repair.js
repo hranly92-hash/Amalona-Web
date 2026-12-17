@@ -1,0 +1,129 @@
+/* V6.5.86 — names for people; identifiers and verified hashes for the system.
+ * Only a same-name, same-record-set repair can be applied here. Complex transfers
+ * remain blocked; original data is never overwritten by a fresh snapshot. */
+const q86name=s=>String(s||'').normalize('NFKC').trim().replace(/\s+/gu,' ').toLocaleLowerCase('ar');
+const q86hash=h=>typeof h==='string'&&/^[A-Za-z0-9+/]{43}=$/.test(h);
+function q86map(value,from,to){
+ if(Array.isArray(value))return value.map(v=>q86map(v,from,to));
+ if(value&&typeof value==='object')return Object.fromEntries(Object.entries(value).map(([k,v])=>[k,['area','areaId','sourceArea','targetArea','fromArea','toArea'].includes(k)&&v===from?to:q86map(v,from,to)]));
+ return value;
+}
+function q86candidate(d,g){
+ const old=d.exchange32?.field?.area,next=g?.area,field=d.exchange32?.field,local=d.areas.find(a=>a.id===old);
+ if(!g||!['delegate','researcher'].includes(g.role)||!x32id(old)||!x32id(next)||old===next||!field?.direct64||!local||!q86name(local.name)||local.name.length>120)throw Error('لا تتوفر مطابقة آمنة لهذه المساحة.');
+ if(d.families.length>1000||d.families.some(f=>!x32id(f.id)||f.area!==old)||new Set(d.families.map(f=>f.id)).size!==d.families.length)throw Error('توجد أسر منقولة أو سجلات تتطلب مراجعة الإدارة.');
+ if(d.campaigns.length||d.stock.length||a36tasks(d).length||d.access701drafts?.length||d.exchange32?.dispatches?.length||d.cloud673outbox?.length||d.directExchange64?.outbox?.length||d.directExchange64?.history?.some(h=>h.status!=='confirmed'))throw Error('توجد مساعدات أو تكليفات أو عمليات محلية تحتاج معالجة خاصة؛ لم تتغير البيانات.');
+ const target=d.areas.find(a=>a.id===next);
+ if(target&&q86name(target.name)!==q86name(local.name))throw Error('اسم الحارة الجديدة لا يطابق الحارة السابقة.');
+ return {oldArea:old,newArea:next,name:local.name,count:d.families.length};
+}
+async function q86fingerprint(d){return direct64Hash(d.families.map(f=>f.id).sort())}
+async function q86plan(d,g,approval){
+ const c=q86candidate(d,g);
+ if(approval.state!=='approved'||approval.oldArea!==c.oldArea||approval.newArea!==c.newArea||q86name(approval.name)!==q86name(c.name)||approval.count!==c.count||approval.fingerprint!==await q86fingerprint(d)||!Array.isArray(approval.rows)||approval.rows.length!==c.count)throw Error('الموافقة لا تطابق البيانات الحالية؛ أعد إرسال الطلب.');
+ const rows=new Map(approval.rows.map(r=>[r.id,r]));if(rows.size!==c.count)throw Error('تكرار في بيانات المطابقة.');
+ const baselines=Object.create(null),legacy=Object.create(null);
+ for(const f of d.families){
+  const r=rows.get(f.id),b=x32bundle(d,f.id),base=d.directExchange64?.baseline?.[f.id],actual=await direct64Hash(b);
+  if(!r||!Number.isSafeInteger(r.revision)||r.revision<1||!q86hash(r.oldHash)||!q86hash(r.hash)||typeof r.legacyHash!=='string'||r.legacyHash.length>100||base?.needsRefresh||(actual!==r.oldHash&&base?.hash!==r.oldHash))throw Error('توجد أسرة تغيرت في الإدارة أو لم تتطابق مع الأصل. لم تُستبدل أي سجلات.');
+  if(actual===r.oldHash&&await direct64Hash(q86map(b,c.oldArea,c.newArea))!==r.hash)throw Error('تعذر التحقق من تطابق السجل بعد الربط.');
+  baselines[f.id]={revision:r.revision,hash:r.hash};legacy[f.id]=r.legacyHash;
+ }
+ const next=clone(d);
+ for(const k of ['families','requests','cycles','staff','logs'])next[k]=q86map(next[k],c.oldArea,c.newArea);
+ next.areas=next.areas.filter(a=>a.id!==c.oldArea);if(!next.areas.some(a=>a.id===c.newArea))next.areas.push({...clone(d.areas.find(a=>a.id===c.oldArea)),id:c.newArea});
+ const field=next.exchange32.field;field.area=c.newArea;field.id='direct64-'+c.newArea;field.base=legacy;
+ direct64ensure(next).baseline=baselines;
+ if(!access701scope(g,next)||next.families.length!==d.families.length)throw Error('فشل التحقق النهائي من نطاق البيانات.');
+ return next;
+}
+let q86busy=false;
+async function q86reauth(){
+ const user=cloud663user;if(!user||!navigator.onLine)throw Error('يلزم الاتصال بحساب Google.');
+ const p=new cloud663sdk.GoogleAuthProvider();p.setCustomParameters({prompt:'select_account'});await cloud663sdk.reauthenticateWithPopup(user,p);await user.getIdToken(true);
+ if(cloud663user?.uid!==user.uid)throw Error('تغير الحساب.');return user.uid;
+}
+async function q86member(){
+ if(q72fault||access705local()||access701state()!=='scope'||access705entry?.kind!=='institutional'||cloud663user?.uid!==access705entry.uid||access701cache.bound!==access705entry.uid)throw Error('تحقق من الحساب المرتبط بالمساحة.');
+ const id=access705entry.id,who=await q86reauth(),root=await gov664connect(),sdk=gov664sdk,snap=await sdk.getDocFromServer(sdk.doc(root,'members',who));
+ if(access705entry.id!==id||cloud663user?.uid!==who||!snap.exists())throw Error('لم يتم تأكيد الحساب.');
+ const member=snap.data();if(mem665state(member)!=='نشط'||!['delegate','researcher'].includes(member.role))throw Error('الحساب غير نشط.');
+ access701record(who,member,false);
+ const grant=access701cache.grant;
+ if(!access701fresh||grant?.uid!==who||access701policy(grant)!=='active'||access701state()!=='scope')throw Error('تغيرت حالة الحساب؛ أعد التحقق.');
+ return {who,id,root,sdk,member,grant};
+}
+function q86message(message){const p=document.getElementById('access701message');if(p)p.textContent=message}
+async function q86request(){
+ if(q86busy)return;q86busy=true;
+ try{
+  const a=await q86member(),c=q86candidate(db,a.grant),fingerprint=await q86fingerprint(db),ref=a.sdk.doc(a.root,'areaRepairs',a.who),snap=await a.sdk.getDocFromServer(ref),r=snap.exists()?snap.data():null;
+  if(access705entry.id!==a.id||cloud663user?.uid!==a.who||access701state()!=='scope')throw Error('تغير الحساب.');
+  if(r&&r.oldArea===c.oldArea&&r.newArea===c.newArea&&r.fingerprint===fingerprint&&r.memberRevision===a.member.revision){
+   if(r.state==='approved'&&Date.now()-(r.approvedAt?.toMillis?.()||0)<86400000){q86applyForm();return}
+   if(r.state==='pending'){q86message('أُرسل طلب مطابقة حارة «'+c.name+'» إلى الإدارة. بعد الموافقة اضغط الزر نفسه.');return}
+  }
+  if(!confirm('إرسال طلب مطابقة حارة «'+c.name+'» للإدارة؟ لا تُرسل بيانات الأسر في الطلب.'))return;
+  await a.sdk.setDoc(ref,{...c,fingerprint,nonce:crypto.randomUUID(),memberRevision:a.member.revision,state:'pending',requestedAt:a.sdk.serverTimestamp()});
+  q86message('تم إرسال الطلب. بعد موافقة المدير اضغط طلب إصلاح الارتباط مرة أخرى.');
+ }finally{q86busy=false}
+}
+function q86applyForm(){
+ const host=document.getElementById('access701controls');if(!host||host.querySelector('#q86apply'))return;
+ const f=document.createElement('form');f.id='q86apply';f.className='a702form';
+ f.innerHTML='<p>وافقت الإدارة على المطابقة. أدخل رمز الدخول المعتاد وكلمة مرور لحفظ نسخة استرداد مشفرة داخل الجهاز.</p><label>رمز الدخول<input name="pin" type="password" inputmode="numeric" maxlength="6" required></label><label>كلمة مرور النسخة (12 حرفًا على الأقل)<input name="password" type="password" minlength="12" required></label><label>تأكيد كلمة مرور النسخة<input name="repeat" type="password" minlength="12" required></label><button type="submit" class="primary">إصلاح الارتباط</button>';
+ f.onsubmit=e=>{e.preventDefault();const v=Object.fromEntries(new FormData(f));void access701handle(()=>q86apply(v))};host.append(f);
+}
+async function q86apply(v){
+ if(q86busy)return;q86busy=true;
+ try{
+  if(v.password!==v.repeat||String(v.password||'').length<12)throw Error('أكّد كلمة مرور النسخة المشفرة (12 حرفًا على الأقل).');
+  const a=await q86member(),prior=db,stamp=JSON.stringify(prior),pin=access701cache.pin;
+  if(!pin||pin.uid!==a.who||Date.now()<(access701cache.retryAt||0))throw Error('يلزم رمز الدخول الأصلي أو مراجعة الإدارة.');
+  if(await access701hash(access701normalizePin(v.pin),pin.salt)!==pin.hash){
+   const n=(access701cache.attempts||0)+1;access701saveCache({...access701cache,attempts:n>=5?0:n,retryAt:n>=5?Date.now()+300000:0});throw Error('رمز الدخول غير صحيح.');
+  }
+  const ref=a.sdk.doc(a.root,'areaRepairs',a.who),snap=await a.sdk.getDocFromServer(ref),r=snap.data();
+  if(!snap.exists()||r.memberRevision!==a.member.revision||!r.approvedAt||Date.now()-r.approvedAt.toMillis()>=86400000||Date.now()<r.approvedAt.toMillis())throw Error('الموافقة غير صالحة أو منتهية.');
+  const next=await q86plan(prior,a.grant,r);
+  next.q86RecoveryBackup=await backup675seal(JSON.stringify({format:'amalona-database-backup-v1',created:now(),database:prior}),v.password);
+  // Recheck the assignment after all asynchronous hashing and encryption.
+  const latest=await a.sdk.getDocFromServer(a.sdk.doc(a.root,'members',a.who)),approved=await a.sdk.getDocFromServer(ref);
+  if(!latest.exists()||latest.data().revision!==r.memberRevision||mem665state(latest.data())!=='نشط'||latest.data().areaId!==r.newArea||!approved.exists()||approved.data().nonce!==r.nonce||approved.data().state!=='approved'||access705entry.id!==a.id||cloud663user?.uid!==a.who||access701cache.pin!==pin||access701state()!=='scope'||db!==prior||JSON.stringify(db)!==stamp||!access701scope(access701cache.grant,next))throw Error('تغيرت الصلاحية أو البيانات أثناء المعالجة.');
+  access701saveCache({...access701cache,attempts:0,retryAt:0});
+  // PIN was verified. Permit only this synchronous scoped save, then relock.
+  access701unlocked=a.who;access701lastUse=Date.now();
+  try{x32save(next)}finally{access701unlocked=''}
+  await direct64flush();access701screen(true);
+ }finally{access701unlocked='';q86busy=false}
+}
+const q86previousScreen=access701screen;
+access701screen=function(force=false){const result=q86previousScreen(force),gate=document.getElementById('access701gate'),host=gate?.querySelector('#access701controls');
+ if(!gate?.hidden&&gate?.dataset.state==='scope'&&!q72fault&&host&&q84scopeReason(access701cache.grant,db)==='different-area'&&!host.querySelector('#q86request')){
+  const b=document.createElement('button');b.id='q86request';b.type='button';b.textContent='طلب إصلاح ارتباط الحارة';b.onclick=()=>access701handle(q86request);host.append(b);
+ }return result;
+};
+async function q86approve(who,uid,r){
+ const {root,sdk}=await q74service(who,'owner');await q86reauth();q74require(who,'owner');
+ const d=db,stamp=JSON.stringify(d),matches=d.areas.filter(a=>q86name(a.name)===q86name(r.name));
+ if(matches.length!==1||matches[0].id!==r.newArea||d.areas.some(a=>a.id===r.oldArea))throw Error('اسم الحارة غير فريد أو الحارة الأصلية موجودة؛ راجع التكليف دون دمج.');
+ const rows=await direct64revisions(clone(d),r.newArea);
+ if(rows.length!==r.count||await direct64Hash(rows.map(x=>x.familyId).sort())!==r.fingerprint)throw Error('الأسر الموجودة لدى الإدارة لا تطابق مجموعة أسر المندوب. يلزم مراجعة خاصة.');
+ const proof=[];for(const row of rows){const old=q86map(row.bundle,r.newArea,r.oldArea);proof.push({id:row.familyId,revision:row.revision,hash:await direct64Hash(row.bundle),oldHash:await direct64Hash(old),legacyHash:await x32hash(row.bundle)})}
+ if(!confirm('اعتماد إصلاح ارتباط حارة «'+r.name+'»؟ تطابق اسم الحارة ومعرفات '+rows.length+' أسرة. لن يتغير تكليف المندوب.'))return;
+ const ref=sdk.doc(root,'areaRepairs',uid),m=sdk.doc(root,'members',uid);
+ await sdk.runTransaction(gov664db,async tx=>{q74require(who,'owner');const current=await tx.get(ref),member=await tx.get(m);if(!current.exists()||current.data().state!=='pending'||current.data().nonce!==r.nonce||!member.exists()||member.data().revision!==r.memberRevision||member.data().areaId!==r.newArea||mem665state(member.data())!=='نشط'||db!==d||JSON.stringify(db)!==stamp)throw Error('تغير الطلب أو بيانات الإدارة؛ أعد تحميل الطلب.');tx.set(ref,{...current.data(),state:'approved',rows:proof,approvedBy:who,approvedAt:sdk.serverTimestamp()})});
+}
+async function q86ownerList(host,who){
+ const {root,sdk}=await q74service(who,'owner'),snap=await sdk.getDocsFromServer(sdk.query(sdk.collection(root,'areaRepairs'),sdk.limit(100)));q74require(who,'owner');if(!host.isConnected)return;
+ host.replaceChildren();const pending=snap.docs.filter(x=>x.data().state==='pending');q74text(host,'طلبات مطابقة الحارات: '+pending.length,'h3');
+ for(const doc of pending){const r=doc.data(),member=await sdk.getDocFromServer(sdk.doc(root,'members',doc.id));q74require(who,'owner');if(!host.isConnected)return;
+  const card=document.createElement('section');card.className='panel';host.append(card);q74text(card,member.data()?.name||'مندوب','b');q74text(card,'الحارة: '+r.name+' • '+r.count+' أسرة');
+  q74button(card,'اعتماد مطابقة الحارة',async()=>{await q86approve(who,doc.id,r);await q86ownerList(host,who)});
+ }
+ if(snap.size>=100)q74text(host,'قد توجد طلبات أخرى خارج أول 100 نتيجة.');
+}
+const q86previousPortal=q74panel;
+q74panel=function(host){q86previousPortal(host);const a=q74auth(),root=host.querySelector('[data-q74]');if(a?.owner&&root){root.querySelector('[data-q85area]')?.remove();const list=document.createElement('div');q74button(root,'طلبات إصلاح ارتباط الحارات',()=>q86ownerList(list,a.who));root.append(list)}};
+const q86previousMount=access707mount;
+access707mount=function(){q86previousMount();const host=document.getElementById('access707settings');if(host&&access701state()==='active'&&db.q86RecoveryBackup&&!host.querySelector('#q86backup')){const b=q74button(host,'حفظ نسخة ما قبل إصلاح الارتباط',()=>download('amalona-before-area-repair.amalonabackup',db.q86RecoveryBackup,'application/octet-stream'));b.id='q86backup'}};

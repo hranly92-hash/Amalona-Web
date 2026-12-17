@@ -807,6 +807,190 @@ service cloud.firestore {
       allow create, update: if owner() && validArea();
       allow delete: if false;
     }
+
+    // Same-name area repair is explicit, owner-approved, bound to current member revision.
+    match /institutionFresh/governance/areaRepairs/{uid} {
+      function currentAssignment(d) {
+        let m = get(/databases/$(database)/documents/institutionFresh/governance/members/$(uid)).data;
+        return m.active == true && m.role in ['delegate','researcher'] &&
+          m.areaId == d.newArea && m.revision == d.memberRevision &&
+          request.time >= m.startsAt && request.time < m.endsAt;
+      }
+      function validPending(d) {
+        return d.keys().hasAll(['oldArea','newArea','name','count','fingerprint','nonce','memberRevision','state','requestedAt']) &&
+          d.keys().hasOnly(['oldArea','newArea','name','count','fingerprint','nonce','memberRevision','state','requestedAt']) &&
+          d.oldArea is string && d.oldArea.matches('^[A-Za-z0-9_-]{1,100} integer minor units and optimistic revisions.
+    match /institutionFresh/governance/staffLedger/{id} {
+      function validLedger() {
+        let d = request.resource.data;
+        return id.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.keys().hasAll(['kind','date','currency','amount','category','reference','note','state','revision','createdBy','createdAt','updatedBy','updatedAt']) &&
+          d.keys().hasOnly(['kind','date','currency','amount','category','reference','note','state','revision','createdBy','createdAt','updatedBy','updatedAt']) &&
+          d.kind in ['receipt','payment','budget'] &&
+          d.date is string && d.date.matches('^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]$') &&
+          d.currency in ['YER','SAR','USD'] && d.amount is int && d.amount > 0 && d.amount <= 999999999999 &&
+          d.category is string && d.category.size() > 0 && d.category.size() <= 100 &&
+          d.reference is string && d.reference.size() <= 100 && d.note is string && d.note.size() <= 500 &&
+          d.state in ['draft','posted','void'] && d.revision is int &&
+          d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+      }
+      function ledgerAudit() {
+        let p = /databases/$(database)/documents/institutionFresh/governance/staffLedger/$(id)/audit/$(string(request.resource.data.revision));
+        return existsAfter(p) && getAfter(p).data.actor == request.auth.uid &&
+          getAfter(p).data.at == request.time && getAfter(p).data.revision == request.resource.data.revision;
+      }
+      allow get, list: if financeReader();
+      allow create: if financeReader() && validLedger() && request.resource.data.state == 'draft' &&
+        request.resource.data.revision == 1 && request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.createdAt == request.time && ledgerAudit();
+      allow update: if financeReader() && validLedger() && ledgerAudit() &&
+        request.resource.data.revision == resource.data.revision + 1 &&
+        request.resource.data.createdBy == resource.data.createdBy && request.resource.data.createdAt == resource.data.createdAt &&
+        ((resource.data.state == 'draft' && request.resource.data.state == 'draft') ||
+         ((owner() || assistant()) && resource.data.state == 'draft' && request.resource.data.state in ['posted','void'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','revision','updatedBy','updatedAt'])));
+      allow delete: if false;
+      match /audit/{rev} {
+        function ledgerPath() { return /databases/$(database)/documents/institutionFresh/governance/staffLedger/$(id); }
+        function validEvent() {
+          let d = request.resource.data;
+          let row = getAfter(ledgerPath()).data;
+          return d.keys().hasAll(['revision','actor','at','state']) && d.keys().hasOnly(['revision','actor','at','state']) &&
+            d.revision == row.revision && rev == string(d.revision) && d.actor == request.auth.uid && row.updatedBy == d.actor &&
+            d.at == request.time && row.updatedAt == request.time && d.state == row.state &&
+            ((!exists(ledgerPath()) && d.revision == 1) || (exists(ledgerPath()) && d.revision == get(ledgerPath()).data.revision + 1));
+        }
+        allow get, list: if financeReader();
+        allow create: if financeReader() && validEvent();
+        allow update, delete: if false;
+      }
+    }
+    // No direct access to family, aid or finance collections.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
+) &&
+          d.newArea is string && d.newArea.matches('^[A-Za-z0-9_-]{1,100} integer minor units and optimistic revisions.
+    match /institutionFresh/governance/staffLedger/{id} {
+      function validLedger() {
+        let d = request.resource.data;
+        return id.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.keys().hasAll(['kind','date','currency','amount','category','reference','note','state','revision','createdBy','createdAt','updatedBy','updatedAt']) &&
+          d.keys().hasOnly(['kind','date','currency','amount','category','reference','note','state','revision','createdBy','createdAt','updatedBy','updatedAt']) &&
+          d.kind in ['receipt','payment','budget'] &&
+          d.date is string && d.date.matches('^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]$') &&
+          d.currency in ['YER','SAR','USD'] && d.amount is int && d.amount > 0 && d.amount <= 999999999999 &&
+          d.category is string && d.category.size() > 0 && d.category.size() <= 100 &&
+          d.reference is string && d.reference.size() <= 100 && d.note is string && d.note.size() <= 500 &&
+          d.state in ['draft','posted','void'] && d.revision is int &&
+          d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+      }
+      function ledgerAudit() {
+        let p = /databases/$(database)/documents/institutionFresh/governance/staffLedger/$(id)/audit/$(string(request.resource.data.revision));
+        return existsAfter(p) && getAfter(p).data.actor == request.auth.uid &&
+          getAfter(p).data.at == request.time && getAfter(p).data.revision == request.resource.data.revision;
+      }
+      allow get, list: if financeReader();
+      allow create: if financeReader() && validLedger() && request.resource.data.state == 'draft' &&
+        request.resource.data.revision == 1 && request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.createdAt == request.time && ledgerAudit();
+      allow update: if financeReader() && validLedger() && ledgerAudit() &&
+        request.resource.data.revision == resource.data.revision + 1 &&
+        request.resource.data.createdBy == resource.data.createdBy && request.resource.data.createdAt == resource.data.createdAt &&
+        ((resource.data.state == 'draft' && request.resource.data.state == 'draft') ||
+         ((owner() || assistant()) && resource.data.state == 'draft' && request.resource.data.state in ['posted','void'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','revision','updatedBy','updatedAt'])));
+      allow delete: if false;
+      match /audit/{rev} {
+        function ledgerPath() { return /databases/$(database)/documents/institutionFresh/governance/staffLedger/$(id); }
+        function validEvent() {
+          let d = request.resource.data;
+          let row = getAfter(ledgerPath()).data;
+          return d.keys().hasAll(['revision','actor','at','state']) && d.keys().hasOnly(['revision','actor','at','state']) &&
+            d.revision == row.revision && rev == string(d.revision) && d.actor == request.auth.uid && row.updatedBy == d.actor &&
+            d.at == request.time && row.updatedAt == request.time && d.state == row.state &&
+            ((!exists(ledgerPath()) && d.revision == 1) || (exists(ledgerPath()) && d.revision == get(ledgerPath()).data.revision + 1));
+        }
+        allow get, list: if financeReader();
+        allow create: if financeReader() && validEvent();
+        allow update, delete: if false;
+      }
+    }
+    // No direct access to family, aid or finance collections.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
+) && d.oldArea != d.newArea &&
+          d.name is string && d.name.size() > 0 && d.name.size() <= 120 &&
+          d.count is int && d.count >= 0 && d.count <= 1000 &&
+          d.fingerprint is string && d.fingerprint.size() == 44 &&
+          d.nonce is string && d.nonce.matches('^[A-Za-z0-9_-]{1,100} integer minor units and optimistic revisions.
+    match /institutionFresh/governance/staffLedger/{id} {
+      function validLedger() {
+        let d = request.resource.data;
+        return id.matches('^[A-Za-z0-9_-]{1,100}$') &&
+          d.keys().hasAll(['kind','date','currency','amount','category','reference','note','state','revision','createdBy','createdAt','updatedBy','updatedAt']) &&
+          d.keys().hasOnly(['kind','date','currency','amount','category','reference','note','state','revision','createdBy','createdAt','updatedBy','updatedAt']) &&
+          d.kind in ['receipt','payment','budget'] &&
+          d.date is string && d.date.matches('^20[0-9][0-9]-[0-9][0-9]-[0-9][0-9]$') &&
+          d.currency in ['YER','SAR','USD'] && d.amount is int && d.amount > 0 && d.amount <= 999999999999 &&
+          d.category is string && d.category.size() > 0 && d.category.size() <= 100 &&
+          d.reference is string && d.reference.size() <= 100 && d.note is string && d.note.size() <= 500 &&
+          d.state in ['draft','posted','void'] && d.revision is int &&
+          d.updatedBy == request.auth.uid && d.updatedAt == request.time;
+      }
+      function ledgerAudit() {
+        let p = /databases/$(database)/documents/institutionFresh/governance/staffLedger/$(id)/audit/$(string(request.resource.data.revision));
+        return existsAfter(p) && getAfter(p).data.actor == request.auth.uid &&
+          getAfter(p).data.at == request.time && getAfter(p).data.revision == request.resource.data.revision;
+      }
+      allow get, list: if financeReader();
+      allow create: if financeReader() && validLedger() && request.resource.data.state == 'draft' &&
+        request.resource.data.revision == 1 && request.resource.data.createdBy == request.auth.uid &&
+        request.resource.data.createdAt == request.time && ledgerAudit();
+      allow update: if financeReader() && validLedger() && ledgerAudit() &&
+        request.resource.data.revision == resource.data.revision + 1 &&
+        request.resource.data.createdBy == resource.data.createdBy && request.resource.data.createdAt == resource.data.createdAt &&
+        ((resource.data.state == 'draft' && request.resource.data.state == 'draft') ||
+         ((owner() || assistant()) && resource.data.state == 'draft' && request.resource.data.state in ['posted','void'] &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','revision','updatedBy','updatedAt'])));
+      allow delete: if false;
+      match /audit/{rev} {
+        function ledgerPath() { return /databases/$(database)/documents/institutionFresh/governance/staffLedger/$(id); }
+        function validEvent() {
+          let d = request.resource.data;
+          let row = getAfter(ledgerPath()).data;
+          return d.keys().hasAll(['revision','actor','at','state']) && d.keys().hasOnly(['revision','actor','at','state']) &&
+            d.revision == row.revision && rev == string(d.revision) && d.actor == request.auth.uid && row.updatedBy == d.actor &&
+            d.at == request.time && row.updatedAt == request.time && d.state == row.state &&
+            ((!exists(ledgerPath()) && d.revision == 1) || (exists(ledgerPath()) && d.revision == get(ledgerPath()).data.revision + 1));
+        }
+        allow get, list: if financeReader();
+        allow create: if financeReader() && validEvent();
+        allow update, delete: if false;
+      }
+    }
+    // No direct access to family, aid or finance collections.
+    match /{document=**} { allow read, write: if false; }
+  }
+}
+) &&
+          d.memberRevision is int && d.state == 'pending' && d.requestedAt == request.time &&
+          currentAssignment(d);
+      }
+      allow get: if owner() || (verified() && request.auth.uid == uid);
+      allow list: if owner();
+      allow create: if recent() && request.auth.uid == uid && validPending(request.resource.data);
+      allow update: if (recent() && request.auth.uid == uid && validPending(request.resource.data)) ||
+        (owner() && recent() && resource.data.state == 'pending' &&
+          currentAssignment(resource.data) &&
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['state','rows','approvedBy','approvedAt']) &&
+          request.resource.data.state == 'approved' && request.resource.data.approvedBy == request.auth.uid &&
+          request.resource.data.approvedAt == request.time &&
+          request.resource.data.rows is list && request.resource.data.rows.size() == resource.data.count);
+      allow delete: if false;
+    }
+
     // Shared ledger: separate from device-local records; integer minor units and optimistic revisions.
     match /institutionFresh/governance/staffLedger/{id} {
       function validLedger() {

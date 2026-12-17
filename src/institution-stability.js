@@ -171,6 +171,6 @@ async function q84checkScope(){
  role:'الدور الحالي غير متوافق مع مساحة العمل المحفوظة.',
  matched:'النطاق متطابق؛ أعد فتح التطبيق.'
  };
- status.textContent=(info[reason]||'تعذر مطابقة النطاق')+(reason==='different-area'&&x32id(field?.area)&&x32id(g?.area)?' — رمز الحارة على الجهاز: '+field.area+' | المعتمد: '+g.area:'');
+ status.textContent=(info[reason]||'تعذر مطابقة النطاق')+(reason==='different-area'?' — الحارة على الجهاز: '+(db.areas.find(a=>a.id===field?.area)?.name||'غير محددة'):'');
 }
 const q84priorScreen=access701screen;access701screen=function(force=false){const r=q84priorScreen(force);q84scopeMount();return r};
