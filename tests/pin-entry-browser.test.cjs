@@ -67,10 +67,10 @@ async function main(){
   await fp.evaluate(()=>{access701unlocked='';access701screen(true)});
   await fp.waitForFunction(()=>access701state()==='pin');
   const original=await fp.evaluate(()=>access705entry.id);
-  await fp.locator('[data-q89-users] summary').click();
-  assert.equal(await fp.locator('[data-q89-workspace]:disabled').count(),1);
+  await fp.locator('#access701gate [data-q89-users] summary').click();
+  assert.equal(await fp.locator('#access701gate [data-q89-workspace]:disabled').count(),1);
   fp.once('dialog',d=>d.accept());
-  await fp.locator('[data-q89-add]').click();
+  await fp.locator('#access701gate [data-q89-add]').click();
   await fp.waitForFunction(id=>access705entry?.id!==id&&access705entry?.kind==='enrollment'&&document.querySelector('#access701gate input[name=repeat]'),original);
   assert.equal(await fp.evaluate(()=>db.families.length),0);
   assert.equal(await fp.evaluate(()=>!!access701cache.pin),false);
@@ -97,8 +97,8 @@ async function main(){
   await fp.waitForFunction(()=>access701state()==='onboard');
   assert.equal(await fp.evaluate(()=>access701cache.bound),'shared-device-delegate');
   assert.equal(await fp.evaluate(()=>db.families.length),0);
-  await fp.locator('[data-q89-users] summary').click();
-  await fp.locator('[data-q89-workspace="'+original+'"]').click();
+  await fp.locator('#access701gate [data-q89-users] summary').click();
+  await fp.locator('#access701gate [data-q89-workspace="'+original+'"]').click();
   await fp.waitForFunction(id=>access705entry?.id===id&&access701state()==='pin',original);
   await fp.locator('[name=pin]').fill('482716');
   await fp.locator('#access701gate button[type=submit]').click();
