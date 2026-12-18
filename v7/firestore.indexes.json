@@ -44,6 +44,21 @@
       "collectionGroup": "legacyCashRegisters",
       "fieldPath": "rows",
       "indexes": []
+    },
+    {
+      "collectionGroup": "legacyCampaigns",
+      "fieldPath": "quotas",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "legacyCampaigns",
+      "fieldPath": "plans",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "legacyDistributions",
+      "fieldPath": "returns",
+      "indexes": []
     }
   ]
 }

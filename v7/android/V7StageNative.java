@@ -32,7 +32,7 @@ import java.nio.charset.StandardCharsets;
 /** Isolated Android staging bridge. Never returns credentials or tokens to JavaScript. */
 final class V7StageNative {
  private static Set<String> values(String... items){return Collections.unmodifiableSet(new HashSet<>(Arrays.asList(items)));}
- private static final Set<String> COLLECTIONS=values("families","areas","research","campaigns","distributions","stock","stockMovements","vouchers","financialBalances","legacyCashRegisters","messages","notifications");
+ private static final Set<String> COLLECTIONS=values("families","areas","research","campaigns","distributions","stock","stockMovements","vouchers","financialBalances","legacyCashRegisters","legacyCampaigns","legacyDistributions","messages","notifications");
  private static final Set<String> ACTIONS=values("v7CreateInstitution","v7RequestMembership","v7DecideMembership","v7GetInstitutionScope","v7AssignMemberArea","v7SaveRecord","v7OperationalCommand","v7SendMessage","v7MarkMessageRead","v7StartFamilyMigration","v7AppendFamilyMigration","v7ListFamilyMigrations","v7BeginFamilyActivation","v7ActivateFamilyBatch","v7BeginFamilyRollback","v7RollbackFamilyBatch","v7BeginMigrationPurge","v7PurgeMigrationBatch");
  private final Activity activity;private final WebView web;private final FirebaseApp app;private final FirebaseAuth auth;private final FirebaseFirestore db;private final FirebaseFunctions functions;private final String clientId,workspace;
  private final ExecutorService worker=Executors.newSingleThreadExecutor();private volatile boolean closed=false;private final AtomicLong generation=new AtomicLong();private CancellationSignal cancellation;
@@ -97,6 +97,7 @@ final class V7StageNative {
   JSONArray data=new JSONArray();
   if("areas".equals(collection)&&!manage){if(assigned){DocumentSnapshot d=waitTask(db.document(base+"areas/"+record(area)).get(Source.SERVER));if(d.exists())data.put(new JSONObject(d.getData()).put("id",d.getId()));}return new JSONObject().put("institutionId",institution).put("collection",collection).put("records",data).put("nextCursor","");}
   if("legacyCashRegisters".equals(collection)&&!scope.optBoolean("canFinance"))throw new SecurityException("finance permission");
+  if(values("legacyCampaigns","legacyDistributions").contains(collection)&&!manage)throw new SecurityException("archive permission");
   Query q=db.collection(base+collection);
   if(values("families","research","campaigns","distributions").contains(collection)&&!manage)q=q.whereEqualTo("areaId",record(area));
   if("messages".equals(collection))q=q.whereArrayContains("participants",uid);
@@ -105,7 +106,7 @@ final class V7StageNative {
    String time="messages".equals(collection)?"sentAt":"createdAt";q=q.orderBy(time,Query.Direction.DESCENDING).orderBy(FieldPath.documentId(),Query.Direction.DESCENDING);
    if(!cursor.isEmpty()){if(!cursor.matches("m_[0-9]{13,}_[a-f0-9]{32}"))throw new IllegalArgumentException("cursor");q=q.startAfter(Long.parseLong(cursor.split("_")[1]),cursor);}
   }else{q=q.orderBy(FieldPath.documentId());if(!cursor.isEmpty())q=q.startAfter(record(cursor));}
-  int pageSize="legacyCashRegisters".equals(collection)?1:100;JSONArray page=rows(q,pageSize+1,"id");String next="";int bytes=0;
+  int pageSize=values("legacyCashRegisters","legacyCampaigns","legacyDistributions").contains(collection)?1:100;JSONArray page=rows(q,pageSize+1,"id");String next="";int bytes=0;
   for(int i=0;i<Math.min(page.length(),pageSize);i++){JSONObject row=page.getJSONObject(i);int length=row.toString().length();if(data.length()>0&&bytes+length>750000)break;data.put(row);bytes+=length;}
   if(page.length()>data.length())next=data.getJSONObject(data.length()-1).getString("id");
   return new JSONObject().put("institutionId",institution).put("collection",collection).put("records",data).put("nextCursor",next);

@@ -37,14 +37,39 @@
   }
   if(db.cash61!==undefined&&!Array.isArray(db.cash61))errors.push('قائمة الكشوف المالية غير صالحة');
   for(const [i,r] of (Array.isArray(db.cash61)?db.cash61:[]).entries()){try{if(!plain(r)||!id(r.id)||cashIds.has(r.id))throw Error('معرف الكشف غير صالح أو مكرر');const record=historical.legacyCash(r);if(cashNumbers.has(record.number))throw Error('رقم كشف مكرر');cashIds.add(r.id);cashNumbers.add(record.number);rows.push({kind:'cash',id:'legacy_'+r.id,record});cashRegisters++}catch(e){errors.push('كشف الصرف '+(i+1)+': '+e.message)}}
-  const legacyOnly={staff:db.staff?.length||0,requests:db.requests?.length||0,annualSnapshots:Object.values(db.cycles||{}).reduce((n,c)=>n+Object.values(c?.tasks||{}).filter(t=>t?.baseline||t?.approved).length,0),campaigns:db.campaigns?.length||0,stock:db.stock?.length||0,logs:db.logs?.length||0,history:db.families.reduce((n,f)=>n+(Array.isArray(f?.history)?f.history.length:0),0),sponsorships:db.sponsorships?.length||0};
+  // The legacy physical quantity already reflects deliveries and returns. Reserve the unpaid-out allocations,
+  // never deduct historic deliveries again. Preserve old quotas/plans intact for administrator reconciliation.
+  let stockItems=0,legacyCampaigns=0,legacyDistributions=0;
+  const stocks=new Map(),campaignRows=[],deliveryRows=[],legacyCampaignIds=new Set(),deliveryIds=new Set();
+  if(db.stock!==undefined&&!Array.isArray(db.stock))errors.push('قائمة المخزون غير صالحة');
+  for(const [i,s] of (Array.isArray(db.stock)?db.stock:[]).entries()){try{if(!plain(s)||!id(s.id)||stocks.has(s.id))throw Error('معرف صنف غير صالح أو مكرر');const record=historical.stock({name:s.name,unit:s.unit??'قطعة',quantity:integer(s.qty),legacyReservedQuantity:0});stocks.set(s.id,record);}catch(e){errors.push('صنف المخزون '+(i+1)+': '+e.message)}}
+  if(db.campaigns!==undefined&&!Array.isArray(db.campaigns))errors.push('قائمة الحملات غير صالحة');
+  for(const [i,c] of (Array.isArray(db.campaigns)?db.campaigns:[]).entries()){try{
+   if(!plain(c)||!id(c.id)||legacyCampaignIds.has(c.id)||!stocks.has(c.stock)||c.area&&!areaIds.has(c.area)||!Array.isArray(c.deliveries))throw Error('حملة مكررة أو صنف أو حارة غير موجودة');
+   const deliveries=[];let distributedQuantity=0;
+   for(const [j,d] of c.deliveries.entries()){
+    if(!plain(d)||!id(d.fid)||!areaIds.has(d.area)||d.id&&!id(d.id))throw Error('مرجع تسليم غير صالح');
+    const key=d.id?'legacy_'+d.id:'legacy_d_'+(await digest([c.id,j])).slice(0,40);if(deliveryIds.has(key))throw Error('معرف تسليم مكرر');deliveryIds.add(key);
+    const record=historical.delivery({campaignId:'legacy_'+c.id,familyId:'legacy_'+d.fid,areaId:'legacy_'+d.area,quantity:integer(d.qty),originalQuantity:integer(d.original33??d.qty),returnedQuantity:integer(d.returned33??0),legacyDate:d.date,legacyActor:d.actor??'',receiver:d.receiver??'',notes:d.note??'',familyName:d.familyName??'',returns:(d.returns33??[]).map(r=>({quantity:integer(r.qty),date:r.date,reason:r.reason,actor:r.actor??''}))});
+    distributedQuantity+=record.quantity;deliveries.push({kind:'legacyDelivery',id:key,record});
+   }
+   const quota=c.aid33?.quotas??{},plans=c.aid33?.plans??{};if(!plain(quota)||!plain(plans))throw Error('حصة أو خطة غير صالحة');
+   const qs=Object.fromEntries(Object.entries(quota).map(([a,q])=>{if(!areaIds.has(a))throw Error('حارة الحصة غير موجودة');return['legacy_'+a,integer(q)]}));
+   const ps=Object.fromEntries(Object.entries(plans).map(([a,p])=>{if(!areaIds.has(a)||!plain(p))throw Error('خطة الحارة غير صالحة');return['legacy_'+a,Object.fromEntries(Object.entries(p).map(([f,q])=>{if(!id(f))throw Error('معرف مستفيد غير صالح');return['legacy_'+f,integer(q)]}))]}));
+   const record=historical.campaign({stockId:'legacy_'+c.stock,areaId:c.area?'legacy_'+c.area:'',name:c.name,legacyDate:c.date??'',notes:c.notes??'',allocatedQuantity:integer(c.qty),distributedQuantity,quotas:qs,plans:ps,aidType:c.aid33?.type??''});
+   const s=stocks.get(c.stock);s.legacyReservedQuantity+=record.allocatedQuantity-record.distributedQuantity;historical.stock(s);
+   legacyCampaignIds.add(c.id);campaignRows.push({kind:'legacyCampaign',id:'legacy_'+c.id,record});deliveryRows.push(...deliveries);
+  }catch(e){errors.push('حملة المساعدات '+(i+1)+': '+e.message)}}
+  for(const [id,record] of stocks){rows.push({kind:'stock',id:'legacy_'+id,record});stockItems++}
+  for(const item of campaignRows){rows.push(item);legacyCampaigns++}for(const item of deliveryRows){rows.push(item);legacyDistributions++}
+  const legacyOnly={staff:db.staff?.length||0,requests:db.requests?.length||0,annualSnapshots:Object.values(db.cycles||{}).reduce((n,c)=>n+Object.values(c?.tasks||{}).filter(t=>t?.baseline||t?.approved).length,0),logs:db.logs?.length||0,history:db.families.reduce((n,f)=>n+(Array.isArray(f?.history)?f.history.length:0),0),sponsorships:db.sponsorships?.length||0};
   // Count every non-empty top-level section not part of the family import, including financial extensions.
-  const excludedSections=Object.keys(db).filter(k=>!['version','areas','families','seq','year','demo','settings','cycles','cash61'].includes(k)&&((Array.isArray(db[k])&&db[k].length)||plain(db[k])&&Object.keys(db[k]).length)).sort();
-  const counts={areas:areaIds.size,families:familyIds.size,people,events,aid,research,cashRegisters};
+  const excludedSections=Object.keys(db).filter(k=>!['version','areas','families','seq','year','demo','settings','cycles','cash61','stock','campaigns'].includes(k)&&((Array.isArray(db[k])&&db[k].length)||plain(db[k])&&Object.keys(db[k]).length)).sort();
+  const counts={areas:areaIds.size,families:familyIds.size,people,events,aid,research,cashRegisters,stockItems,legacyCampaigns,legacyDistributions};
   if(errors.length)return {counts,legacyOnly,excludedSections,errors,batches:[],manifest:null};
   const batches=[];let current=[],bytes=0;for(const row of rows){const size=new TextEncoder().encode(JSON.stringify(row)).length;if(current.length&&(current.length>=20||bytes+size>480000)){batches.push(current);current=[];bytes=0}current.push(row);bytes+=size;}if(current.length)batches.push(current);
   if(batches.length>1500)throw Error('عدد دفعات النقل يتجاوز الحد.');if(!batches.length)throw Error('لا توجد حارات أو أسر لنقلها.');const hashes=[];for(const batch of batches)hashes.push(await digest(batch));
-  const manifest={version:2,areas:counts.areas,families:counts.families,research,cashRegisters,hashes};const planId=await digest(manifest);
+  const manifest={version:3,areas:counts.areas,families:counts.families,research,cashRegisters,stockItems,legacyCampaigns,legacyDistributions,hashes};const planId=await digest(manifest);
   return {counts,legacyOnly,excludedSections,errors,batches,manifest,planId};
  }
  root.AmalonaV7MigrationPlan=Object.freeze({makePlan,digest});if(typeof module!=='undefined'&&module.exports)module.exports=root.AmalonaV7MigrationPlan;

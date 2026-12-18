@@ -4,8 +4,8 @@
  const org=x=>typeof x==='string'&&/^org_[a-f0-9]{32}$/.test(x);
  const record=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
  const areaScoped=new Set(['families','research','campaigns','distributions']);
- const permission=(s,c)=>({areas:s.canManage||s.assigned,families:s.canReadFamilies,research:s.canResearch,campaigns:s.canAid,distributions:s.canAid,stock:s.canStock,stockMovements:s.canStock,financialBalances:s.canFinance,vouchers:s.canFinance,legacyCashRegisters:s.canFinance,messages:s.canMessage,notifications:s.canMessage})[c]===true;
- const actions={researchCreate:'canManage',researchUpdate:'canResearch',stockCreate:'canStock',stockAdjust:'canStock',campaignCreate:'canManage',campaignClose:'canManage',distribute:'canAid',voucher:'canFinance',voucherReverse:'canFinance'};
+ const permission=(s,c)=>({areas:s.canManage||s.assigned,families:s.canReadFamilies,research:s.canResearch,campaigns:s.canAid,distributions:s.canAid,stock:s.canStock,stockMovements:s.canStock,financialBalances:s.canFinance,vouchers:s.canFinance,legacyCashRegisters:s.canFinance,legacyCampaigns:s.canManage,legacyDistributions:s.canManage,messages:s.canMessage,notifications:s.canMessage})[c]===true;
+ const actions={researchCreate:'canManage',researchUpdate:'canResearch',stockCreate:'canStock',stockAdjust:'canStock',campaignCreate:'canManage',campaignClose:'canManage',distribute:'canAid',distributionReturn:'canManage',legacyCampaignRelease:'canManage',voucher:'canFinance',voucherReverse:'canFinance'};
  function createTenantSession(api){
   let generation=0,selection=null;
   const uid=()=>api.currentUser()?.uid||'';

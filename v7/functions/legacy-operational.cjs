@@ -19,6 +19,26 @@
   if(new TextEncoder().encode(JSON.stringify(result)).length>440000)fail('الكشف أكبر من حد الترحيل الآمن؛ احتفظ بالنسخة الأصلية');return result;
  }
  function legacyCash(r){if(!plain(r)||!Array.isArray(r.rows))fail('كشف مالي غير صالح');const rows=r.rows.map(x=>{if(!plain(x))fail('بند مالي غير صالح');return {name:x.name,phone:x.phone??'',note:x.note??'',ref:x.ref??'',cents:x.cents}});const total=rows.reduce((n,x)=>integer(n+integer(x.cents,1,999999999999),1,999999999999),0);const sign=r.sign662??{};if(!plain(sign))fail('توقيعات غير صالحة');return cash({number:r.number,title:r.title,type:r.type,currency:r.currency,date:r.date,state:r.state,created:r.created??'',updated:r.updated??'',paidAt:r.paidAt??'',signers:{director:sign.director??'',accountant:sign.accountant??'',researcher:sign.researcher??''},rows,totalMinor:total});}
- root.AmalonaV7LegacyOperational=Object.freeze({research,cash,legacyCash,mapState:Object.freeze(mapState)});
+ const maxQty=10000000;
+ const qty=(x,min=0)=>integer(x,min,maxQty);
+ function stock(raw){exact(raw,['name','unit','quantity','legacyReservedQuantity']);const quantity=qty(raw.quantity),legacyReservedQuantity=qty(raw.legacyReservedQuantity);if(legacyReservedQuantity>quantity)fail('حجز تاريخي يتجاوز الرصيد الفعلي');return {name:text(raw.name,120,true),unit:text(raw.unit,40,true),quantity,legacyReservedQuantity}}
+ function areaId(x){return x===''?'':recordId(x)}
+ function campaign(raw){
+  exact(raw,['stockId','areaId','name','legacyDate','notes','allocatedQuantity','distributedQuantity','quotas','plans','aidType']);
+  const allocatedQuantity=qty(raw.allocatedQuantity,1),distributedQuantity=qty(raw.distributedQuantity);
+  if(distributedQuantity>allocatedQuantity)fail('تسليم الحملة يتجاوز المخصص');
+  const quotas=raw.quotas??{},plans=raw.plans??{};if(!plain(quotas)||!plain(plans)||Object.keys(quotas).length>2000||Object.keys(plans).length>2000)fail('حصص تاريخية غير صالحة');
+  let qsum=0;const qs=Object.fromEntries(Object.entries(quotas).map(([a,q])=>{recordId(a);q=qty(q,1);qsum+=q;return[a,q]}));if(qsum>allocatedQuantity)fail('حصص الحارات تتجاوز المخصص');
+  const ps=Object.fromEntries(Object.entries(plans).map(([a,p])=>{recordId(a);if(!plain(p)||Object.keys(p).length>10000||!qs[a])fail('قائمة مستفيدين تاريخية غير صالحة');let n=0;const members=Object.fromEntries(Object.entries(p).map(([f,v])=>{recordId(f);v=qty(v,1);n+=v;return[f,v]}));if(n>qs[a])fail('خطة المستفيدين تتجاوز حصة الحارة');return[a,members]}));
+  const out={stockId:recordId(raw.stockId),areaId:areaId(raw.areaId),name:text(raw.name,120,true),legacyDate:date(raw.legacyDate??'',false,true),notes:text(raw.notes??'',2000),allocatedQuantity,distributedQuantity,quotas:qs,plans:ps,aidType:text(raw.aidType??'',120)};
+  if(new TextEncoder().encode(JSON.stringify(out)).length>440000)fail('خطة الحملة أكبر من حد البيانات الآمن');return out;
+ }
+ function delivery(raw){
+  exact(raw,['campaignId','familyId','areaId','quantity','originalQuantity','returnedQuantity','legacyDate','legacyActor','receiver','notes','familyName','returns']);
+  const quantity=qty(raw.quantity),originalQuantity=qty(raw.originalQuantity,1),returnedQuantity=qty(raw.returnedQuantity);if(quantity+returnedQuantity!==originalQuantity||!Array.isArray(raw.returns)||raw.returns.length>500)fail('سجل المرتجعات غير متوازن');
+  const returns=raw.returns.map(x=>{exact(x,['quantity','date','reason','actor']);return{quantity:qty(x.quantity,1),date:date(x.date,true,true),reason:text(x.reason,300,true),actor:text(x.actor??'',120)}});if(returns.reduce((n,x)=>n+x.quantity,0)!==returnedQuantity)fail('مجموع المرتجعات لا يطابق السجل');
+  const out={campaignId:recordId(raw.campaignId),familyId:recordId(raw.familyId),areaId:recordId(raw.areaId),quantity,originalQuantity,returnedQuantity,legacyDate:date(raw.legacyDate,true,true),legacyActor:text(raw.legacyActor??'',120),receiver:text(raw.receiver??'',180),notes:text(raw.notes??'',2000),familyName:text(raw.familyName??'',240),returns};if(new TextEncoder().encode(JSON.stringify(out)).length>440000)fail('سجل التسليم أكبر من حد النقل');return out;
+ }
+ root.AmalonaV7LegacyOperational=Object.freeze({research,cash,legacyCash,stock,campaign,delivery,mapState:Object.freeze(mapState)});
  if(typeof module!=='undefined'&&module.exports)module.exports=root.AmalonaV7LegacyOperational;
 })(globalThis);
