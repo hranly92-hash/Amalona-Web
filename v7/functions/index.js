@@ -34,3 +34,11 @@ exports.v7MarkMessageRead=callable(messages.markRead);
 
 exports.v7StartFamilyMigration=callable(migration.start);
 exports.v7AppendFamilyMigration=callable(migration.append);
+
+exports.v7ListFamilyMigrations=callable(migration.list);
+exports.v7BeginFamilyActivation=callable(migration.beginActivation);
+exports.v7ActivateFamilyBatch=callable(migration.activateBatch);
+exports.v7BeginFamilyRollback=callable(migration.beginRollback);
+exports.v7RollbackFamilyBatch=callable(migration.rollbackBatch);
+exports.v7BeginMigrationPurge=callable(migration.beginPurge);
+exports.v7PurgeMigrationBatch=callable(migration.purgeBatch);

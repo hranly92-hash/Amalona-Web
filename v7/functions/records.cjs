@@ -37,15 +37,16 @@ function createRecordsService({db,clock=()=>Date.now()}){
  const read=async(tx,path)=>{const d=await tx.get(db.doc(path));return d.exists?d.data():null};
  const put=(tx,path,value)=>tx.set(db.doc(path),value);
  const audit=(tx,o,u,op,action,at,target)=>put(tx,`${root(o)}/audit/${digest([u,op])}`,{actor:u,action,at,target});
- async function access(tx,o,u,at){
+ async function access(tx,o,u,at,allowMigration=false){
   const inst=await read(tx,root(o)),m=await read(tx,member(o,u));
   if(!inst?.active||m?.status!=='active'||!['owner','assistant','accountant','researcher','delegate'].includes(m.role)||m.role==='owner'&&inst.ownerUid!==u)fail('permission-denied','لا توجد عضوية نشطة في المؤسسة.');
+  if(inst.migrationLock){if(allowMigration)return {inst,m,scope:{institutionId:o,uid:u,role:m.role,migrationOnly:true,migrationPlanId:m.role==='owner'?inst.migrationLock:'',revision:m.revision||1}};fail('failed-precondition','المؤسسة مقفلة مؤقتًا لإتمام ترحيل البيانات.');}
   const hasTime=Number.isSafeInteger(m.startsAt)&&Number.isSafeInteger(m.endsAt)&&m.startsAt<=at&&at<m.endsAt;
   const scopedArea=fieldRole(m.role)&&hasTime&&validId(m.areaId)?await read(tx,area(o,m.areaId)):null;
   const assigned=!!scopedArea;
   return {inst,m,scope:{institutionId:o,uid:u,role:m.role,areaId:assigned?m.areaId:'',canManage:generalManager(m.role),canReadFamilies:generalManager(m.role)||assigned,canWriteFamilies:generalManager(m.role)||assigned,canResearch:generalManager(m.role)||assigned,canStock:generalManager(m.role),canAid:generalManager(m.role)||assigned,canFinance:generalManager(m.role)||m.role==='accountant',canMessage:true,managementContact:inst.ownerUid,assigned,startsAt:assigned?m.startsAt:null,endsAt:assigned?m.endsAt:null,revision:m.revision||1}};
  }
- async function getScope(auth,data){const u=requireIdentity(auth);keys(data,['institutionId']);const o=requireOrg(data.institutionId);return db.runTransaction(async tx=>(await access(tx,o,u,clock())).scope)}
+ async function getScope(auth,data){const u=requireIdentity(auth);keys(data,['institutionId']);const o=requireOrg(data.institutionId);return db.runTransaction(async tx=>(await access(tx,o,u,clock(),true)).scope)}
  async function assign(auth,data){
   const u=requireIdentity(auth);keys(data,['institutionId','uid','areaId','startsAt','endsAt','operationId']);const o=requireOrg(data.institutionId),target=data.uid,op=requireOp(data.operationId),a=requireId(data.areaId),start=integer(data.startsAt,0,8640000000000000),end=integer(data.endsAt,1,8640000000000000),at=clock();
   if(!validUid(target)||u===target||end<=start||end<=at||end-start>366*86400000)fail('invalid-argument','تحقق من المستخدم ومدة التكليف (حتى سنة).');
@@ -77,7 +78,7 @@ function createRecordsService({db,clock=()=>Date.now()}){
    if(collection==='families'){preserveExistingDetails(old,payload);if(payload.members.some(m=>m.events.length||m.aid.length)&&!old)fail('invalid-argument','السجل التاريخي الجديد يتطلب مسار الترحيل المخصص.');if(old){const known=new Set((old.members||[]).map(m=>m.id));if(payload.members.some(m=>!known.has(m.id)&&(m.events.length||m.aid.length)))fail('invalid-argument','لا يمكن إدخال تاريخ سابق عبر النموذج.');}}
    // Global sequence generation uses one per-institution counter, never a local number.
    let nextNumber=old?.number||0,counter=null;
-   if(collection==='families'&&!old){counter=await read(tx,`${root(o)}/internal/familyCounter`);nextNumber=(counter?.last||1000)+1;}
+   if(collection==='families'&&!old){counter=await read(tx,`${root(o)}/internal/familyCounter`);nextNumber=integer((counter?.last||1000)+1,1001,Number.MAX_SAFE_INTEGER);}
    const result={institutionId:o,collection,id:rid,revision:rev+1,...(collection==='families'?{number:nextNumber}:{})};
    put(tx,ref,{...payload,revision:result.revision,createdAt:old?.createdAt||at,updatedAt:at,updatedBy:u,...(collection==='families'?{number:nextNumber}:{})});
    if(counter!==null||collection==='families'&&!old)put(tx,`${root(o)}/internal/familyCounter`,{last:nextNumber});

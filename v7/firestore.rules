@@ -6,6 +6,7 @@ service cloud.firestore {
   function active(org){return verified() && exists(/databases/$(database)/documents/v7Institutions/$(org)/members/$(request.auth.uid)) && member(org).status == 'active' && get(/databases/$(database)/documents/v7Institutions/$(org)).data.active == true;}
   function owner(org){return active(org) && member(org).role == 'owner' && get(/databases/$(database)/documents/v7Institutions/$(org)).data.ownerUid == request.auth.uid;}
   function manager(org){return active(org) && (owner(org) || member(org).role == 'assistant');}
+  function ready(org){return active(org) && (!('migrationLock' in get(/databases/$(database)/documents/v7Institutions/$(org)).data) || get(/databases/$(database)/documents/v7Institutions/$(org)).data.migrationLock == '');}
   function finance(org){return active(org) && (manager(org) || member(org).role == 'accountant');}
   function field(org){let m = member(org); return active(org) && m.role in ['delegate','researcher'] && ('areaId' in m) && m.areaId is string && ('startsAt' in m) && ('endsAt' in m) && m.startsAt is int && m.endsAt is int && m.startsAt <= request.time.toMillis() && request.time.toMillis() < m.endsAt && exists(/databases/$(database)/documents/v7Institutions/$(org)/areas/$(m.areaId));}
   match /v7Users/{uid}/memberships/{org}{
@@ -30,32 +31,32 @@ service cloud.firestore {
     allow write: if false;
    }
    match /areas/{areaId}{
-    allow get: if manager(org) || (field(org) && member(org).areaId == areaId);
-    allow list: if manager(org);
+    allow get: if ready(org) && (manager(org) || (field(org) && member(org).areaId == areaId));
+    allow list: if ready(org) && manager(org);
     allow write: if false;
    }
    match /families/{familyId}{
-    allow get,list: if manager(org) || (field(org) && resource.data.areaId == member(org).areaId);
+    allow get,list: if ready(org) && (manager(org) || (field(org) && resource.data.areaId == member(org).areaId));
     allow write: if false;
    }
    match /research/{id}{
-    allow get,list: if manager(org) || (field(org) && resource.data.areaId == member(org).areaId);
+    allow get,list: if ready(org) && (manager(org) || (field(org) && resource.data.areaId == member(org).areaId));
     allow write: if false;
    }
    match /campaigns/{id}{
-    allow get,list: if manager(org) || (field(org) && resource.data.areaId == member(org).areaId);
+    allow get,list: if ready(org) && (manager(org) || (field(org) && resource.data.areaId == member(org).areaId));
     allow write: if false;
    }
    match /distributions/{id}{
-    allow get,list: if manager(org) || (field(org) && resource.data.areaId == member(org).areaId);
+    allow get,list: if ready(org) && (manager(org) || (field(org) && resource.data.areaId == member(org).areaId));
     allow write: if false;
    }
-   match /stock/{id}{allow get,list: if manager(org); allow write: if false;}
-   match /stockMovements/{id}{allow get,list: if manager(org); allow write: if false;}
-   match /vouchers/{id}{allow get,list: if finance(org); allow write: if false;}
-   match /financialBalances/{id}{allow get,list: if finance(org); allow write: if false;}
+   match /stock/{id}{allow get,list: if ready(org) && manager(org); allow write: if false;}
+   match /stockMovements/{id}{allow get,list: if ready(org) && manager(org); allow write: if false;}
+   match /vouchers/{id}{allow get,list: if ready(org) && finance(org); allow write: if false;}
+   match /financialBalances/{id}{allow get,list: if ready(org) && finance(org); allow write: if false;}
    match /messages/{id}{
-    allow get,list: if active(org) && request.auth.uid in resource.data.participants;
+    allow get,list: if ready(org) && request.auth.uid in resource.data.participants;
     allow write: if false;
    }
    match /notifications/{id}{

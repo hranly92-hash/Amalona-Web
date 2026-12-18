@@ -71,6 +71,11 @@ async function main(){
   const nq=query(collection(assigned,`${root(a)}/notifications`),where('recipientUid','==','assigned'),orderBy('createdAt','desc'),orderBy(documentId(),'desc'),limit(30));assert.equal((await assertSucceeds(getDocs(nq))).size,1);
   await assertFails(get(assigned,`${root(a)}/notifications/m2`));await assertFails(get(ownerA,`${root(a)}/notifications/m1`));await assertFails(updateDoc(doc(assigned,`${root(a)}/messages/m1`),{readAt:Date.now()}));await assertFails(setDoc(doc(ownerA,`${root(a)}/messages/fake`),{participants:['ownerA','assigned']}));
   for(const context of [ownerA,ownerB,assigned,cash]){await assertFails(get(context,`${root(a)}/migrationJobs/plan/families/staged`));await assertFails(setDoc(doc(context,`${root(a)}/migrationJobs/plan/families/fake`),{name:'Forged'}));}
+  await env.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),root(a)),{migrationLock:'a'.repeat(64)});});
+  for(const context of [ownerA,assigned,assistant]){await assertFails(get(context,`${root(a)}/families/sensitive`));await assertFails(get(context,`${root(a)}/areas/area-a`));}
+  await assertFails(list(ownerA,`${root(a)}/families`));await assertFails(getDocs(limited));await assertFails(list(cash,`${root(a)}/vouchers`));await assertSucceeds(get(ownerA,root(a)));await assertSucceeds(get(ownerB,`${root(b)}/families/sensitive`));await assertFails(updateDoc(doc(ownerA,root(a)),{migrationLock:''}));
+  await env.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),root(a)),{migrationLock:''});});
+  await assertSucceeds(get(ownerA,`${root(a)}/families/sensitive`));await assertSucceeds(get(assigned,`${root(a)}/families/sensitive`));
   console.log('V7 tenant isolation, operational permissions and message privacy verified.');
  }finally{await env.cleanup()}
 }
