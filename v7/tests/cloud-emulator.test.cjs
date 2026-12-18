@@ -12,7 +12,7 @@ const server=http.createServer((req,res)=>{
  await context.route('**/*',route=>{const u=new URL(route.request().url());return u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname)?route.continue():route.abort()});
  const p=await context.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error('browser:',e.message)});
  const url='http://127.0.0.1:'+server.address().port,tag=randomBytes(6).toString('hex'),owner='owner-'+tag,staff='staff-'+tag;
- await p.goto(url);await p.waitForFunction(()=>!!window.AmalonaV7EmulatorTest);await p.getByRole('button',{name:'لدي حساب سابق',exact:true}).click();
+ await p.goto(url);assert.equal(await p.locator("[data-v7-emulator-banner]").count(),1);await p.waitForFunction(()=>!!window.AmalonaV7EmulatorTest);await p.getByRole('button',{name:'لدي حساب سابق',exact:true}).click();
  await p.locator('[name=pin]').fill('482716');await p.locator('[name=repeat]').fill('482716');await p.locator('#access701gate button[type=submit]').click();await p.waitForFunction(()=>access701state()==='active');
  const panel=p.locator('[data-v7-institutions]');await panel.waitFor();await panel.getByRole('button',{name:'ربط حساب Google'}).waitFor();
  const identity=await p.evaluate(id=>AmalonaV7EmulatorTest.signInSynthetic(id),owner);assert.equal(identity.emailVerified,true);assert.equal(identity.provider,'google.com');
