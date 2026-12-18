@@ -3,6 +3,7 @@
 // Never read the legacy collections or accept an institution/actor inside a payload.
 const {createHash}=require('node:crypto');
 const {DomainError}=require('./domain.cjs');
+const {familyDetails,preserveExistingDetails}=require('./family-details.cjs');
 const fail=(c,m)=>{throw new DomainError(c,m)};
 const validUid=x=>typeof x==='string'&&/^[^/\u0000-\u001f]{1,128}$/.test(x);
 const validOrg=x=>typeof x==='string'&&/^org_[a-f0-9]{32}$/.test(x);
@@ -26,11 +27,11 @@ const membership=(o,u)=>`v7Users/${u}/memberships/${o}`;
 const operation=(u,op)=>`v7Accounts/${u}/operations/${op}`;
 const basicFields=['name','spouse','governorate','district','docType','doc','phone','job','housing','tenure','category','income','health','need','notes'];
 function familyPayload(raw){
- keys(raw,[...basicFields,'count','orphans','widows','active','areaId']);
+ keys(raw,[...basicFields,'count','orphans','widows','active','areaId','members','membersComplete']);
  const result={areaId:requireId(raw.areaId),active:raw.active};if(typeof result.active!=='boolean')fail('invalid-argument','حالة الأسرة غير صالحة.');
  for(const k of basicFields)result[k]=text(raw[k]??'',k==='notes'||k==='health'?2000:k==='phone'||k==='doc'?160:240,k==='name');
  result.count=integer(raw.count,1,1000);result.orphans=integer(raw.orphans??0,0,result.count);result.widows=integer(raw.widows??0,0,result.count);if(result.orphans+result.widows>result.count)fail('invalid-argument','أعداد الأفراد غير متسقة.');
- return result;
+ return {...result,...familyDetails(raw,result.count,result.orphans,result.widows)};
 }
 function createRecordsService({db,clock=()=>Date.now()}){
  const read=async(tx,path)=>{const d=await tx.get(db.doc(path));return d.exists?d.data():null};
@@ -73,6 +74,7 @@ function createRecordsService({db,clock=()=>Date.now()}){
    }
    if(prior){if(prior.hash!==hash)fail('already-exists','معرف العملية مستخدم.');return prior.result}
    if((old?.revision||0)!==rev)fail('aborted','السجل تغيّر. حدّث البيانات قبل الحفظ.');
+   if(collection==='families'){preserveExistingDetails(old,payload);if(payload.members.some(m=>m.events.length||m.aid.length)&&!old)fail('invalid-argument','السجل التاريخي الجديد يتطلب مسار الترحيل المخصص.');if(old){const known=new Set((old.members||[]).map(m=>m.id));if(payload.members.some(m=>!known.has(m.id)&&(m.events.length||m.aid.length)))fail('invalid-argument','لا يمكن إدخال تاريخ سابق عبر النموذج.');}}
    // Global sequence generation uses one per-institution counter, never a local number.
    let nextNumber=old?.number||0,counter=null;
    if(collection==='families'&&!old){counter=await read(tx,`${root(o)}/internal/familyCounter`);nextNumber=(counter?.last||1000)+1;}

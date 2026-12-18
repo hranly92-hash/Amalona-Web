@@ -1,0 +1,41 @@
+/* Local-only preview of a V6 JSON backup; no Firebase calls or mutation. */
+(function(root){
+ 'use strict';
+ const profile=['name','spouse','governorate','district','docType','doc','phone','job','housing','tenure','category','income','health','need','notes'];
+ const plain=x=>x&&typeof x==='object'&&!Array.isArray(x);
+ const id=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,120}$/.test(x);
+ const string=(x)=>x===null||x===undefined?'':typeof x==='string'||typeof x==='number'?String(x):(()=>{throw Error('قيمة نصية غير مدعومة')})();
+ const integer=(x)=>typeof x==='number'&&Number.isSafeInteger(x)?x:(typeof x==='string'&&/^\d+$/.test(x)&&Number.isSafeInteger(Number(x))?Number(x):NaN);
+ const stable=x=>Array.isArray(x)?x.map(stable):plain(x)?Object.fromEntries(Object.keys(x).sort().map(k=>[k,stable(x[k])])):x;
+ const digest=async value=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(stable(value))))),x=>x.toString(16).padStart(2,'0')).join('');
+ const member=(m,i)=>{if(!plain(m))throw Error('سجل فرد غير صالح');if(m.id34&&!id(m.id34))throw Error('معرف فرد غير صالح');if(m.life34&&!['حي','متوفى'].includes(m.life34))throw Error('حالة فرد غير معروفة');return {id:m.id34||'legacy_person_'+i,name:string(m.name),relation:string(m.relation),gender:string(m.gender34),birthDate:string(m.birth34),approxAge:string(m.age),social:string(m.social34),education:string(m.education34),health:string(m.health34),clothingSize:string(m.size),shoeSize:string(m.shoe34),notes:string(m.note34),deathDate:string(m.death34),active:m.life34!=='متوفى',orphan:m.orphan34===true,events:(m.events34??[]).map(h=>({id:h.id,type:string(h.type),date:string(h.date),note:string(h.note),actor:string(h.actor)})),aid:(m.aid34??[]).map(h=>({id:h.id,type:string(h.type),date:string(h.date),quantity:string(h.qty),source:string(h.source),actor:string(h.actor)}))}};
+ function validText(x,max,required=false){if(typeof x!=='string'||x.length>max||required&&!x.trim()||/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(x))throw Error('حقل نصي غير صالح أو يتجاوز الطول المعتمد');}
+ function validDate(x,required=false){if(!x&&!required)return;if(!/^\d{4}-\d{2}-\d{2}$/.test(x)||isNaN(Date.parse(x))||new Date(x).toISOString().slice(0,10)!==x||x<'1900-01-01'||x>new Date().toISOString().slice(0,10))throw Error('تاريخ فرد أو حدث غير صالح');}
+ function validateMember(m){for(const k of ['name','relation','gender','birthDate','approxAge','social','education','health','clothingSize','shoeSize','notes','deathDate'])validText(m[k],['health','notes'].includes(k)?1000:240,k==='name');validDate(m.birthDate);validDate(m.deathDate);if(m.deathDate&&(m.active||m.birthDate&&m.deathDate<m.birthDate)||m.approxAge!==''&&(!/^\d{1,3}$/.test(m.approxAge)||Number(m.approxAge)>130)||m.gender&&!['ذكر','أنثى'].includes(m.gender))throw Error('حالة أو عمر الفرد غير متوافق');for(const [list,kind] of [[m.events,'event'],[m.aid,'aid']]){if(list.length>100)throw Error('سجل تاريخي يتجاوز 100 حدث');const seen=new Set();for(const h of list){if(typeof h.id!=='string'||! /^[A-Za-z0-9_-]{1,128}$/.test(h.id)||seen.has(h.id))throw Error('معرف حدث غير صالح أو مكرر');seen.add(h.id);validText(h.type,120,true);validText(h.actor,120);validDate(h.date,true);if(kind==='event')validText(h.note,1000);else{validText(h.quantity,120,true);validText(h.source,240,true)}}}}
+ async function makePlan(db){
+  if(!plain(db)||db.version!==1||!Array.isArray(db.areas)||!Array.isArray(db.families)||db.areas.length>2000||db.families.length>10000)throw Error('ملف نسخة آمالنا القديمة غير متوافق أو يتجاوز الحد.');
+  const errors=[],rows=[],areaIds=new Set(),familyIds=new Set(),numbers=new Set(),peopleIds=new Set();let people=0,events=0,aid=0;
+  for(const [i,a] of db.areas.entries()){try{if(!plain(a)||!id(a.id)||areaIds.has(a.id)||typeof a.name!=='string'||!a.name.trim()||a.name.length>120)throw Error('معرف أو اسم حارة غير صالح أو مكرر');areaIds.add(a.id);rows.push({kind:'area',id:'legacy_'+a.id,record:{name:a.name.trim()}})}catch(e){errors.push('الحارة '+(i+1)+': '+e.message)}}
+  for(const [i,f] of db.families.entries()){try{
+   if(!plain(f)||!id(f.id)||familyIds.has(f.id)||!areaIds.has(f.area))throw Error('معرف أسرة مكرر أو حارة غير موجودة');
+   const number=integer(f.number),count=integer(f.count),orphans=integer(f.orphans??0),widows=integer(f.widows??0);
+   if(!Number.isSafeInteger(number)||number<1||numbers.has(number)||!Number.isSafeInteger(count)||count<1||count>1000||!Number.isSafeInteger(orphans)||!Number.isSafeInteger(widows)||orphans<0||widows<0||orphans+widows>count||typeof f.active!=='boolean'||typeof f.name!=='string'||!f.name.trim())throw Error('رقم أو أعداد أو حالة الأسرة غير صالحة أو مكررة');
+   if(f.members!==undefined&&!Array.isArray(f.members))throw Error('سجل أفراد غير صالح');const members=(f.members||[]).map(member);if(members.length>100)throw Error('عدد أفراد السجل أكثر من 100');const localIds=new Set();for(const m of members){validateMember(m);if(localIds.has(m.id)||!m.name.trim()||m.id.startsWith('legacy_person_')===false&&peopleIds.has(m.id))throw Error('فرد مكرر أو غير مسمى');localIds.add(m.id);}
+   const live=members.filter(m=>m.active),o=live.filter(m=>m.orphan).length,w=live.filter(m=>m.social==='أرملة').length,complete=f.peopleComplete34===true;if(live.length>count||o>orphans||w>widows||complete&&(live.length!==count||o!==orphans||w!==widows))throw Error('سجل الأفراد لا يتوافق مع إجمالي الأسرة');
+   const record={areaId:'legacy_'+f.area,active:f.active,count,orphans,widows,members,membersComplete:complete};for(const k of profile){record[k]=string(f[k]);validText(record[k],k==='notes'||k==='health'?2000:k==='doc'||k==='phone'?160:240,k==='name');if(/[\u0000-\u001f]/.test(record[k]))throw Error('حقل أسرة يحتوي محارف غير مدعومة');}
+   if(new TextEncoder().encode(JSON.stringify(record)).length>450000)throw Error('ملف الأسرة يتجاوز حجم النقل الآمن');
+   for(const m of members){if(!m.id.startsWith('legacy_person_'))peopleIds.add(m.id);events+=m.events.length;aid+=m.aid.length;}people+=members.length;
+   familyIds.add(f.id);numbers.add(number);rows.push({kind:'family',id:'legacy_'+f.id,number,record});
+  }catch(e){errors.push('الأسرة '+(i+1)+': '+e.message)}}
+  const legacyOnly={staff:db.staff?.length||0,requests:db.requests?.length||0,annualTasks:Object.values(db.cycles||{}).reduce((n,c)=>n+Object.keys(c?.tasks||{}).length,0),campaigns:db.campaigns?.length||0,stock:db.stock?.length||0,logs:db.logs?.length||0,history:db.families.reduce((n,f)=>n+(Array.isArray(f?.history)?f.history.length:0),0),sponsorships:db.sponsorships?.length||0};
+  // Count every non-empty top-level section not part of the family import, including financial extensions.
+  const excludedSections=Object.keys(db).filter(k=>!['version','areas','families','seq','year','demo','settings'].includes(k)&&((Array.isArray(db[k])&&db[k].length)||plain(db[k])&&Object.keys(db[k]).length)).sort();
+  const counts={areas:areaIds.size,families:familyIds.size,people,events,aid};
+  if(errors.length)return {counts,legacyOnly,excludedSections,errors,batches:[],manifest:null};
+  const batches=[];let current=[],bytes=0;for(const row of rows){const size=new TextEncoder().encode(JSON.stringify(row)).length;if(current.length&&(current.length>=20||bytes+size>480000)){batches.push(current);current=[];bytes=0}current.push(row);bytes+=size;}if(current.length)batches.push(current);
+  if(batches.length>1500)throw Error('عدد دفعات النقل يتجاوز الحد.');if(!batches.length)throw Error('لا توجد حارات أو أسر لنقلها.');const hashes=[];for(const batch of batches)hashes.push(await digest(batch));
+  const manifest={version:1,areas:counts.areas,families:counts.families,hashes};const planId=await digest(manifest);
+  return {counts,legacyOnly,excludedSections,errors,batches,manifest,planId};
+ }
+ root.AmalonaV7MigrationPlan=Object.freeze({makePlan,digest});if(typeof module!=='undefined'&&module.exports)module.exports=root.AmalonaV7MigrationPlan;
+})(globalThis);

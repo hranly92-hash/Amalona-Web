@@ -15,7 +15,7 @@ async function main(){
    }
    await put(`${root(a)}/requests/pending`,{status:'pending'});await put(`v7Users/pending/memberships/${a}`,{status:'pending'});
    await put(`${root(a)}/families/sensitive`,{name:'Synthetic data',areaId:'area-a'});await put(`${root(a)}/finance/sensitive`,{amount:100});await put('institutionFresh/governance',{ownerUid:'ownerA'});
-   await put(`${root(a)}/audit/log`,{actor:'ownerA'});
+   await put(`${root(a)}/audit/log`,{actor:'ownerA'});await put(`${root(a)}/migrationJobs/plan/families/staged`,{name:'Staged synthetic record'});
    await put(`${root(a)}/areas/area-a`,{name:'أ'});await put(`${root(a)}/areas/area-other`,{name:'أخرى'});
    await put(`${root(b)}/areas/area-b`,{name:'ب'});
    await put(`${root(a)}/families/other`,{name:'Synthetic other area',areaId:'area-other'});
@@ -70,6 +70,7 @@ async function main(){
   const mq=query(collection(assigned,`${root(a)}/messages`),where('participants','array-contains','assigned'),orderBy('sentAt','desc'),orderBy(documentId(),'desc'),limit(101));assert.equal((await assertSucceeds(getDocs(mq))).size,1);
   const nq=query(collection(assigned,`${root(a)}/notifications`),where('recipientUid','==','assigned'),orderBy('createdAt','desc'),orderBy(documentId(),'desc'),limit(30));assert.equal((await assertSucceeds(getDocs(nq))).size,1);
   await assertFails(get(assigned,`${root(a)}/notifications/m2`));await assertFails(get(ownerA,`${root(a)}/notifications/m1`));await assertFails(updateDoc(doc(assigned,`${root(a)}/messages/m1`),{readAt:Date.now()}));await assertFails(setDoc(doc(ownerA,`${root(a)}/messages/fake`),{participants:['ownerA','assigned']}));
+  for(const context of [ownerA,ownerB,assigned,cash]){await assertFails(get(context,`${root(a)}/migrationJobs/plan/families/staged`));await assertFails(setDoc(doc(context,`${root(a)}/migrationJobs/plan/families/fake`),{name:'Forged'}));}
   console.log('V7 tenant isolation, operational permissions and message privacy verified.');
  }finally{await env.cleanup()}
 }

@@ -7,12 +7,14 @@ const {createService,DomainError}=require('./domain.cjs');
 const {createRecordsService}=require('./records.cjs');
 const {createOperationsService}=require('./operations.cjs');
 const {createMessagesService}=require('./messages.cjs');
+const {createMigrationService}=require('./migration.cjs');
 initializeApp();
 const enabled=defineBoolean('AMALONA_V7_ENABLE',{default:false});
 const service=createService({db:getFirestore()});
 const records=createRecordsService({db:getFirestore()});
 const operations=createOperationsService({db:getFirestore()});
 const messages=createMessagesService({db:getFirestore()});
+const migration=createMigrationService({db:getFirestore()});
 function callable(action){return onCall({region:'us-central1',maxInstances:3,timeoutSeconds:30,enforceAppCheck:true},async req=>{
  if(!enabled.value())throw new HttpsError('failed-precondition','الإصدار السابع غير مفعّل بعد.');
  try{return await action(req.auth,req.data)}catch(e){if(e instanceof DomainError)throw new HttpsError(e.code,e.message);console.error('V7 operation failed',e?.code||'unknown');throw new HttpsError('internal','تعذر تنفيذ العملية. أعد المحاولة.');}
@@ -29,3 +31,6 @@ exports.v7OperationalCommand=callable(operations.command);
 
 exports.v7SendMessage=callable(messages.send);
 exports.v7MarkMessageRead=callable(messages.markRead);
+
+exports.v7StartFamilyMigration=callable(migration.start);
+exports.v7AppendFamilyMigration=callable(migration.append);
