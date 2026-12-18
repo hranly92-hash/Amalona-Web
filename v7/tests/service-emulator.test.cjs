@@ -1,7 +1,8 @@
 'use strict';
 const assert=require('node:assert/strict'),{randomBytes}=require('node:crypto');
-const {initializeApp,deleteApp}=require('../functions/node_modules/firebase-admin/app');
-const {getFirestore}=require('../functions/node_modules/firebase-admin/firestore');
+const requireFunctions=require('node:module').createRequire(require('node:path').resolve(__dirname,'../functions/package.json'));
+const {initializeApp,deleteApp}=requireFunctions('firebase-admin/app');
+const {getFirestore}=requireFunctions('firebase-admin/firestore');
 const {createService}=require('../functions/domain.cjs'),{createRecordsService}=require('../functions/records.cjs');
 (async()=>{
  if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Real transaction test refuses non-emulator Firestore.');
