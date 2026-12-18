@@ -1,0 +1,7 @@
+// The host must supply a separately configured Firebase app and Auth instance.
+// No production project ID, hidden secrets, or automatic legacy connection.
+export function createV7Cloud({auth,db,functions,authSdk,firestoreSdk,functionsSdk}){
+ const call=async(name,data)=>{const u=auth.currentUser?.uid;if(!u)throw Error('sign in required');const res=await functionsSdk.httpsCallable(functions,name)(data);if(auth.currentUser?.uid!==u)throw Error('session changed');return res.data};
+ const list=async(...path)=>{const u=auth.currentUser?.uid;if(!u)throw Error('sign in required');const r=await firestoreSdk.getDocsFromServer(firestoreSdk.collection(db,...path));if(auth.currentUser?.uid!==u)throw Error('session changed');return r.docs.map(d=>({...d.data(),uid:d.id}))};
+ return Object.freeze({currentUser:()=>auth.currentUser,onAuthChange:fn=>authSdk.onAuthStateChanged(auth,fn),signIn:async()=>{const provider=new authSdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});const result=await authSdk.signInWithPopup(auth,provider);if(!result.user.emailVerified){await authSdk.signOut(auth);throw Error('verified account required')}return result.user},signOut:()=>authSdk.signOut(auth),listMemberships:()=>list('v7Users',auth.currentUser?.uid,'memberships'),listRequests:org=>list('v7Institutions',org,'requests'),listMembers:org=>list('v7Institutions',org,'members'),create:data=>call('v7CreateInstitution',data),join:data=>call('v7RequestMembership',data),decide:data=>call('v7DecideMembership',data)});
+}

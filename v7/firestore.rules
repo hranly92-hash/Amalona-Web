@@ -1,0 +1,33 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function verified(){return request.auth != null && request.auth.token.email_verified == true && request.auth.token.firebase.sign_in_provider == 'google.com';}
+  function member(org){return get(/databases/$(database)/documents/v7Institutions/$(org)/members/$(request.auth.uid)).data;}
+  function active(org){return verified() && exists(/databases/$(database)/documents/v7Institutions/$(org)/members/$(request.auth.uid)) && member(org).status == 'active' && get(/databases/$(database)/documents/v7Institutions/$(org)).data.active == true;}
+  function owner(org){return active(org) && member(org).role == 'owner' && get(/databases/$(database)/documents/v7Institutions/$(org)).data.ownerUid == request.auth.uid;}
+  match /v7Users/{uid}/memberships/{org}{
+   allow get,list: if verified() && request.auth.uid == uid;
+   allow write: if false;
+  }
+  match /v7Institutions/{org}{
+   allow get: if active(org);
+   allow list,write: if false;
+   match /members/{uid}{
+    allow get: if active(org) && (request.auth.uid == uid || owner(org));
+    allow list: if owner(org);
+    allow write: if false;
+   }
+   match /requests/{uid}{
+    allow get: if verified() && (request.auth.uid == uid || owner(org));
+    allow list: if owner(org);
+    allow write: if false;
+   }
+   match /audit/{event}{
+    allow get,list: if owner(org);
+    allow write: if false;
+   }
+   // Sensitive domain records are intentionally closed until each module has scoped rules.
+  }
+  match /{document=**}{allow read,write: if false;}
+ }
+}
