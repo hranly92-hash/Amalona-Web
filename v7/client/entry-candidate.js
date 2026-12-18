@@ -18,7 +18,7 @@ access701screen=function(force=false){
  add('ابدأ الاستخدام',()=>{v7WelcomeSelection='local';access701screen(true)},true);
  // Existing accounts use the protected V6 enrollment/recovery path in this candidate.
  // V7 restoration is deliberately not enabled until tenant-scoped workspaces are ready.
- add('لدي حساب سابق',()=>{if(globalThis.AmalonaV7TestCloud){v7WelcomeSelection='recover';access701screen(true)}else access701handle(q89addUser)});
+ add('لدي حساب سابق',()=>{if((globalThis.AmalonaV7Cloud||globalThis.AmalonaV7TestCloud)){v7WelcomeSelection='recover';access701screen(true)}else access701handle(q89addUser)});
  // Keep the normal status node so failed recovery is visible rather than lost.
  const status=card.querySelector('#access701message');if(status)panel.append(status);
  card.replaceChildren(panel);return result;
@@ -27,7 +27,7 @@ const v7OldMount=access707mount;
 access707mount=function(){
  v7OldMount();const host=document.querySelector('#access707settings');
  if(!host||!['active','staff-active'].includes(access701state()))return;
- const cloud=globalThis.AmalonaV7TestCloud||null,id=access705entry?.id||'';
+ const cloud=(globalThis.AmalonaV7Cloud||globalThis.AmalonaV7TestCloud)||null,id=access705entry?.id||'';
  // Cloud authentication is never carried into another local device workspace.
  if(cloud&&id&&v7BoundWorkspace&&id!==v7BoundWorkspace&&!v7ClearingCloud){v7ClearingCloud=true;const old=host.querySelector('[data-v7-institutions]');old?.v7CloseWorkspace?.();old?.remove();cloud.signOut().then(()=>{v7BoundWorkspace=id;v7ClearingCloud=false;access707mount()}).catch(()=>{v7ClearingCloud=false;globalThis.AmalonaV7InstitutionSettings.mount(host,null)});return}
  if(v7ClearingCloud)return;

@@ -29,4 +29,5 @@ Object.defineProperty(window,'AmalonaV7EmulatorTest',{value:Object.freeze({
  async token(){return auth.currentUser?.getIdToken()||'';},
  signOut:()=>authSdk.signOut(auth)
 }),writable:false,configurable:false});
+const banner=document.createElement('div');banner.dataset.v7EmulatorBanner='1';banner.setAttribute('role','status');banner.textContent='بيئة محاكاة منفصلة — بيانات اصطناعية فقط.';banner.style.cssText='position:fixed;z-index:100000;inset:auto 0 0;padding:4px;text-align:center;background:#fef3c7;color:#713f12;pointer-events:none;font-size:12px';document.body.append(banner);
 window.dispatchEvent(new Event('amalona-v7-cloud-ready'));

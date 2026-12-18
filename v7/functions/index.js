@@ -8,16 +8,23 @@ const {createRecordsService}=require('./records.cjs');
 const {createOperationsService}=require('./operations.cjs');
 const {createMessagesService}=require('./messages.cjs');
 const {createMigrationService}=require('./migration.cjs');
-const {isIsolatedEmulator}=require('./runtime-mode.cjs');
+const {isIsolatedEmulator,isStagingProject}=require('./runtime-mode.cjs');
+const {createPushService}=require('./push.cjs');
+const {getMessaging}=require('firebase-admin/messaging');
+const {onDocumentCreated}=require('firebase-functions/v2/firestore');
 initializeApp();
 const enabled=defineBoolean('AMALONA_V7_ENABLE',{default:false});
+const pushEnabled=defineBoolean('AMALONA_V7_PUSH_ENABLE',{default:false});
+const projectId=()=>process.env.GCLOUD_PROJECT||process.env.GOOGLE_CLOUD_PROJECT||'';
+const stageActive=()=>isStagingProject(projectId())&&enabled.value();
+const push=createPushService({db:getFirestore(),sendMulticast:payload=>getMessaging().sendEachForMulticast(payload),webLink:isStagingProject(projectId())?'https://'+projectId()+'.web.app/':null});
 const service=createService({db:getFirestore()});
 const records=createRecordsService({db:getFirestore()});
 const operations=createOperationsService({db:getFirestore()});
 const messages=createMessagesService({db:getFirestore()});
 const migration=createMigrationService({db:getFirestore()});
 function callable(action){return onCall({region:'us-central1',maxInstances:3,timeoutSeconds:30,enforceAppCheck:true},async req=>{
- if(!isIsolatedEmulator(process.env)&&!enabled.value())throw new HttpsError('failed-precondition','الإصدار السابع غير مفعّل بعد.');
+ if(!isIsolatedEmulator(process.env)&&!stageActive())throw new HttpsError('failed-precondition','الإصدار السابع غير مفعّل بعد.');
  try{return await action(req.auth,req.data)}catch(e){if(e instanceof DomainError)throw new HttpsError(e.code,e.message);console.error('V7 operation failed',e?.code||'unknown');throw new HttpsError('internal','تعذر تنفيذ العملية. أعد المحاولة.');}
 })}
 exports.v7CreateInstitution=callable(service.create);
@@ -43,3 +50,10 @@ exports.v7BeginFamilyRollback=callable(migration.beginRollback);
 exports.v7RollbackFamilyBatch=callable(migration.rollbackBatch);
 exports.v7BeginMigrationPurge=callable(migration.beginPurge);
 exports.v7PurgeMigrationBatch=callable(migration.purgeBatch);
+
+exports.v7RegisterPush=callable(push.register);
+exports.v7UnregisterPush=callable(push.unregister);
+exports.v7DeliverPush=onDocumentCreated({document:'v7Institutions/{institutionId}/notifications/{noticeId}',region:'us-central1',maxInstances:2,retry:false},async event=>{
+ if(isIsolatedEmulator(process.env)||!stageActive()||!pushEnabled.value())return;
+ try{await push.deliver(event.params.institutionId,event.data?.data());}catch(e){console.error('V7 push delivery failed',e?.code||'unknown')}
+});

@@ -19,7 +19,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - run: node --test v7/tests/domain.test.cjs v7/tests/records.test.cjs v7/tests/tenant-session.test.cjs v7/tests/operations.test.cjs v7/tests/messages.test.cjs v7/tests/migration.test.cjs v7/tests/firebase-adapter.test.cjs
+      - run: node --test v7/tests/domain.test.cjs v7/tests/records.test.cjs v7/tests/tenant-session.test.cjs v7/tests/operations.test.cjs v7/tests/messages.test.cjs v7/tests/migration.test.cjs v7/tests/firebase-adapter.test.cjs v7/tests/staging-push.test.cjs
       - name: Pin candidate test dependency resolution
         run: npm pkg set overrides.ws=8.23.3
       - run: npm install --no-save --package-lock=false firebase@13.5.1 @firebase/rules-unit-testing@6.0.0 firebase-tools@16.0.0 playwright@1.62.1 esbuild@0.28.2
@@ -31,5 +31,6 @@ jobs:
       - run: bash scripts/build-firebase.sh && node scripts/build-direct-candidate.cjs
       - run: STAFF_ROLES_CANDIDATE=1 REALTIME_CANDIDATE=1 MESSAGES_CANDIDATE=1 NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 node scripts/build-fresh-start.cjs && node v7/build-candidate.cjs
       - run: node v7/tests/entry.test.cjs
+      - run: node v7/tests/staging-build.test.cjs
       - run: node v7/build-emulator-candidate.cjs
       - run: npx firebase emulators:exec --only auth,firestore,functions --project demo-amalona-v7 --config v7/firebase.emulator.json "node v7/tests/cloud-emulator.test.cjs"

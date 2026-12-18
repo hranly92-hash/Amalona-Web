@@ -12,7 +12,7 @@ const server=http.createServer((req,res)=>{
  await context.route('**/*',route=>{const u=new URL(route.request().url());return u.protocol==='http:'&&['127.0.0.1','localhost'].includes(u.hostname)?route.continue():route.abort()});
  const p=await context.newPage(),errors=[];p.on('pageerror',e=>{errors.push(e.message);console.error('browser:',e.message)});
  const url='http://127.0.0.1:'+server.address().port,tag=randomBytes(6).toString('hex'),owner='owner-'+tag,staff='staff-'+tag;
- await p.goto(url);assert.equal(await p.locator("[data-v7-emulator-banner]").count(),1);await p.waitForFunction(()=>!!window.AmalonaV7EmulatorTest);await p.getByRole('button',{name:'لدي حساب سابق',exact:true}).click();
+ await p.goto(url);await p.waitForFunction(()=>!!window.AmalonaV7EmulatorTest);await p.locator("[data-v7-emulator-banner]").waitFor({state:"attached"});await p.getByRole('button',{name:'لدي حساب سابق',exact:true}).click();
  await p.locator('[name=pin]').fill('482716');await p.locator('[name=repeat]').fill('482716');await p.locator('#access701gate button[type=submit]').click();await p.waitForFunction(()=>access701state()==='active');
  const panel=p.locator('[data-v7-institutions]');await panel.waitFor();await panel.getByRole('button',{name:'ربط حساب Google'}).waitFor();
  const identity=await p.evaluate(id=>AmalonaV7EmulatorTest.signInSynthetic(id),owner);assert.equal(identity.emailVerified,true);assert.equal(identity.provider,'google.com');
@@ -43,6 +43,7 @@ const server=http.createServer((req,res)=>{
   const raw=await fetch('http://127.0.0.1:5101/demo-amalona-v7/us-central1/v7GetInstitutionScope',{method:'POST',headers:{'Content-Type':'application/json','Authorization':'Bearer '+await AmalonaV7EmulatorTest.token()},body:JSON.stringify({data:{institutionId:a}})});
   return {assigned:scope.assigned,role:scope.role,families:(await api.listRecords(scope,'families')).records.map(x=>x.name),permission,withoutAppCheck:raw.status};
  },{...ids,staff});assert.deepEqual(result,{assigned:true,role:'delegate',families:['أسرة أ'],permission:'functions/permission-denied',withoutAppCheck:401});console.log('Verified delegation, server-side isolation, and rejection of requests without App Check.');
+ const pushResult=await p.evaluate(async()=>{const token='synthetic_device_token_abcdef1234567890';const reg=await AmalonaV7TestCloud.registerPush({token});const removed=await AmalonaV7TestCloud.unregisterPush({token});return{registered:reg.registered,removed:removed.registered}});assert.deepEqual(pushResult,{registered:true,removed:false});console.log('Real callable push device registration/unregistration passed; external delivery disabled in emulator.');
  await p.evaluate(id=>AmalonaV7EmulatorTest.signInSynthetic(id),owner);await panel.getByText('البريد المؤكد: '+owner+'@example.test').waitFor();
  await p.evaluate(async({a,uid})=>{await AmalonaV7TestCloud.decide({institutionId:a,uid,decision:'revoke',operationId:crypto.randomUUID().replace(/-/g,'')})},{a:ids.a,uid:member.uid});
  const revoked=await p.evaluate(async({a,staff})=>{await AmalonaV7EmulatorTest.signInSynthetic(staff);try{await AmalonaV7TestCloud.getScope(a);return 'accepted'}catch(e){return e.code}},{a:ids.a,staff});assert.equal(revoked,'functions/permission-denied');
