@@ -7,7 +7,7 @@ import {initializeAppCheck,CustomProvider} from 'firebase/app-check';
 import {createV7Cloud} from './firebase-adapter.mjs';
 
 const LOOPBACK=new Set(['127.0.0.1','localhost']);
-if(location.protocol!=='http:'||!LOOPBACK.has(location.hostname)||window.AmalonaNative)throw Error('V7 emulator bundle can only run on a loopback browser');
+if(location.protocol!=='http:'||!LOOPBACK.has(location.hostname)||!window.AmalonaWeb||typeof window.AmalonaNative?.workspaceId==='function'||typeof window.AmalonaNative?.checkAppUpdate==='function')throw Error('V7 emulator bundle can only run on a loopback browser');
 const PROJECT='demo-amalona-v7',APP_ID='1:1234567890:web:0000000000000000000000';
 const app=initializeApp({apiKey:'fake-api-key',authDomain:PROJECT+'.firebaseapp.com',projectId:PROJECT,appId:APP_ID},'amalona-v7-emulator');
 const auth=authSdk.initializeAuth(app,{persistence:authSdk.inMemoryPersistence,popupRedirectResolver:authSdk.browserPopupRedirectResolver});
