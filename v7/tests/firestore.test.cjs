@@ -14,6 +14,7 @@ async function main(){
     await put(`${root(o)}/members/${u}`,{role,status});await put(`v7Users/${u}/memberships/${o}`,{institutionId:o,role,status});
    }
    await put(`${root(a)}/requests/pending`,{status:'pending'});await put(`v7Users/pending/memberships/${a}`,{status:'pending'});
+   await put(`${root(a)}/workTasks/area-task`,{areaId:'area-a',assigneeUid:'',title:'Area only'});await put(`${root(a)}/workTasks/staff-task`,{areaId:'',assigneeUid:'cash',title:'Personal task'});await put(`${root(b)}/workTasks/other-task`,{areaId:'area-a',assigneeUid:'cash',title:'Other tenant'});
    await put(`${root(a)}/families/sensitive`,{name:'Synthetic data',areaId:'area-a'});await put(`${root(a)}/finance/sensitive`,{amount:100});await put('institutionFresh/governance',{ownerUid:'ownerA'});
    await put(`${root(a)}/audit/log`,{actor:'ownerA'});await put(`${root(a)}/migrationJobs/plan/families/staged`,{name:'Staged synthetic record'});
    await put(`${root(a)}/areas/area-a`,{name:'أ'});await put(`${root(a)}/areas/area-other`,{name:'أخرى'});
@@ -25,7 +26,7 @@ async function main(){
    await put(`${root(a)}/members/assistant`,{role:'assistant',status:'active'});
    await put(`${root(a)}/members/cash`,{role:'accountant',status:'active'});
    for(const c of ['research','campaigns','distributions']){await put(`${root(a)}/${c}/one`,{areaId:'area-a'});await put(`${root(a)}/${c}/two`,{areaId:'area-other'});await put(`${root(b)}/${c}/one`,{areaId:'area-b'});}
-   for(const c of ['stock','stockMovements','legacyCampaigns','legacyDistributions','vouchers','financialBalances','legacyCashRegisters']){await put(`${root(a)}/${c}/one`,{synthetic:true});await put(`${root(b)}/${c}/one`,{synthetic:true});}
+   for(const c of ['stock','stockMovements','legacyCampaigns','legacyDistributions','legacyStaff','vouchers','financialBalances','legacyCashRegisters']){await put(`${root(a)}/${c}/one`,{synthetic:true});await put(`${root(b)}/${c}/one`,{synthetic:true});}
    await put(`${root(a)}/messages/m1`,{participants:['ownerA','assigned'],senderUid:'ownerA',recipientUid:'assigned',sentAt:now,body:'Synthetic'});
    await put(`${root(a)}/messages/m2`,{participants:['assistant','cash'],senderUid:'assistant',recipientUid:'cash',sentAt:now+1,body:'Private'});
    await put(`${root(a)}/notifications/m1`,{recipientUid:'assigned',createdAt:now,kind:'message'});
@@ -59,12 +60,14 @@ async function main(){
   await assertSucceeds(list(assistant,`${root(a)}/families`));await assertSucceeds(list(assistant,`${root(a)}/members`));await assertFails(get(assistant,`${root(b)}/families/sensitive`));
   for(const d of [assigned,ownerA,assistant])await assertFails(setDoc(doc(d,`${root(a)}/families/f`),{areaId:'area-a',name:'forged write'}));
   const cash=auth('cash');
+  const workPath=`${root(a)}/workTasks`;await assertSucceeds(list(ownerA,workPath));await assertSucceeds(get(assigned,workPath+'/area-task'));await assertFails(get(expired,workPath+'/area-task'));await assertFails(get(cash,workPath+'/area-task'));await assertSucceeds(get(cash,workPath+'/staff-task'));await assertFails(get(assigned,workPath+'/staff-task'));await assertFails(get(cash,`${root(b)}/workTasks/other-task`));await assertFails(list(assigned,workPath));await assertSucceeds(getDocs(query(collection(assigned,workPath),where('areaId','==','area-a'),orderBy(documentId()),limit(2))));await assertSucceeds(getDocs(query(collection(cash,workPath),where('assigneeUid','==','cash'),orderBy(documentId()),limit(2))));await assertFails(setDoc(doc(cash,workPath+'/staff-task'),{title:'forged'}));
+
   for(const c of ['research','campaigns','distributions']){
    await assertSucceeds(get(assigned,`${root(a)}/${c}/one`));await assertFails(get(assigned,`${root(a)}/${c}/two`));await assertFails(get(assigned,`${root(b)}/${c}/one`));await assertFails(list(assigned,`${root(a)}/${c}`));
    assert.equal((await assertSucceeds(getDocs(query(collection(assigned,`${root(a)}/${c}`),where('areaId','==','area-a'),orderBy(documentId()),limit(100))))).size,1);
    await assertFails(get(expired,`${root(a)}/${c}/one`));await assertFails(get(cash,`${root(a)}/${c}/one`));await assertFails(setDoc(doc(ownerA,`${root(a)}/${c}/x`),{areaId:'area-a'}));
   }
-  for(const c of ['stock','stockMovements','legacyCampaigns','legacyDistributions']){await assertSucceeds(list(assistant,`${root(a)}/${c}`));await assertFails(list(assigned,`${root(a)}/${c}`));await assertFails(list(cash,`${root(a)}/${c}`));await assertFails(get(ownerB,`${root(a)}/${c}/one`));}
+  for(const c of ['stock','stockMovements','legacyCampaigns','legacyDistributions','legacyStaff']){await assertSucceeds(list(assistant,`${root(a)}/${c}`));await assertFails(list(assigned,`${root(a)}/${c}`));await assertFails(list(cash,`${root(a)}/${c}`));await assertFails(get(ownerB,`${root(a)}/${c}/one`));}
   for(const c of ['vouchers','financialBalances','legacyCashRegisters']){await assertSucceeds(list(cash,`${root(a)}/${c}`));await assertSucceeds(list(assistant,`${root(a)}/${c}`));await assertFails(list(assigned,`${root(a)}/${c}`));await assertFails(get(ownerB,`${root(a)}/${c}/one`));await assertFails(setDoc(doc(cash,`${root(a)}/${c}/fake`),{balanceMinor:1}));}
   await assertSucceeds(get(assigned,`${root(a)}/messages/m1`));await assertFails(get(ownerA,`${root(a)}/messages/m2`));await assertFails(get(ownerB,`${root(a)}/messages/m1`));await assertFails(list(assigned,`${root(a)}/messages`));
   const mq=query(collection(assigned,`${root(a)}/messages`),where('participants','array-contains','assigned'),orderBy('sentAt','desc'),orderBy(documentId(),'desc'),limit(101));assert.equal((await assertSucceeds(getDocs(mq))).size,1);

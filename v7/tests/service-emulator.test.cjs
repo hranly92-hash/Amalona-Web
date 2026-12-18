@@ -21,6 +21,7 @@ const {createService}=require('../functions/domain.cjs'),{createRecordsService}=
   assert.equal((await save(other,b,'families','f1',f)).number,1001);
   await assert.rejects(save(delegate,b,'families','f2',f),{code:'permission-denied'});
   const operations=createOperationsService({db}),msgs=createMessagesService({db});const cmd=(u,o,action,payload,operationId=op())=>operations.command(u,{institutionId:o,action,payload,operationId});
+  await cmd(owner,a,'taskCreate',{id:'t1',title:'Synthetic task',notes:'Synthetic',due:'2026-12-31',priority:'normal',areaId:'a',assigneeUid:''});await cmd(delegate,a,'taskUpdate',{id:'t1',status:'completed',progress:'Synthetic done',expectedRevision:1});assert.equal((await db.doc(`v7Institutions/${a}/workTasks/t1`).get()).data().status,'completed');
   const research=await cmd(owner,a,'researchCreate',{familyId:'f1',year:2026});await cmd(delegate,a,'researchUpdate',{id:research.id,status:'completed',notes:'Synthetic',expectedRevision:1});
   await cmd(owner,a,'stockCreate',{id:'s',name:'Blankets',unit:'piece'});await cmd(owner,a,'stockAdjust',{id:'s',quantity:3,direction:'in',notes:'Synthetic',expectedRevision:1});await cmd(owner,a,'campaignCreate',{id:'c',name:'Winter',stockId:'s',areaId:'a',quantity:3});
   const delivered=await Promise.allSettled(['f1','f2'].map(familyId=>cmd(delegate,a,'distribute',{campaignId:'c',familyId,quantity:2,notes:''})));assert.equal(delivered.filter(x=>x.status==='fulfilled').length,1);assert.equal((await db.doc(`v7Institutions/${a}/stock/s`).get()).data().quantity,1);

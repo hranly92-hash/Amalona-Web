@@ -51,6 +51,12 @@ service cloud.firestore {
     allow get,list: if ready(org) && (manager(org) || (field(org) && resource.data.areaId == member(org).areaId));
     allow write: if false;
    }
+   match /workTasks/{id}{
+    allow get,list: if ready(org) && (manager(org) || (finance(org) || field(org)) && resource.data.assigneeUid == request.auth.uid || field(org) && resource.data.areaId == member(org).areaId);
+    allow write: if false;
+   }
+   match /taskEvents/{id}{allow read,write: if false;}
+   match /legacyStaff/{id}{allow get,list: if ready(org) && manager(org); allow write: if false;}
    match /legacyCampaigns/{id}{allow get,list: if ready(org) && manager(org); allow write: if false;}
    match /legacyDistributions/{id}{allow get,list: if ready(org) && manager(org); allow write: if false;}
    match /stock/{id}{allow get,list: if ready(org) && manager(org); allow write: if false;}

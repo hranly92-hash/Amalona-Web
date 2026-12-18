@@ -59,6 +59,16 @@
       "collectionGroup": "legacyDistributions",
       "fieldPath": "returns",
       "indexes": []
+    },
+    {
+      "collectionGroup": "workTasks",
+      "fieldPath": "legacyEvents",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "workTasks",
+      "fieldPath": "recentEvents",
+      "indexes": []
     }
   ]
 }

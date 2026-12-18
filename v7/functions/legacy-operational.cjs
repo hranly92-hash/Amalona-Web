@@ -39,6 +39,14 @@
   const returns=raw.returns.map(x=>{exact(x,['quantity','date','reason','actor']);return{quantity:qty(x.quantity,1),date:date(x.date,true,true),reason:text(x.reason,300,true),actor:text(x.actor??'',120)}});if(returns.reduce((n,x)=>n+x.quantity,0)!==returnedQuantity)fail('مجموع المرتجعات لا يطابق السجل');
   const out={campaignId:recordId(raw.campaignId),familyId:recordId(raw.familyId),areaId:recordId(raw.areaId),quantity,originalQuantity,returnedQuantity,legacyDate:date(raw.legacyDate,true,true),legacyActor:text(raw.legacyActor??'',120),receiver:text(raw.receiver??'',180),notes:text(raw.notes??'',2000),familyName:text(raw.familyName??'',240),returns};if(new TextEncoder().encode(JSON.stringify(out)).length>440000)fail('سجل التسليم أكبر من حد النقل');return out;
  }
- root.AmalonaV7LegacyOperational=Object.freeze({research,cash,legacyCash,stock,campaign,delivery,mapState:Object.freeze(mapState)});
+ const taskStates={'جديدة':'new','قيد التنفيذ':'in_progress','مكتملة':'completed','ملغاة':'cancelled'},taskPriorities={'عادية':'normal','عالية':'high','عاجلة':'urgent'};
+ function staff(raw){exact(raw,['name','role','areaId','phone','email']);return{name:text(raw.name,180,true),role:text(raw.role,120,true),areaId:areaId(raw.areaId),phone:text(raw.phone??'',80),email:text(raw.email??'',254)}}
+ function workTask(raw){
+  exact(raw,['title','notes','due','priority','legacyState','progress','areaId','legacyStaffId','created','updated','events']);if(!Object.hasOwn(taskStates,raw.legacyState)||!Object.hasOwn(taskPriorities,raw.priority)||!Array.isArray(raw.events)||raw.events.length>1000)fail('حالة أو سجل تكليف غير صالح');
+  const seen=new Set(),events=raw.events.map(e=>{exact(e,['id','date','legacyState','progress','actor']);if(typeof e.id!=='string'||!/^[A-Za-z0-9_-]{1,128}$/.test(e.id)||seen.has(e.id)||!Object.hasOwn(taskStates,e.legacyState))fail('حدث تكليف غير صالح أو مكرر');seen.add(e.id);return{id:e.id,legacyDate:date(e.date,true),status:taskStates[e.legacyState],legacyState:e.legacyState,progress:text(e.progress??'',4000),actor:text(e.actor??'',120)}});
+  const out={title:text(raw.title,160,true),notes:text(raw.notes??'',4000),due:date(raw.due??'',false,true),priority:taskPriorities[raw.priority],status:taskStates[raw.legacyState],legacyState:raw.legacyState,progress:text(raw.progress??'',4000),areaId:areaId(raw.areaId),legacyStaffId:areaId(raw.legacyStaffId),legacyCreated:date(raw.created??''),legacyUpdated:date(raw.updated??''),legacyEvents:events};
+  if(out.areaId&&out.legacyStaffId||new TextEncoder().encode(JSON.stringify(out)).length>390000)fail('نطاق أو حجم سجل تكليف غير صالح');return out;
+ }
+ root.AmalonaV7LegacyOperational=Object.freeze({research,cash,legacyCash,stock,campaign,delivery,staff,workTask,mapState:Object.freeze(mapState)});
  if(typeof module!=='undefined'&&module.exports)module.exports=root.AmalonaV7LegacyOperational;
 })(globalThis);

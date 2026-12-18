@@ -44,7 +44,7 @@ function createRecordsService({db,clock=()=>Date.now()}){
   const hasTime=Number.isSafeInteger(m.startsAt)&&Number.isSafeInteger(m.endsAt)&&m.startsAt<=at&&at<m.endsAt;
   const scopedArea=fieldRole(m.role)&&hasTime&&validId(m.areaId)?await read(tx,area(o,m.areaId)):null;
   const assigned=!!scopedArea;
-  return {inst,m,scope:{institutionId:o,uid:u,role:m.role,areaId:assigned?m.areaId:'',canManage:generalManager(m.role),canReadFamilies:generalManager(m.role)||assigned,canWriteFamilies:generalManager(m.role)||assigned,canResearch:generalManager(m.role)||assigned,canStock:generalManager(m.role),canAid:generalManager(m.role)||assigned,canFinance:generalManager(m.role)||m.role==='accountant',canMessage:true,managementContact:inst.ownerUid,assigned,startsAt:assigned?m.startsAt:null,endsAt:assigned?m.endsAt:null,revision:m.revision||1}};
+  return {inst,m,scope:{institutionId:o,uid:u,role:m.role,areaId:assigned?m.areaId:'',canManage:generalManager(m.role),canReadFamilies:generalManager(m.role)||assigned,canWriteFamilies:generalManager(m.role)||assigned,canResearch:generalManager(m.role)||assigned,canStock:generalManager(m.role),canAid:generalManager(m.role)||assigned,canFinance:generalManager(m.role)||m.role==='accountant',canMessage:true,canWork:generalManager(m.role)||m.role==='accountant'||assigned,managementContact:inst.ownerUid,assigned,startsAt:assigned?m.startsAt:null,endsAt:assigned?m.endsAt:null,revision:m.revision||1}};
  }
  async function getScope(auth,data){const u=requireIdentity(auth);keys(data,['institutionId']);const o=requireOrg(data.institutionId);return db.runTransaction(async tx=>(await access(tx,o,u,clock(),true)).scope)}
  async function assign(auth,data){

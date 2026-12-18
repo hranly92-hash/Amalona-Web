@@ -34,3 +34,11 @@ test('campaign reservations, returns and closing maintain exact physical and ava
  await denied(s.run('owner',a,'distributionReturn',{...payload,quantity:6,expectedRevision:2}),'failed-precondition');await s.run('owner',a,'campaignClose',{id:'c1',expectedRevision:3});assert.equal(s.rec(a,'stock','kit').reservedQuantity,0);
  await s.run('owner',a,'distributionReturn',{...payload,quantity:1,expectedRevision:2});assert.equal(s.rec(a,'stock','kit').quantity,8);assert.equal(s.rec(a,'stock','kit').reservedQuantity,0);assert.equal(s.rec(a,'campaigns','c1').distributedQuantity,4);
 });
+test('work tasks are assigned to verified members or areas, directly completed with revision checks and no privilege escalation',async()=>{const s=await base(),{a,b}=s;
+ const spec={id:'t1',title:'زيارة أسر',notes:'متابعة',due:'2026-12-30',priority:'urgent',areaId:'a1',assigneeUid:''};
+ await s.run('owner',a,'taskCreate',spec);await denied(s.run('delegate',a,'taskCreate',{...spec,id:'t2'}),'permission-denied');await denied(s.run('owner',a,'taskCreate',{...spec,id:'bad',areaId:'',assigneeUid:'other'}),'failed-precondition');
+ let p={id:'t1',status:'completed',progress:'تمت الزيارة',expectedRevision:1};await denied(s.run('cash',a,'taskUpdate',p),'permission-denied');await denied(s.run('other',b,'taskUpdate',p),'not-found');await s.run('delegate',a,'taskUpdate',p);assert.equal(s.rec(a,'workTasks','t1').status,'completed');assert.equal(s.rec(a,'workTasks','t1').recentEvents.length,2);
+ await denied(s.run('delegate',a,'taskUpdate',p),'aborted');await denied(s.run('delegate',a,'taskUpdate',{...p,status:'cancelled',expectedRevision:2}),'permission-denied');
+ await s.run('assistant',a,'taskReassign',{id:'t1',areaId:'',assigneeUid:'cash',expectedRevision:2});await denied(s.run('delegate',a,'taskUpdate',{...p,expectedRevision:3}),'permission-denied');await s.run('cash',a,'taskUpdate',{...p,status:'in_progress',expectedRevision:3});assert.equal(s.rec(a,'workTasks','t1').assigneeUid,'cash');assert.equal(s.rec(a,'workTasks','t1').recentEvents.length,4);
+ await s.run('owner',a,'taskCreate',{...spec,id:'t2'});s.advance(86400001);await denied(s.run('delegate',a,'taskUpdate',{...p,id:'t2'}),'permission-denied');
+});

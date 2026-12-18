@@ -4,8 +4,8 @@
  const org=x=>typeof x==='string'&&/^org_[a-f0-9]{32}$/.test(x);
  const record=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{1,128}$/.test(x);
  const areaScoped=new Set(['families','research','campaigns','distributions']);
- const permission=(s,c)=>({areas:s.canManage||s.assigned,families:s.canReadFamilies,research:s.canResearch,campaigns:s.canAid,distributions:s.canAid,stock:s.canStock,stockMovements:s.canStock,financialBalances:s.canFinance,vouchers:s.canFinance,legacyCashRegisters:s.canFinance,legacyCampaigns:s.canManage,legacyDistributions:s.canManage,messages:s.canMessage,notifications:s.canMessage})[c]===true;
- const actions={researchCreate:'canManage',researchUpdate:'canResearch',stockCreate:'canStock',stockAdjust:'canStock',campaignCreate:'canManage',campaignClose:'canManage',distribute:'canAid',distributionReturn:'canManage',legacyCampaignRelease:'canManage',voucher:'canFinance',voucherReverse:'canFinance'};
+ const permission=(s,c)=>({areas:s.canManage||s.assigned,families:s.canReadFamilies,research:s.canResearch,campaigns:s.canAid,distributions:s.canAid,stock:s.canStock,stockMovements:s.canStock,financialBalances:s.canFinance,vouchers:s.canFinance,legacyCashRegisters:s.canFinance,legacyCampaigns:s.canManage,legacyDistributions:s.canManage,legacyStaff:s.canManage,workTasks:s.canManage,myTasks:s.canWork,areaTasks:s.assigned,messages:s.canMessage,notifications:s.canMessage})[c]===true;
+ const actions={researchCreate:'canManage',researchUpdate:'canResearch',stockCreate:'canStock',stockAdjust:'canStock',campaignCreate:'canManage',campaignClose:'canManage',distribute:'canAid',distributionReturn:'canManage',legacyCampaignRelease:'canManage',taskCreate:'canManage',taskReassign:'canManage',taskUpdate:'canWork',voucher:'canFinance',voucherReverse:'canFinance'};
  function createTenantSession(api){
   let generation=0,selection=null;
   const uid=()=>api.currentUser()?.uid||'';
@@ -21,7 +21,7 @@
   async function list(collection,cursor=''){
    const {scope,who,stamp}=capture();if(!permission(scope,collection))throw Error('لا تتوفر صلاحية القراءة.');
    if(cursor&&!record(cursor))throw Error('مؤشر القائمة غير صالح.');const r=await api.listRecords(scope,collection,cursor);valid(stamp,who);
-   if(r?.institutionId!==scope.institutionId||r.collection!==collection||!Array.isArray(r.records)||r.records.some(x=>!record(x.id)||areaScoped.has(collection)&&!scope.canManage&&x.areaId!==scope.areaId||collection==='areas'&&!scope.canManage&&x.id!==scope.areaId||collection==='messages'&&(!Array.isArray(x.participants)||!x.participants.includes(who))||collection==='notifications'&&x.recipientUid!==who))throw Error('تعذر التحقق من نطاق السجلات.');
+   if(r?.institutionId!==scope.institutionId||r.collection!==collection||!Array.isArray(r.records)||r.records.some(x=>!record(x.id)||areaScoped.has(collection)&&!scope.canManage&&x.areaId!==scope.areaId||collection==='areas'&&!scope.canManage&&x.id!==scope.areaId||collection==='messages'&&(!Array.isArray(x.participants)||!x.participants.includes(who))||collection==='myTasks'&&x.assigneeUid!==who||collection==='areaTasks'&&x.areaId!==scope.areaId||collection==='notifications'&&x.recipientUid!==who))throw Error('تعذر التحقق من نطاق السجلات.');
    return r;
   }
   async function save(collection,id,expectedRevision,recordData,operationId){

@@ -62,14 +62,19 @@
   }catch(e){errors.push('حملة المساعدات '+(i+1)+': '+e.message)}}
   for(const [id,record] of stocks){rows.push({kind:'stock',id:'legacy_'+id,record});stockItems++}
   for(const item of campaignRows){rows.push(item);legacyCampaigns++}for(const item of deliveryRows){rows.push(item);legacyDistributions++}
-  const legacyOnly={staff:db.staff?.length||0,requests:db.requests?.length||0,annualSnapshots:Object.values(db.cycles||{}).reduce((n,c)=>n+Object.values(c?.tasks||{}).filter(t=>t?.baseline||t?.approved).length,0),logs:db.logs?.length||0,history:db.families.reduce((n,f)=>n+(Array.isArray(f?.history)?f.history.length:0),0),sponsorships:db.sponsorships?.length||0};
+  let legacyStaff=0,workTasks=0;const staffIds=new Set(),taskIds=new Set();
+  if(db.staff!==undefined&&!Array.isArray(db.staff))errors.push('قائمة الموظفين غير صالحة');
+  for(const [i,v] of (Array.isArray(db.staff)?db.staff:[]).entries()){try{if(!plain(v)||!id(v.id)||staffIds.has(v.id)||v.area&&!areaIds.has(v.area))throw Error('موظف أو حارة غير صالحة أو مكررة');const record=historical.staff({name:v.name,role:v.role,areaId:v.area?'legacy_'+v.area:'',phone:string(v.phone),email:string(v.email)});staffIds.add(v.id);rows.push({kind:'legacyStaff',id:'legacy_'+v.id,record});legacyStaff++}catch(e){errors.push('الموظف '+(i+1)+': '+e.message)}}
+  if(db.work36!==undefined&&!Array.isArray(db.work36))errors.push('قائمة التكليفات غير صالحة');
+  for(const [i,t] of (Array.isArray(db.work36)?db.work36:[]).entries()){try{if(!plain(t)||!id(t.id)||taskIds.has(t.id)||t.area&&!areaIds.has(t.area)||t.staff&&!id(t.staff))throw Error('تكليف أو مرجع غير صالح أو مكرر');const record={title:t.title,notes:t.note??'',due:t.due??'',priority:t.priority,legacyState:t.state,progress:t.progress??'',areaId:t.area?'legacy_'+t.area:'',legacyStaffId:t.staff?'legacy_'+t.staff:'',created:t.created??'',updated:t.updated??'',events:(t.events??[]).map(e=>({id:e.id,date:e.date,legacyState:e.state,progress:e.note??'',actor:e.actor??''}))};historical.workTask(record);taskIds.add(t.id);rows.push({kind:'workTask',id:'legacy_'+t.id,record});workTasks++}catch(e){errors.push('التكليف '+(i+1)+': '+e.message)}}
+  const legacyOnly={requests:db.requests?.length||0,annualSnapshots:Object.values(db.cycles||{}).reduce((n,c)=>n+Object.values(c?.tasks||{}).filter(t=>t?.baseline||t?.approved).length,0),logs:db.logs?.length||0,history:db.families.reduce((n,f)=>n+(Array.isArray(f?.history)?f.history.length:0),0),sponsorships:db.sponsorships?.length||0};
   // Count every non-empty top-level section not part of the family import, including financial extensions.
-  const excludedSections=Object.keys(db).filter(k=>!['version','areas','families','seq','year','demo','settings','cycles','cash61','stock','campaigns'].includes(k)&&((Array.isArray(db[k])&&db[k].length)||plain(db[k])&&Object.keys(db[k]).length)).sort();
-  const counts={areas:areaIds.size,families:familyIds.size,people,events,aid,research,cashRegisters,stockItems,legacyCampaigns,legacyDistributions};
+  const excludedSections=Object.keys(db).filter(k=>!['version','areas','families','seq','year','demo','settings','cycles','cash61','stock','campaigns','staff','work36'].includes(k)&&((Array.isArray(db[k])&&db[k].length)||plain(db[k])&&Object.keys(db[k]).length)).sort();
+  const counts={areas:areaIds.size,families:familyIds.size,people,events,aid,research,cashRegisters,stockItems,legacyCampaigns,legacyDistributions,legacyStaff,workTasks};
   if(errors.length)return {counts,legacyOnly,excludedSections,errors,batches:[],manifest:null};
   const batches=[];let current=[],bytes=0;for(const row of rows){const size=new TextEncoder().encode(JSON.stringify(row)).length;if(current.length&&(current.length>=20||bytes+size>480000)){batches.push(current);current=[];bytes=0}current.push(row);bytes+=size;}if(current.length)batches.push(current);
   if(batches.length>1500)throw Error('عدد دفعات النقل يتجاوز الحد.');if(!batches.length)throw Error('لا توجد حارات أو أسر لنقلها.');const hashes=[];for(const batch of batches)hashes.push(await digest(batch));
-  const manifest={version:3,areas:counts.areas,families:counts.families,research,cashRegisters,stockItems,legacyCampaigns,legacyDistributions,hashes};const planId=await digest(manifest);
+  const manifest={version:4,areas:counts.areas,families:counts.families,research,cashRegisters,stockItems,legacyCampaigns,legacyDistributions,legacyStaff,workTasks,hashes};const planId=await digest(manifest);
   return {counts,legacyOnly,excludedSections,errors,batches,manifest,planId};
  }
  root.AmalonaV7MigrationPlan=Object.freeze({makePlan,digest});if(typeof module!=='undefined'&&module.exports)module.exports=root.AmalonaV7MigrationPlan;

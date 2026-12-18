@@ -1,13 +1,15 @@
 'use strict';
 // Operational ledgers remain under their institution. Only server transactions write.
 const {createRecordsService,helpers:H}=require('./records.cjs');
-const {fail,requireIdentity,requireOrg,requireId,requireOp,text,integer,keys,digest,root,area,family,operation}=H;
+const {fail,requireIdentity,requireOrg,requireId,requireOp,validUid,member,text,integer,keys,digest,root,area,family,operation}=H;
 const maxAmount=1_000_000_000_000,maxQty=10_000_000;
-const actionRoles={researchCreate:'canManage',researchUpdate:'canResearch',stockCreate:'canStock',stockAdjust:'canStock',campaignCreate:'canManage',campaignClose:'canManage',distribute:'canAid',distributionReturn:'canManage',legacyCampaignRelease:'canManage',voucher:'canFinance',voucherReverse:'canFinance'};
+const actionRoles={researchCreate:'canManage',researchUpdate:'canResearch',stockCreate:'canStock',stockAdjust:'canStock',campaignCreate:'canManage',campaignClose:'canManage',distribute:'canAid',distributionReturn:'canManage',legacyCampaignRelease:'canManage',taskCreate:'canManage',taskReassign:'canManage',taskUpdate:'canWork',voucher:'canFinance',voucherReverse:'canFinance'};
 const currencies=new Set(['YER','SAR','USD']);
 const positive=(x,max)=>integer(x,1,max),rev=x=>integer(x,0,Number.MAX_SAFE_INTEGER-1),safe=(x,min,max)=>integer(x,min,max);
 const currency=v=>{if(!currencies.has(v))fail('invalid-argument','العملة غير مدعومة.');return v};
 const oneOf=(x,values)=>{if(!values.includes(x))fail('invalid-argument','قيمة غير معتمدة.');return x};
+const taskAssignee=p=>{const areaId=p.areaId===''?'':requireId(p.areaId),assigneeUid=p.assigneeUid??'';if(assigneeUid&&!validUid(assigneeUid)||areaId&&assigneeUid)fail('invalid-argument','اختر الحارة أو الموظف أو الإدارة.');return{areaId,assigneeUid}};
+const dueDate=x=>{if(x==='')return x;if(typeof x!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(x)||isNaN(Date.parse(x))||new Date(x).toISOString().slice(0,10)!==x)fail('invalid-argument','موعد المهمة غير صالح.');return x};
 const rec=(o,c,i)=>`${root(o)}/${c}/${i}`;
 function payloadFor(action,raw){
  switch(action){
@@ -20,6 +22,9 @@ function payloadFor(action,raw){
   case 'distribute':keys(raw,['campaignId','familyId','quantity','notes']);return {campaignId:requireId(raw.campaignId),familyId:requireId(raw.familyId),quantity:positive(raw.quantity,maxQty),notes:text(raw.notes??'',300)};
   case 'legacyCampaignRelease':keys(raw,['id','reason','expectedRevision']);return{id:requireId(raw.id),reason:text(raw.reason,300,true),expectedRevision:rev(raw.expectedRevision)};
   case 'distributionReturn':keys(raw,['id','quantity','reason','expectedRevision']);return {id:requireId(raw.id),quantity:positive(raw.quantity,maxQty),reason:text(raw.reason,300,true),expectedRevision:rev(raw.expectedRevision)};
+  case 'taskCreate':keys(raw,['id','title','notes','due','priority','areaId','assigneeUid']);return{id:requireId(raw.id),title:text(raw.title,160,true),notes:text(raw.notes??'',4000),due:dueDate(raw.due??''),priority:oneOf(raw.priority,['normal','high','urgent']),...taskAssignee(raw)};
+  case 'taskReassign':keys(raw,['id','areaId','assigneeUid','expectedRevision']);return{id:requireId(raw.id),...taskAssignee(raw),expectedRevision:rev(raw.expectedRevision)};
+  case 'taskUpdate':keys(raw,['id','status','progress','expectedRevision']);return{id:requireId(raw.id),status:oneOf(raw.status,['new','in_progress','completed','cancelled']),progress:text(raw.progress??'',4000),expectedRevision:rev(raw.expectedRevision)};
   case 'voucher':keys(raw,['currency','kind','amountMinor','party','description']);return {currency:currency(raw.currency),kind:oneOf(raw.kind,['receipt','payment']),amountMinor:positive(raw.amountMinor,maxAmount),party:text(raw.party,120,true),description:text(raw.description,500,true)};
   case 'voucherReverse':keys(raw,['id','reason']);return {id:requireId(raw.id),reason:text(raw.reason,300,true)};
   default:fail('invalid-argument','العملية غير مدعومة.');
@@ -33,6 +38,7 @@ function createOperationsService({db,clock=()=>Date.now()}){
  const requireArea=(s,f)=>{if(!s.canManage&&(!s.assigned||s.areaId!==f.areaId))fail('permission-denied','السجل خارج نطاق الحارة.');};
  const stockState=x=>{if(!Number.isSafeInteger(x.quantity)||!Number.isSafeInteger(x.reservedQuantity)||x.reservedQuantity<0||x.reservedQuantity>x.quantity||!Number.isSafeInteger(x.legacyReservedQuantity??0)||(x.legacyReservedQuantity??0)<0||(x.legacyReservedQuantity??0)>x.reservedQuantity)fail('failed-precondition','راجع رصيد الصنف والحجوزات أولًا.');return x;};
  const campaignState=x=>{if(!Number.isSafeInteger(x.allocatedQuantity)||!Number.isSafeInteger(x.distributedQuantity)||x.distributedQuantity<0||x.distributedQuantity>x.allocatedQuantity)fail('failed-precondition','راجع مخصص الحملة أولًا.');return x;};
+ const targetTask=async(tx,o,p)=>{if(p.areaId)requireExists(await read(tx,area(o,p.areaId)),'حارة المهمة غير موجودة.');if(p.assigneeUid){const m=await read(tx,member(o,p.assigneeUid));if(!m||m.status!=='active')fail('failed-precondition','الموظف ليس عضوًا نشطًا.');return m.name||''}return ''};
  const requireRev=(old,r)=>{if(old.revision!==r)fail('aborted','السجل تغير. حدّث البيانات أولًا.');};
  async function command(auth,data){
   const u=requireIdentity(auth);keys(data,['institutionId','action','operationId','payload']);const o=requireOrg(data.institutionId),action=data.action,op=requireOp(data.operationId),p=payloadFor(action,data.payload),hash=digest(['operations-v1',o,action,p]);
@@ -84,6 +90,19 @@ function createOperationsService({db,clock=()=>Date.now()}){
     const quantity=safe(stock.quantity+p.quantity,0,maxQty),reserved=stock.reservedQuantity+(c.active?p.quantity:0);
     write(rec(o,'stock',old.stockId),{...stock,quantity,reservedQuantity:reserved,revision:stock.revision+1,...stamp});write(rec(o,'campaigns',old.campaignId),{...c,distributedQuantity:c.distributedQuantity-p.quantity,revision:c.revision+1,...stamp});write(rec(o,'distributions',p.id),{...old,quantity:old.quantity-p.quantity,returnedQuantity:old.returnedQuantity+p.quantity,revision:old.revision+1,...stamp});
     write(rec(o,'stockMovements','sm_'+digest([u,op]).slice(0,40)),{stockId:old.stockId,direction:'in',quantity:p.quantity,distributionId:p.id,notes:p.reason,kind:'return',createdAt:at,actor:u});result={...result,id:p.id,revision:old.revision+1};
+   }else if(action==='taskCreate'){
+    const name=await targetTask(tx,o,p);if(await read(tx,rec(o,'workTasks',p.id)))fail('already-exists','المهمة موجودة.');
+    const event={id:'te_'+digest([u,op]).slice(0,40),at,actor:u,action:'create',status:'new',progress:''};
+    write(rec(o,'workTasks',p.id),{title:p.title,notes:p.notes,due:p.due,priority:p.priority,areaId:p.areaId,assigneeUid:p.assigneeUid,assigneeName:name,status:'new',progress:'',recentEvents:[event],revision:1,createdAt:at,...stamp});write(rec(o,'taskEvents',event.id),{...event,taskId:p.id});result={...result,id:p.id,revision:1};
+   }else if(action==='taskReassign'||action==='taskUpdate'){
+    const old=requireExists(await read(tx,rec(o,'workTasks',p.id)),'المهمة غير موجودة.');requireRev(old,p.expectedRevision);let next,event;
+    if(action==='taskReassign'){
+     const name=await targetTask(tx,o,p);next={...old,areaId:p.areaId,assigneeUid:p.assigneeUid,assigneeName:name,needsReassignment:false};event={action:'reassign',status:old.status,progress:'',areaId:p.areaId,assigneeUid:p.assigneeUid};
+    }else{
+     if(!s.canManage&&(!(old.assigneeUid===u||s.assigned&&old.areaId===s.areaId)||old.status==='cancelled'||p.status==='cancelled'))fail('permission-denied','المهمة أو الإجراء خارج صلاحية المستخدم.');
+     if(old.needsReassignment&&!s.canManage)fail('failed-precondition','تحتاج المهمة مراجعة الإدارة.');next={...old,status:p.status,progress:p.progress};event={action:'update',status:p.status,progress:p.progress};
+    }
+    event={...event,id:'te_'+digest([u,op]).slice(0,40),at,actor:u};write(rec(o,'workTasks',p.id),{...next,recentEvents:[event,...(old.recentEvents||[])].slice(0,20),revision:old.revision+1,...stamp});write(rec(o,'taskEvents',event.id),{...event,taskId:p.id});result={...result,id:p.id,revision:old.revision+1};
    }else if(action==='voucher'||action==='voucherReverse'){
     let v=p,original=null;
     if(action==='voucherReverse'){
