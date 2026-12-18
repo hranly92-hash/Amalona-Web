@@ -16,3 +16,10 @@ test('verified provider enforced and stale response rejected even for same UID',
  auth.currentUser=user;const old=adapter.getScope('a');auth.currentUser={...user};resolve({data:{institutionId:'a'}});await assert.rejects(old,/session changed/);
  const next=adapter.getScope('b');resolve({data:{institutionId:'b'}});assert.deepEqual(await next,{institutionId:'b'});
 });
+test('local PIN gate blocks cloud identity and late reads when workspace is locked',async()=>{
+ const {createV7Cloud}=await import('../client/firebase-adapter.mjs');const user={uid:'owner',emailVerified:true,providerData:[{providerId:'google.com'}]},auth={currentUser:user};let unlocked=false,resolve;
+ const adapter=createV7Cloud({auth,db:{},functions:{},authSdk:{},firestoreSdk:{},functionsSdk:{httpsCallable:()=>()=>new Promise(r=>resolve=r)},canAccess:()=>unlocked});
+ assert.equal(adapter.currentUser(),null);await assert.rejects(adapter.signIn(),/locked/);await assert.rejects(adapter.getScope('a'),/verified Google/);
+ unlocked=true;assert.equal(adapter.currentUser(),user);const pending=adapter.getScope('a');unlocked=false;resolve({data:{institutionId:'a'}});await assert.rejects(pending,/session changed/);
+ unlocked=true;const fresh=adapter.getScope('a');resolve({data:{institutionId:'a'}});assert.deepEqual(await fresh,{institutionId:'a'});
+});
