@@ -16,5 +16,5 @@ const html=source.replace(gate,'const access705enabled='+check+'||!!window.Amalo
 fs.writeFileSync(path.join(out,'index.html'),html);
 const sw=path.join(out,'sw.js');if(fs.existsSync(sw)){const hash=crypto.createHash('sha256').update(html).digest('hex').slice(0,16);fs.writeFileSync(sw,fs.readFileSync(sw,'utf8').replace(/const CACHE='[^']+'/, `const CACHE='amalona-v7-staging-${hash}'`));}
 fs.writeFileSync(path.join(out,'V7-CANDIDATE.txt'),'HTTPS staging only: '+cfg.hostname+'; no production or real beneficiary data.\n');
-fs.writeFileSync(path.join(out,'v7-staging-project.json'),JSON.stringify({projectId:cfg.projectId}));
+fs.writeFileSync(path.join(out,'v7-staging-project.json'),JSON.stringify(require('./deploy-preflight.cjs').manifestFor(out,cfg.projectId)));
 console.log('Built isolated HTTPS staging candidate; no deployment performed.');

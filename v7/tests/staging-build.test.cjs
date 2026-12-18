@@ -8,5 +8,9 @@ try{
  execFileSync(process.execPath,['v7/build-staging-candidate.cjs',cfg],{stdio:'inherit'});
  for(const f of ['v7-cloud-staging.mjs','v7-messaging-sw.js']){assert.ok(fs.statSync('dist-v7-staging/'+f).size>1000);execFileSync(process.execPath,['--check','dist-v7-staging/'+f])}
  const html=fs.readFileSync('dist-v7-staging/index.html','utf8');assert.ok(html.includes('const cloud663supported=false;'));assert.ok(html.includes('src="./v7-cloud-staging.mjs"'));assert.ok(!html.includes('v7-cloud-emulator.mjs'));assert.equal(before,candidate());assert.equal(JSON.parse(fs.readFileSync('dist-v7-staging/v7-staging-project.json')).projectId,sample.projectId);
+ const {preflight}=require('../deploy-preflight.cjs'),directory='dist-v7-staging';assert.equal(preflight({projectId:sample.projectId,config:sample,directory}).deployed,false);
+ assert.throws(()=>preflight({projectId:'amalona-3c58f',config:sample,directory}),/Refusing/);
+ assert.throws(()=>preflight({projectId:'amalona-v7-test-other',config:sample,directory}),/different/);
+ fs.appendFileSync(directory+'/v7-cloud-staging.mjs','\n// altered');assert.throws(()=>preflight({projectId:sample.projectId,config:sample,directory}),/checksum mismatch/);
  fs.writeFileSync(cfg,JSON.stringify({...sample,projectId:'amalona-3c58f'}));assert.throws(()=>execFileSync(process.execPath,['v7/build-staging-candidate.cjs',cfg],{stdio:'pipe'}));assert.equal(before,candidate());console.log('V7 independent real-configuration staging bundle built; production rejected. No Firebase request or deploy.');
 }finally{fs.rmSync(temp,{recursive:true,force:true});fs.rmSync('dist-v7-staging',{recursive:true,force:true})}

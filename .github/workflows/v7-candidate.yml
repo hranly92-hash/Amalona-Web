@@ -19,7 +19,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '25'
-      - run: node --test v7/tests/domain.test.cjs v7/tests/records.test.cjs v7/tests/tenant-session.test.cjs v7/tests/operations.test.cjs v7/tests/messages.test.cjs v7/tests/migration.test.cjs v7/tests/firebase-adapter.test.cjs v7/tests/staging-push.test.cjs v7/tests/native-adapter.test.cjs
+      - run: node --test v7/tests/domain.test.cjs v7/tests/records.test.cjs v7/tests/tenant-session.test.cjs v7/tests/operations.test.cjs v7/tests/messages.test.cjs v7/tests/migration.test.cjs v7/tests/firebase-adapter.test.cjs v7/tests/staging-push.test.cjs v7/tests/native-adapter.test.cjs v7/tests/legacy-backup.test.cjs
       - name: Pin candidate test dependency resolution
         run: npm pkg set overrides.ws=8.23.3
       - run: npm install --no-save --package-lock=false firebase@13.5.1 @firebase/rules-unit-testing@6.0.0 firebase-tools@16.0.0 playwright@1.62.1 esbuild@0.28.2
