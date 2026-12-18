@@ -49,6 +49,20 @@ async function main(){
  await fp.waitForFunction(()=>access701state()==='active');
  assert.equal(await fp.evaluate(()=>db.settings.name),'Synthetic fresh local');
  await fp.evaluate(()=>{view='settings';simple686group='';render()});
+ if(process.env.STAFF_ROLES_CANDIDATE==='1'){
+  const snapshot=await fp.evaluate(()=>JSON.stringify(db)),pw='synthetic-verified-backup-test';
+  const file=await fp.evaluate(p=>backup675seal(JSON.stringify({format:'amalona-database-backup-v1',created:'2026-12-19',database:access705exportDB()}),p),pw);
+  await fp.locator('[data-simple686="group:backup"]').click();
+  await fp.locator('#q93backupinspect').click();
+  await fp.locator('#q93backupfile').setInputFiles({name:'synthetic.amalonabackup',mimeType:'application/octet-stream',buffer:Buffer.from(file)});
+  await fp.locator('#modalForm input[name=password]').fill(pw);
+  await fp.locator('#modalSave').click();
+  await fp.getByText('تم فحص النسخة بنجاح',{exact:true}).waitFor();
+  assert.equal(await fp.evaluate(()=>JSON.stringify(db)),snapshot);
+  await fp.locator('#closeDlg').click();
+  await fp.evaluate(()=>{view='settings';simple686group='';render()});
+  console.log('V6.5.93 encrypted backup inspection does not modify active data');
+ }
  await fp.locator('[data-simple686="group:account"]').click();
  await fp.waitForSelector('#pin65account');
  if(process.env.STAFF_ROLES_CANDIDATE==='1'){
