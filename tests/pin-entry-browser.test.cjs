@@ -27,6 +27,7 @@ async function main(){
  assert.equal(await fp.locator('#access701gate.q75entry .q75slots span').count(),12);
  assert.ok(!(await fp.locator('#access701gate').innerText()).includes('إعداد وبرمجة'));
  assert.equal(await fp.locator('#q75update').count(),1);
+ assert.equal(await fp.locator('#q92support').count(),1);
  }
  assert.equal(await fp.locator('#access701gate input[name=repeat]').count(),1);
  assert.ok(!(await fp.locator('#access701controls').innerText()).includes('Google'));
@@ -40,8 +41,11 @@ async function main(){
  assert.equal(await fp.locator('#access701gate.q75entry .q75slots span').count(),6);
  assert.equal(await fp.locator('#access701controls .access707picker').count(),0);
  assert.ok(!(await fp.locator('#access701gate').innerText()).includes('إعداد وبرمجة'));
+ assert.equal(await fp.locator('#access701gate [data-q89-users] summary').count(),1);
+ assert.ok(await fp.evaluate(()=>{const g=document.querySelector('#access701gate'),d=g.querySelector('.q92-account'),f=g.querySelector('form'),b=d.getBoundingClientRect(),c=f.getBoundingClientRect();return b.bottom<=c.top&&g.scrollWidth<=g.clientWidth+1}));
  }
- await fp.locator('[name=pin]').fill('482716');await fp.locator('#access701gate button[type=submit]').click();
+ await fp.locator('[name=pin]').fill('482716');
+ if(process.env.STAFF_ROLES_CANDIDATE!=='1')await fp.locator('#access701gate button[type=submit]').click();
  await fp.waitForFunction(()=>access701state()==='active');
  assert.equal(await fp.evaluate(()=>db.settings.name),'Synthetic fresh local');
  await fp.evaluate(()=>{view='settings';simple686group='';render()});
@@ -85,13 +89,14 @@ async function main(){
    const uid='shared-device-delegate',email='second@example.test',t=Date.now();
    cloud663user={uid,email,emailVerified:true};access705entry=access705dir.claim(access705entry.id,uid,email);
    hub668refresh=async()=>{};access701lastCheck=t;
-   access701record(uid,{role:'delegate',areaId:'second-area',active:true,operationMode:'active',startsAt:{toMillis:()=>t-1000},endsAt:{toMillis:()=>t+86400000}});
+   access701record(uid,{name:'مندوب اختبار',role:'delegate',areaId:'second-area',active:true,operationMode:'active',startsAt:{toMillis:()=>t-1000},endsAt:{toMillis:()=>t+86400000}});
    access701screen(true);
   });
   await fp.waitForFunction(()=>access701state()==='pin');
+  assert.ok((await fp.locator('#access701gate [data-q89-users] summary').innerText()).includes('مندوب اختبار'));
   await fp.locator('[name=pin]').fill('482716');
-  await fp.locator('#access701gate button[type=submit]').click();
   await fp.waitForFunction(()=>document.querySelector('#access701message')?.textContent.includes('غير صحيح'));
+  assert.equal(await fp.evaluate(()=>access701cache.attempts),1);
   await fp.locator('[name=pin]').fill('731829');
   await fp.locator('#access701gate button[type=submit]').click();
   await fp.waitForFunction(()=>access701state()==='onboard');
@@ -104,6 +109,18 @@ async function main(){
   await fp.locator('#access701gate button[type=submit]').click();
   await fp.waitForFunction(()=>access701state()==='active');
   assert.equal(await fp.evaluate(()=>db.settings.name),'Synthetic fresh local');
+  await fp.evaluate(()=>{view='settings';simple686group='';render()});await fp.locator('[data-simple686="group:account"]').click();
+  await fp.waitForFunction(()=>document.querySelector('[data-q92-manage]'));
+  const other=await fp.evaluate(()=>q89entries().find(e=>e.id!==access705entry.id&&e.kind==='institutional').id);
+  fp.once('dialog',d=>d.accept());await fp.getByText('إدارة الحسابات المحفوظة على الجهاز',{exact:true}).click();await fp.locator('[data-q92-manage="'+other+'"]').click();
+  assert.ok(await fp.evaluate(id=>q92hidden().has(id)&&q89shared()&&q89entries().some(e=>e.id===id),other));
+  await fp.evaluate(()=>{access701unlocked='';access701screen(true)});
+  assert.equal(await fp.locator('#access701gate [data-q89-workspace="'+other+'"]').count(),0);
+  await fp.locator('[name=pin]').fill('482716');await fp.waitForFunction(()=>access701state()==='active');
+  await fp.evaluate(()=>{view='settings';simple686group='';render()});await fp.locator('[data-simple686="group:account"]').click();
+  await fp.waitForFunction(()=>document.querySelector('[data-q92-manage]'));
+  await fp.getByText('إدارة الحسابات المحفوظة على الجهاز',{exact:true}).click();await fp.locator('[data-q92-manage="'+other+'"]').click();
+  assert.ok(await fp.evaluate(id=>!q92hidden().has(id)&&q89shared()&&q89entries().some(e=>e.id===id),other));
  }
  assert.deepEqual(freshErrors,[]);
  await freshCtx.close();
