@@ -23,6 +23,13 @@ async function main(){
    const now=Date.now();
    for(const [u,role,status,startsAt,endsAt] of [['assigned','delegate','active',now-60000,now+86400000],['expired','researcher','active',now-86400000,now-60000],['stopped','delegate','revoked',now-60000,now+86400000]])await put(`${root(a)}/members/${u}`,{role,status,areaId:'area-a',startsAt,endsAt});
    await put(`${root(a)}/members/assistant`,{role:'assistant',status:'active'});
+   await put(`${root(a)}/members/cash`,{role:'accountant',status:'active'});
+   for(const c of ['research','campaigns','distributions']){await put(`${root(a)}/${c}/one`,{areaId:'area-a'});await put(`${root(a)}/${c}/two`,{areaId:'area-other'});await put(`${root(b)}/${c}/one`,{areaId:'area-b'});}
+   for(const c of ['stock','stockMovements','vouchers','financialBalances']){await put(`${root(a)}/${c}/one`,{synthetic:true});await put(`${root(b)}/${c}/one`,{synthetic:true});}
+   await put(`${root(a)}/messages/m1`,{participants:['ownerA','assigned'],senderUid:'ownerA',recipientUid:'assigned',sentAt:now,body:'Synthetic'});
+   await put(`${root(a)}/messages/m2`,{participants:['assistant','cash'],senderUid:'assistant',recipientUid:'cash',sentAt:now+1,body:'Private'});
+   await put(`${root(a)}/notifications/m1`,{recipientUid:'assigned',createdAt:now,kind:'message'});
+   await put(`${root(a)}/notifications/m2`,{recipientUid:'cash',createdAt:now+1,kind:'message'});
   });
   const auth=(uid,verified=true,provider='google.com')=>env.authenticatedContext(uid,{email_verified:verified,firebase:{sign_in_provider:provider}}).firestore();
   const ownerA=auth('ownerA'),ownerB=auth('ownerB'),alice=auth('alice'),pending=auth('pending'),revoked=auth('revoked'),outsider=auth('outsider');
@@ -51,7 +58,19 @@ async function main(){
   await assertFails(get(expired,`${root(a)}/families/sensitive`));await assertFails(get(stopped,`${root(a)}/families/sensitive`));await assertFails(get(alice,`${root(b)}/families/sensitive`));
   await assertSucceeds(list(assistant,`${root(a)}/families`));await assertSucceeds(list(assistant,`${root(a)}/members`));await assertFails(get(assistant,`${root(b)}/families/sensitive`));
   for(const d of [assigned,ownerA,assistant])await assertFails(setDoc(doc(d,`${root(a)}/families/f`),{areaId:'area-a',name:'forged write'}));
-  console.log('V7 tenant isolation and direct-write denial verified.');
+  const cash=auth('cash');
+  for(const c of ['research','campaigns','distributions']){
+   await assertSucceeds(get(assigned,`${root(a)}/${c}/one`));await assertFails(get(assigned,`${root(a)}/${c}/two`));await assertFails(get(assigned,`${root(b)}/${c}/one`));await assertFails(list(assigned,`${root(a)}/${c}`));
+   assert.equal((await assertSucceeds(getDocs(query(collection(assigned,`${root(a)}/${c}`),where('areaId','==','area-a'),orderBy(documentId()),limit(100))))).size,1);
+   await assertFails(get(expired,`${root(a)}/${c}/one`));await assertFails(get(cash,`${root(a)}/${c}/one`));await assertFails(setDoc(doc(ownerA,`${root(a)}/${c}/x`),{areaId:'area-a'}));
+  }
+  for(const c of ['stock','stockMovements']){await assertSucceeds(list(assistant,`${root(a)}/${c}`));await assertFails(list(assigned,`${root(a)}/${c}`));await assertFails(list(cash,`${root(a)}/${c}`));await assertFails(get(ownerB,`${root(a)}/${c}/one`));}
+  for(const c of ['vouchers','financialBalances']){await assertSucceeds(list(cash,`${root(a)}/${c}`));await assertSucceeds(list(assistant,`${root(a)}/${c}`));await assertFails(list(assigned,`${root(a)}/${c}`));await assertFails(get(ownerB,`${root(a)}/${c}/one`));await assertFails(setDoc(doc(cash,`${root(a)}/${c}/fake`),{balanceMinor:1}));}
+  await assertSucceeds(get(assigned,`${root(a)}/messages/m1`));await assertFails(get(ownerA,`${root(a)}/messages/m2`));await assertFails(get(ownerB,`${root(a)}/messages/m1`));await assertFails(list(assigned,`${root(a)}/messages`));
+  const mq=query(collection(assigned,`${root(a)}/messages`),where('participants','array-contains','assigned'),orderBy('sentAt','desc'),orderBy(documentId(),'desc'),limit(101));assert.equal((await assertSucceeds(getDocs(mq))).size,1);
+  const nq=query(collection(assigned,`${root(a)}/notifications`),where('recipientUid','==','assigned'),orderBy('createdAt','desc'),orderBy(documentId(),'desc'),limit(30));assert.equal((await assertSucceeds(getDocs(nq))).size,1);
+  await assertFails(get(assigned,`${root(a)}/notifications/m2`));await assertFails(get(ownerA,`${root(a)}/notifications/m1`));await assertFails(updateDoc(doc(assigned,`${root(a)}/messages/m1`),{readAt:Date.now()}));await assertFails(setDoc(doc(ownerA,`${root(a)}/messages/fake`),{participants:['ownerA','assigned']}));
+  console.log('V7 tenant isolation, operational permissions and message privacy verified.');
  }finally{await env.cleanup()}
 }
 main().catch(e=>{console.error(e);process.exitCode=1});

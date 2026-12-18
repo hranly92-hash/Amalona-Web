@@ -6,10 +6,10 @@
  const hex=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
  function mount(host,api,item,onClose){
   const session=root.AmalonaV7TenantSession.createTenantSession(api),uid=api.currentUser()?.uid;
-  let ended=false,busy=false,scope=null,unsubscribe=null,lockObserver=null,stopMember=null,expiryTimer=null;
+  let ended=false,busy=false,scope=null,unsubscribe=null,lockObserver=null,stopMember=null,expiryTimer=null,communication=null;
   host.replaceChildren();host.dataset.v7Workspace='1';
   const card=el('section','',{class:'panel',dir:'rtl'}),heading=el('h2',item.name),status=el('p','جارٍ التحقق من صلاحية المؤسسة…',{role:'status','aria-live':'polite'}),content=el('div'),nav=el('div','',{class:'tools'});
-  const close=()=>{if(ended)return;ended=true;session.close();unsubscribe?.();stopMember?.();clearTimeout(expiryTimer);window.removeEventListener('offline',close);document.removeEventListener('visibilitychange',checkExpiry);lockObserver?.disconnect();host.replaceChildren();delete host.dataset.v7Workspace;onClose?.()};
+  const close=()=>{if(ended)return;ended=true;session.close();unsubscribe?.();stopMember?.();communication?.stop?.();clearTimeout(expiryTimer);window.removeEventListener('offline',close);document.removeEventListener('visibilitychange',checkExpiry);lockObserver?.disconnect();host.replaceChildren();delete host.dataset.v7Workspace;onClose?.()};
   const btn=(label,action,primary=false)=>{const b=el('button',label,{type:'button',class:primary?'primary':''});b.onclick=()=>run(action);return b};
   const back=el('button','العودة إلى مؤسساتي',{type:'button'});back.onclick=close;card.append(heading,back,status,nav,content);host.append(card);
   function checkExpiry(){if(scope?.endsAt&&Date.now()>=scope.endsAt)close();}
@@ -43,7 +43,7 @@
   function fieldInput(label,value){const l=el('label',label),i=el('input','',{type:'date',required:'required'});i.value=value;l.append(i);return[l,i]}
   if(typeof api.onAuthChange==='function')unsubscribe=api.onAuthChange(()=>{if(api.currentUser()?.uid!==uid)close()});
   lockObserver=new MutationObserver(()=>{if(!host.isConnected)close()});lockObserver.observe(document.body,{subtree:true,childList:true});
-  void run(async()=>{scope=await session.open(item.institutionId);check();if(typeof api.observeMember==='function')stopMember=api.observeMember(scope,close);window.addEventListener('offline',close);document.addEventListener('visibilitychange',checkExpiry);scheduleExpiry();if(scope.canManage||scope.assigned)nav.append(btn('الحارات',displayAreas));if(scope.canReadFamilies)nav.append(btn('الأسر',displayFamilies,true));if(scope.canManage)nav.append(btn('تكليف الحارات',displayAssignments));if(scope.canReadFamilies)await displayFamilies();else content.append(el('p',scope.role==='accountant'?'قسم المحاسبة لم يُفعّل بعد في الإصدار التجريبي.':'لا توجد حارة وتكليف صالحان لهذا الحساب.'))});
+  void run(async()=>{scope=await session.open(item.institutionId);check();if(typeof api.observeMember==='function')stopMember=api.observeMember(scope,close);window.addEventListener('offline',close);document.addEventListener('visibilitychange',checkExpiry);scheduleExpiry();if(scope.canManage||scope.assigned)nav.append(btn('الحارات',displayAreas));if(scope.canReadFamilies)nav.append(btn('الأسر',displayFamilies,true));if(scope.canManage)nav.append(btn('تكليف الحارات',displayAssignments));const operations=root.AmalonaV7OperationsPanel?.attach({session,scope,content,nav,run,check,btn,status});communication=root.AmalonaV7MessagesPanel?.attach({session,scope,content,nav,run,check,btn,status,close});if(scope.canReadFamilies)await displayFamilies();else if(scope.canFinance&&operations)await operations.finance();else content.append(el('p','لا توجد حارة وتكليف صالحان لهذا الحساب.'))});
   return close;
  }
  root.AmalonaV7WorkspacePanel=Object.freeze({mount});

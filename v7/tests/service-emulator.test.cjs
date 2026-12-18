@@ -3,7 +3,7 @@ const assert=require('node:assert/strict'),{randomBytes}=require('node:crypto');
 const requireFunctions=require('node:module').createRequire(require('node:path').resolve(__dirname,'../functions/package.json'));
 const {initializeApp,deleteApp}=requireFunctions('firebase-admin/app');
 const {getFirestore}=requireFunctions('firebase-admin/firestore');
-const {createService}=require('../functions/domain.cjs'),{createRecordsService}=require('../functions/records.cjs');
+const {createService}=require('../functions/domain.cjs'),{createRecordsService}=require('../functions/records.cjs'),{createOperationsService}=require('../functions/operations.cjs'),{createMessagesService}=require('../functions/messages.cjs');
 (async()=>{
  if(!process.env.FIRESTORE_EMULATOR_HOST)throw Error('Real transaction test refuses non-emulator Firestore.');
  const app=initializeApp({projectId:'demo-amalona-v7'},'v7-emulator-'+randomBytes(4).toString('hex')),db=getFirestore(app);
@@ -19,6 +19,12 @@ const {createService}=require('../functions/domain.cjs'),{createRecordsService}=
   const two=await Promise.all([save(delegate,a,'families','f1',f),save(owner,a,'families','f2',f)]);assert.deepEqual(two.map(r=>r.number).sort(),[1001,1002]);
   assert.equal((await save(other,b,'families','f1',f)).number,1001);
   await assert.rejects(save(delegate,b,'families','f2',f),{code:'permission-denied'});
+  const operations=createOperationsService({db}),msgs=createMessagesService({db});const cmd=(u,o,action,payload,operationId=op())=>operations.command(u,{institutionId:o,action,payload,operationId});
+  const research=await cmd(owner,a,'researchCreate',{familyId:'f1',year:2026});await cmd(delegate,a,'researchUpdate',{id:research.id,status:'completed',notes:'Synthetic',expectedRevision:1});
+  await cmd(owner,a,'stockCreate',{id:'s',name:'Blankets',unit:'piece'});await cmd(owner,a,'stockAdjust',{id:'s',quantity:3,direction:'in',notes:'Synthetic',expectedRevision:1});await cmd(owner,a,'campaignCreate',{id:'c',name:'Winter',stockId:'s',areaId:'a'});
+  const delivered=await Promise.allSettled(['f1','f2'].map(familyId=>cmd(delegate,a,'distribute',{campaignId:'c',familyId,quantity:2,notes:''})));assert.equal(delivered.filter(x=>x.status==='fulfilled').length,1);assert.equal((await db.doc(`v7Institutions/${a}/stock/s`).get()).data().quantity,1);
+  const voucher={currency:'YER',kind:'receipt',amountMinor:10000,party:'Synthetic',description:'Synthetic'};await cmd(owner,a,'voucher',voucher);const out=await cmd(owner,a,'voucher',{...voucher,kind:'payment',amountMinor:5000});await cmd(owner,a,'voucherReverse',{id:out.id,reason:'Synthetic reversal'});assert.equal((await db.doc(`v7Institutions/${a}/financialBalances/YER`).get()).data().balanceMinor,10000);
+  const msg=await msgs.send(delegate,{institutionId:a,recipientUid:owner.uid,text:'Synthetic message',operationId:op()});await msgs.markRead(owner,{institutionId:a,messageId:msg.id});assert.notEqual((await db.doc(`v7Institutions/${a}/notifications/${msg.id}`).get()).data().readAt,null);
   await users.decide(owner,{institutionId:a,uid:delegate.uid,decision:'revoke',operationId:op()});await assert.rejects(records.getScope(delegate,{institutionId:a}),{code:'permission-denied'});
   assert.equal((await db.doc(`v7Institutions/${a}/families/f1`).get()).data().name,'Synthetic family');console.log('V7 actual Firestore transaction and concurrent numbering verification passed (emulator only).');
  }finally{await deleteApp(app)}

@@ -6,7 +6,7 @@ if(!fs.existsSync(path.join(src,'index.html')))throw Error('Build V6.5.92 baseli
 const baseline=fs.readFileSync(path.join(src,'index.html'),'utf8');
 const marker="$('#roleBtn').onclick=null;$('#roleBtn').disabled=true;";
 if(baseline.split(marker).length!==2||!baseline.includes('function q89mount')||!baseline.includes('V6.5.92'))throw Error('Expected verified baseline not found.');
-const entry=fs.readFileSync('v7/client/entry-candidate.js','utf8'),settings=fs.readFileSync('v7/client/institution-settings.js','utf8');const workspace=['v7/client/tenant-session.js','v7/client/workspace-panel.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n');new vm.Script(entry);new vm.Script(settings);new vm.Script(workspace);
+const entry=fs.readFileSync('v7/client/entry-candidate.js','utf8'),settings=fs.readFileSync('v7/client/institution-settings.js','utf8');const workspace=['v7/client/tenant-session.js','v7/client/operations-panel.js','v7/client/messages-panel.js','v7/client/workspace-panel.js'].map(f=>fs.readFileSync(f,'utf8')).join('\n');new vm.Script(entry);new vm.Script(settings);new vm.Script(workspace);
 fs.rmSync(out,{recursive:true,force:true});fs.cpSync(src,out,{recursive:true});
 const candidate=baseline.replace(marker,()=>workspace+'\n'+settings+'\n'+entry+'\n'+marker);fs.writeFileSync(path.join(out,'index.html'),candidate);
 fs.writeFileSync(path.join(out,'V7-CANDIDATE.txt'),'V7.0.0 development candidate — no production deployment or migration.\n');
