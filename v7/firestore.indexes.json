@@ -39,6 +39,11 @@
       "collectionGroup": "migrationJobs",
       "fieldPath": "manifest",
       "indexes": []
+    },
+    {
+      "collectionGroup": "legacyCashRegisters",
+      "fieldPath": "rows",
+      "indexes": []
     }
   ]
 }

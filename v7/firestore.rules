@@ -54,6 +54,7 @@ service cloud.firestore {
    match /stock/{id}{allow get,list: if ready(org) && manager(org); allow write: if false;}
    match /stockMovements/{id}{allow get,list: if ready(org) && manager(org); allow write: if false;}
    match /vouchers/{id}{allow get,list: if ready(org) && finance(org); allow write: if false;}
+   match /legacyCashRegisters/{id}{allow get,list: if ready(org) && finance(org); allow write: if false;}
    match /financialBalances/{id}{allow get,list: if ready(org) && finance(org); allow write: if false;}
    match /messages/{id}{
     allow get,list: if ready(org) && request.auth.uid in resource.data.participants;

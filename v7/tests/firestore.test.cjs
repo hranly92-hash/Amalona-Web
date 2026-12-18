@@ -25,7 +25,7 @@ async function main(){
    await put(`${root(a)}/members/assistant`,{role:'assistant',status:'active'});
    await put(`${root(a)}/members/cash`,{role:'accountant',status:'active'});
    for(const c of ['research','campaigns','distributions']){await put(`${root(a)}/${c}/one`,{areaId:'area-a'});await put(`${root(a)}/${c}/two`,{areaId:'area-other'});await put(`${root(b)}/${c}/one`,{areaId:'area-b'});}
-   for(const c of ['stock','stockMovements','vouchers','financialBalances']){await put(`${root(a)}/${c}/one`,{synthetic:true});await put(`${root(b)}/${c}/one`,{synthetic:true});}
+   for(const c of ['stock','stockMovements','vouchers','financialBalances','legacyCashRegisters']){await put(`${root(a)}/${c}/one`,{synthetic:true});await put(`${root(b)}/${c}/one`,{synthetic:true});}
    await put(`${root(a)}/messages/m1`,{participants:['ownerA','assigned'],senderUid:'ownerA',recipientUid:'assigned',sentAt:now,body:'Synthetic'});
    await put(`${root(a)}/messages/m2`,{participants:['assistant','cash'],senderUid:'assistant',recipientUid:'cash',sentAt:now+1,body:'Private'});
    await put(`${root(a)}/notifications/m1`,{recipientUid:'assigned',createdAt:now,kind:'message'});
@@ -65,7 +65,7 @@ async function main(){
    await assertFails(get(expired,`${root(a)}/${c}/one`));await assertFails(get(cash,`${root(a)}/${c}/one`));await assertFails(setDoc(doc(ownerA,`${root(a)}/${c}/x`),{areaId:'area-a'}));
   }
   for(const c of ['stock','stockMovements']){await assertSucceeds(list(assistant,`${root(a)}/${c}`));await assertFails(list(assigned,`${root(a)}/${c}`));await assertFails(list(cash,`${root(a)}/${c}`));await assertFails(get(ownerB,`${root(a)}/${c}/one`));}
-  for(const c of ['vouchers','financialBalances']){await assertSucceeds(list(cash,`${root(a)}/${c}`));await assertSucceeds(list(assistant,`${root(a)}/${c}`));await assertFails(list(assigned,`${root(a)}/${c}`));await assertFails(get(ownerB,`${root(a)}/${c}/one`));await assertFails(setDoc(doc(cash,`${root(a)}/${c}/fake`),{balanceMinor:1}));}
+  for(const c of ['vouchers','financialBalances','legacyCashRegisters']){await assertSucceeds(list(cash,`${root(a)}/${c}`));await assertSucceeds(list(assistant,`${root(a)}/${c}`));await assertFails(list(assigned,`${root(a)}/${c}`));await assertFails(get(ownerB,`${root(a)}/${c}/one`));await assertFails(setDoc(doc(cash,`${root(a)}/${c}/fake`),{balanceMinor:1}));}
   await assertSucceeds(get(assigned,`${root(a)}/messages/m1`));await assertFails(get(ownerA,`${root(a)}/messages/m2`));await assertFails(get(ownerB,`${root(a)}/messages/m1`));await assertFails(list(assigned,`${root(a)}/messages`));
   const mq=query(collection(assigned,`${root(a)}/messages`),where('participants','array-contains','assigned'),orderBy('sentAt','desc'),orderBy(documentId(),'desc'),limit(101));assert.equal((await assertSucceeds(getDocs(mq))).size,1);
   const nq=query(collection(assigned,`${root(a)}/notifications`),where('recipientUid','==','assigned'),orderBy('createdAt','desc'),orderBy(documentId(),'desc'),limit(30));assert.equal((await assertSucceeds(getDocs(nq))).size,1);
@@ -73,7 +73,7 @@ async function main(){
   for(const context of [ownerA,ownerB,assigned,cash]){await assertFails(get(context,`${root(a)}/migrationJobs/plan/families/staged`));await assertFails(setDoc(doc(context,`${root(a)}/migrationJobs/plan/families/fake`),{name:'Forged'}));}
   await env.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),root(a)),{migrationLock:'a'.repeat(64)});});
   for(const context of [ownerA,assigned,assistant]){await assertFails(get(context,`${root(a)}/families/sensitive`));await assertFails(get(context,`${root(a)}/areas/area-a`));}
-  await assertFails(list(ownerA,`${root(a)}/families`));await assertFails(getDocs(limited));await assertFails(list(cash,`${root(a)}/vouchers`));await assertSucceeds(get(ownerA,root(a)));await assertSucceeds(get(ownerB,`${root(b)}/families/sensitive`));await assertFails(updateDoc(doc(ownerA,root(a)),{migrationLock:''}));
+  await assertFails(list(ownerA,`${root(a)}/families`));await assertFails(getDocs(limited));await assertFails(list(cash,`${root(a)}/vouchers`));await assertFails(list(cash,`${root(a)}/legacyCashRegisters`));await assertSucceeds(get(ownerA,root(a)));await assertSucceeds(get(ownerB,`${root(b)}/families/sensitive`));await assertFails(updateDoc(doc(ownerA,root(a)),{migrationLock:''}));
   await env.withSecurityRulesDisabled(async c=>{await updateDoc(doc(c.firestore(),root(a)),{migrationLock:''});});
   await assertSucceeds(get(ownerA,`${root(a)}/families/sensitive`));await assertSucceeds(get(assigned,`${root(a)}/families/sensitive`));
   console.log('V7 tenant isolation, operational permissions and message privacy verified.');
