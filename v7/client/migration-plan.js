@@ -15,7 +15,7 @@
  async function makePlan(db){
   if(!plain(db)||db.version!==1||!Array.isArray(db.areas)||!Array.isArray(db.families)||db.areas.length>2000||db.families.length>10000)throw Error('ملف نسخة آمالنا القديمة غير متوافق أو يتجاوز الحد.');
   const errors=[],rows=[],areaIds=new Set(),familyIds=new Set(),numbers=new Set(),peopleIds=new Set();let people=0,events=0,aid=0;
-  for(const [i,a] of db.areas.entries()){try{if(!plain(a)||!id(a.id)||areaIds.has(a.id)||typeof a.name!=='string'||!a.name.trim()||a.name.length>120)throw Error('معرف أو اسم حارة غير صالح أو مكرر');areaIds.add(a.id);rows.push({kind:'area',id:'legacy_'+a.id,record:{name:a.name.trim()}})}catch(e){errors.push('الحارة '+(i+1)+': '+e.message)}}
+  for(const [i,a] of db.areas.entries()){try{if(!plain(a)||!id(a.id)||areaIds.has(a.id)||typeof a.name!=='string'||!a.name.trim()||a.name.length>120||/[\u0000-\u001f]/.test(a.name))throw Error('معرف أو اسم حارة غير صالح أو مكرر');areaIds.add(a.id);rows.push({kind:'area',id:'legacy_'+a.id,record:{name:a.name.trim()}})}catch(e){errors.push('الحارة '+(i+1)+': '+e.message)}}
   for(const [i,f] of db.families.entries()){try{
    if(!plain(f)||!id(f.id)||familyIds.has(f.id)||!areaIds.has(f.area))throw Error('معرف أسرة مكرر أو حارة غير موجودة');
    const number=integer(f.number),count=integer(f.count),orphans=integer(f.orphans??0),widows=integer(f.widows??0);
