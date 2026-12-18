@@ -12,7 +12,7 @@ build('v7/client/firebase-staging-messaging-sw.mjs','v7-messaging-sw.js','iife')
 const check="(location.protocol==='https:'&&location.hostname==="+JSON.stringify(cfg.hostname)+")";
 const html=source.replace(gate,'const access705enabled='+check+'||!!window.AmalonaNative?.workspaceId||')
  .replace(oldSupport,'const cloud663supported=false; // V6 cloud is always disabled in the V7 stage')
- .replace('</head>','<script type="module" src="./v7-cloud-staging.mjs"></script></head>');
+ .replace('</head>','<script>window.AmalonaV7StageMode=true;</script><script type="module" src="./v7-cloud-staging.mjs"></script></head>');
 fs.writeFileSync(path.join(out,'index.html'),html);
 const sw=path.join(out,'sw.js');if(fs.existsSync(sw)){const hash=crypto.createHash('sha256').update(html).digest('hex').slice(0,16);fs.writeFileSync(sw,fs.readFileSync(sw,'utf8').replace(/const CACHE='[^']+'/, `const CACHE='amalona-v7-staging-${hash}'`));}
 fs.writeFileSync(path.join(out,'V7-CANDIDATE.txt'),'HTTPS staging only: '+cfg.hostname+'; no production or real beneficiary data.\n');

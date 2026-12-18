@@ -9,7 +9,7 @@ fs.rmSync(out,{recursive:true,force:true});fs.cpSync(from,out,{recursive:true});
 buildSync({entryPoints:['v7/client/firebase-emulator-bootstrap.mjs'],bundle:true,format:'esm',platform:'browser',target:'es2022',outfile:path.join(out,'v7-cloud-emulator.mjs'),minify:true});
 const html=source.replace(gate,"const access705enabled=(location.protocol==='http:'&&['localhost','127.0.0.1'].includes(location.hostname))||!!window.AmalonaNative?.workspaceId||")
  .replace("if(!cloud663supported)return; // localhost smoke tests and standalone unsupported hosts remain separate from institutional deployment","if(!cloud663supported&&!(location.protocol==='http:'&&['localhost','127.0.0.1'].includes(location.hostname)))return; // emulator test only")
- .replace(close,'<script type="module" src="./v7-cloud-emulator.mjs"></script>'+close);
+ .replace(close,'<script>window.AmalonaV7StageMode=true;</script><script type="module" src="./v7-cloud-emulator.mjs"></script>'+close);
 fs.writeFileSync(path.join(out,'index.html'),html);
 const sw=path.join(out,'sw.js');if(fs.existsSync(sw)){const hash=crypto.createHash('sha256').update(html).digest('hex').slice(0,16);fs.writeFileSync(sw,fs.readFileSync(sw,'utf8').replace(/const CACHE='[^']+'/, `const CACHE='amalona-v7-emulator-${hash}'`));}
 fs.writeFileSync(path.join(out,'V7-CANDIDATE.txt'),'Local emulator only. No real accounts, no Internet or production data.\n');
