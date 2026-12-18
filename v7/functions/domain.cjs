@@ -73,11 +73,11 @@ function createService({db,clock=()=>Date.now(),random=()=>randomBytes(16).toStr
     if(r?.status!=='pending'||m?.status==='active')fail('failed-precondition','لا يوجد طلب معلق صالح.');
     status=decision==='approve'?'active':'rejected';role=newRole||'';
     write(tx,request(org,target),{...r,status,updatedAt:at,decidedBy:uid});
-    if(decision==='approve')write(tx,member(org,target),{role,status,createdAt:m?.createdAt||at,updatedAt:at});
+    if(decision==='approve')write(tx,member(org,target),{name:r.name,role,status,revision:(m?.revision||0)+1,createdAt:m?.createdAt||at,updatedAt:at});
    }else{
     if(!m||!roleSet.has(m.role)||m.status!==(decision==='revoke'?'active':'revoked'))fail('failed-precondition','حالة العضوية لا تسمح بهذا الإجراء.');
     status=decision==='revoke'?'revoked':'active';role=m.role;
-    write(tx,member(org,target),{...m,status,updatedAt:at});
+    write(tx,member(org,target),{...m,status,revision:(m.revision||1)+1,updatedAt:at});
    }
    write(tx,membership(target,org),{institutionId:org,name:o.name,role,status,updatedAt:at});
    write(tx,operation(uid,op),{action:decision,org,target,inputRole:newRole,status,at});audit(tx,org,op,uid,decision,at,target);

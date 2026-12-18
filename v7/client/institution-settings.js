@@ -7,16 +7,17 @@
  function operationId(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')}
  function mount(host,api){
   if(!host||host.querySelector('[data-v7-institutions]'))return;
-  const panel=el('section','',{'data-v7-institutions':'1',class:'panel',dir:'rtl'}),status=el('p','',{role:'status','aria-live':'polite'}),body=el('div');
-  panel.append(el('h2','المؤسسات'),status,body);host.append(panel);
+  const panel=el('section','',{'data-v7-institutions':'1',class:'panel',dir:'rtl'}),status=el('p','',{role:'status','aria-live':'polite'}),body=el('div'),workspace=el('div');
+  panel.append(el('h2','المؤسسات'),status,body,workspace);host.append(panel);
   if(!api){status.textContent='إدارة المؤسسات المتعددة قيد الاختبار. لم تُفعّل الخدمة السحابية الجديدة أو نقل البيانات بعد.';return}
-  let generation=0,busy=false,unsubscribe=null;
+  let generation=0,busy=false,unsubscribe=null,closeWorkspace=null;
+  function closeActive(){closeWorkspace?.();closeWorkspace=null;workspace.replaceChildren();body.hidden=false;}
   const user=()=>api.currentUser()?.uid||'';
   const button=(label,action)=>{const b=el('button',label,{type:'button'});b.onclick=()=>run(action);return b};
   function field(label,name,max){const l=el('label',label),i=el('input','',{name,required:'required',maxlength:String(max),autocomplete:'off'});l.append(i);return [l,i]}
   async function run(fn){if(busy||!panel.isConnected)return;busy=true;const started=generation;panel.setAttribute('aria-busy','true');status.textContent='جارٍ التنفيذ…';try{await fn();if(generation===started&&status.textContent==='جارٍ التنفيذ…')status.textContent=''}catch(e){if(started===generation)status.textContent=e?.publicMessage||'تعذر إتمام العملية. تحقق من الاتصال وأعد المحاولة.'}finally{busy=false;panel.removeAttribute('aria-busy')}}
   function valid(expected,seq){if(!panel.isConnected||!expected||user()!==expected||generation!==seq)throw Error('session changed')}
-  async function refresh(){const seq=++generation,uid=user();body.replaceChildren();
+  async function refresh(){const seq=++generation,uid=user();closeActive();body.replaceChildren();
    if(!uid){status.textContent='اربط حساب Google لتأسيس مؤسسة أو الانضمام إليها.';body.append(button('ربط حساب Google',async()=>{await api.signIn();await refresh()}));return}
    status.textContent='جارٍ تحديث مؤسساتك…';const list=await api.listMemberships();valid(uid,seq);
    status.textContent='';body.append(el('p','حساب Google مرتبط. لا تُنقل بيانات العمل المحلي تلقائيًا.'));
@@ -30,7 +31,7 @@
      const invite=el('input','',{readonly:'readonly','aria-label':'رمز الانضمام'});invite.value=item.institutionId;card.append(el('label','رمز انضمام الموظفين'),invite,button('نسخ الرمز',async()=>{await navigator.clipboard.writeText(item.institutionId);status.textContent='تم نسخ رمز الانضمام.'}));
      const details=el('div');card.append(button('طلبات الانضمام والأعضاء',async()=>{valid(uid,seq);await manage(details,item,uid,seq)}),details);
     }
-    if(item.status==='active')card.append(el('small','ربط مساحة العمل والبيانات بهذه المؤسسة متاح بعد اكتمال الاختبارات.'));
+    if(item.status==='active'&&typeof api.getScope==='function'&&globalThis.AmalonaV7WorkspacePanel){card.append(button('فتح مساحة المؤسسة',async()=>{valid(uid,seq);closeActive();body.hidden=true;closeWorkspace=globalThis.AmalonaV7WorkspacePanel.mount(workspace,api,item,()=>{body.hidden=false;closeWorkspace=null})}));}else if(item.status==='active')card.append(el('small','ربط مساحة العمل والبيانات بهذه المؤسسة متاح بعد اكتمال الاختبارات.'));
     body.append(card);
    }
   }
@@ -41,8 +42,9 @@
    host.append(el('h4','الأعضاء'));
    for(const m of members.filter(x=>x.role!=='owner')){const row=el('div');row.append(el('p',([requests.find(r=>r.uid===m.uid)?.name||'عضو',roles[m.role],statuses[m.status]].filter(Boolean).join(' • '))));const decision=m.status==='active'?'revoke':m.status==='revoked'?'restore':null;if(decision)row.append(button(decision==='revoke'?'إيقاف':'استعادة',async()=>{valid(uid,seq);await api.decide({institutionId:item.institutionId,uid:m.uid,decision,operationId:operationId()});valid(uid,seq);await manage(host,item,uid,seq)}));host.append(row)}
   }
+  panel.v7CloseWorkspace=closeActive;
   const safeRefresh=()=>refresh().catch(()=>{if(panel.isConnected)status.textContent='تعذر تحديث مؤسساتك.'});
-  if(typeof api.onAuthChange==='function'){unsubscribe=api.onAuthChange(()=>{++generation;body.replaceChildren();if(panel.isConnected)void safeRefresh()});const observer=new MutationObserver(()=>{if(!panel.isConnected){observer.disconnect();unsubscribe?.()}});observer.observe(document.body,{subtree:true,childList:true});}
+  if(typeof api.onAuthChange==='function'){unsubscribe=api.onAuthChange(()=>{++generation;closeActive();body.replaceChildren();if(panel.isConnected)void safeRefresh()});const observer=new MutationObserver(()=>{if(!panel.isConnected){observer.disconnect();closeActive();unsubscribe?.()}});observer.observe(document.body,{subtree:true,childList:true});}
   else void safeRefresh();
  }
  root.AmalonaV7InstitutionSettings=Object.freeze({mount});

@@ -1,7 +1,26 @@
-// The host must supply a separately configured Firebase app and Auth instance.
-// No production project ID, hidden secrets, or automatic legacy connection.
+// Host supplies separately configured Firebase Auth, Firestore and Functions.
+// Read protected data from the server; do not use the Firestore offline cache for V7 records.
 export function createV7Cloud({auth,db,functions,authSdk,firestoreSdk,functionsSdk}){
- const call=async(name,data)=>{const u=auth.currentUser?.uid;if(!u)throw Error('sign in required');const res=await functionsSdk.httpsCallable(functions,name)(data);if(auth.currentUser?.uid!==u)throw Error('session changed');return res.data};
- const list=async(...path)=>{const u=auth.currentUser?.uid;if(!u)throw Error('sign in required');const r=await firestoreSdk.getDocsFromServer(firestoreSdk.collection(db,...path));if(auth.currentUser?.uid!==u)throw Error('session changed');return r.docs.map(d=>({...d.data(),uid:d.id}))};
- return Object.freeze({currentUser:()=>auth.currentUser,onAuthChange:fn=>authSdk.onAuthStateChanged(auth,fn),signIn:async()=>{const provider=new authSdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});const result=await authSdk.signInWithPopup(auth,provider);if(!result.user.emailVerified){await authSdk.signOut(auth);throw Error('verified account required')}return result.user},signOut:()=>authSdk.signOut(auth),listMemberships:()=>list('v7Users',auth.currentUser?.uid,'memberships'),listRequests:org=>list('v7Institutions',org,'requests'),listMembers:org=>list('v7Institutions',org,'members'),create:data=>call('v7CreateInstitution',data),join:data=>call('v7RequestMembership',data),decide:data=>call('v7DecideMembership',data)});
+ const requireUser=()=>{const u=auth.currentUser?.uid;if(!u)throw Error('sign in required');return u};
+ const check=u=>{if(auth.currentUser?.uid!==u)throw Error('session changed')};
+ const call=async(name,data)=>{const u=requireUser();const res=await functionsSdk.httpsCallable(functions,name)(data);check(u);return res.data};
+ const list=async(...path)=>{const u=requireUser();const r=await firestoreSdk.getDocsFromServer(firestoreSdk.collection(db,...path));check(u);return r.docs.map(d=>({...d.data(),uid:d.id}))};
+ async function listRecords(scope,collection,cursor=''){
+  const u=requireUser();if(scope.uid!==u||!['families','areas'].includes(collection))throw Error('invalid scope');
+  const base=['v7Institutions',scope.institutionId,collection],result={institutionId:scope.institutionId,collection,records:[],nextCursor:''};
+  if(collection==='areas'&&!scope.canManage){if(scope.assigned){const d=await firestoreSdk.getDocFromServer(firestoreSdk.doc(db,...base,scope.areaId));check(u);if(d.exists())result.records=[{...d.data(),id:d.id}]}return result}
+  if(collection==='families'&&!scope.canReadFamilies)throw Error('no family permission');
+  const filters=[];if(collection==='families'&&!scope.canManage)filters.push(firestoreSdk.where('areaId','==',scope.areaId));filters.push(firestoreSdk.orderBy(firestoreSdk.documentId()));if(cursor)filters.push(firestoreSdk.startAfter(cursor));filters.push(firestoreSdk.limit(101));
+  const r=await firestoreSdk.getDocsFromServer(firestoreSdk.query(firestoreSdk.collection(db,...base),...filters));check(u);result.records=r.docs.slice(0,100).map(d=>({...d.data(),id:d.id}));if(r.size>100)result.nextCursor=result.records.at(-1).id;return result;
+ }
+ function observeMember(scope,onInvalid){
+  const u=requireUser();if(scope.uid!==u)throw Error('invalid scope');
+  // For a revoked membership the rules terminate the listener. Cached snapshots
+  // never authorize continued access. No sensitive data is written to a device here.
+  return firestoreSdk.onSnapshot(firestoreSdk.doc(db,'v7Institutions',scope.institutionId,'members',u),{includeMetadataChanges:true},d=>{
+   if(auth.currentUser?.uid!==u){onInvalid();return}if(d.metadata.fromCache)return;
+   const m=d.exists()?d.data():null;if(!m||m.status!=='active'||m.role!==scope.role||(m.revision||1)!==scope.revision)onInvalid();
+  },onInvalid);
+ }
+ return Object.freeze({currentUser:()=>auth.currentUser,onAuthChange:fn=>authSdk.onAuthStateChanged(auth,fn),signIn:async()=>{const provider=new authSdk.GoogleAuthProvider();provider.setCustomParameters({prompt:'select_account'});const result=await authSdk.signInWithPopup(auth,provider);if(!result.user.emailVerified){await authSdk.signOut(auth);throw Error('verified account required')}return result.user},signOut:()=>authSdk.signOut(auth),listMemberships:()=>list('v7Users',requireUser(),'memberships'),listRequests:org=>list('v7Institutions',org,'requests'),listMembers:org=>list('v7Institutions',org,'members'),create:data=>call('v7CreateInstitution',data),join:data=>call('v7RequestMembership',data),decide:data=>call('v7DecideMembership',data),getScope:institutionId=>call('v7GetInstitutionScope',{institutionId}),listRecords,observeMember,saveRecord:data=>call('v7SaveRecord',data),assignArea:data=>call('v7AssignMemberArea',data)});
 }

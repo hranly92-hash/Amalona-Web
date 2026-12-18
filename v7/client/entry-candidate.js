@@ -7,6 +7,7 @@ function v7FirstWelcome(){
 const v7OldScreen=access701screen;
 access701screen=function(force=false){
  const result=v7OldScreen(force);
+ if(access701ready&&!(['active','staff-active'].includes(access701state())))document.querySelector('[data-v7-institutions]')?.v7CloseWorkspace?.();
  if(v7WelcomeSelection||!v7FirstWelcome())return result;
  const gate=document.querySelector('#access701gate'),card=gate?.querySelector('.a702card');if(!card||gate.hidden||card.querySelector('[data-v7-welcome]'))return result;
  const panel=document.createElement('div');panel.dataset.v7Welcome='1';panel.style.cssText='display:grid;gap:12px';
