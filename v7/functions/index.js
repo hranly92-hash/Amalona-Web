@@ -3,6 +3,7 @@ const {onCall,HttpsError}=require('firebase-functions/v2/https');
 const {defineBoolean}=require('firebase-functions/params');
 const {initializeApp}=require('firebase-admin/app');
 const {getFirestore}=require('firebase-admin/firestore');
+const {scopedFirestore}=require('./scoped-firestore.cjs');
 const {createService,DomainError}=require('./domain.cjs');
 const {createRecordsService}=require('./records.cjs');
 const {createOperationsService}=require('./operations.cjs');
@@ -17,12 +18,13 @@ const enabled=defineBoolean('AMALONA_V7_ENABLE',{default:false});
 const pushEnabled=defineBoolean('AMALONA_V7_PUSH_ENABLE',{default:false});
 const projectId=()=>process.env.GCLOUD_PROJECT||process.env.GOOGLE_CLOUD_PROJECT||'';
 const stageActive=()=>isStagingProject(projectId())&&enabled.value();
-const push=createPushService({db:getFirestore(),sendMulticast:payload=>getMessaging().sendEachForMulticast(payload),webLink:isStagingProject(projectId())?'https://'+projectId()+'.web.app/':null});
-const service=createService({db:getFirestore()});
-const records=createRecordsService({db:getFirestore()});
-const operations=createOperationsService({db:getFirestore()});
-const messages=createMessagesService({db:getFirestore()});
-const migration=createMigrationService({db:getFirestore()});
+const db=scopedFirestore(getFirestore());
+const push=createPushService({db,sendMulticast:payload=>getMessaging().sendEachForMulticast(payload),webLink:isStagingProject(projectId())?'https://'+projectId()+'.web.app/':null});
+const service=createService({db});
+const records=createRecordsService({db});
+const operations=createOperationsService({db});
+const messages=createMessagesService({db});
+const migration=createMigrationService({db});
 function callable(action){return onCall({region:'us-central1',maxInstances:3,timeoutSeconds:30,enforceAppCheck:true},async req=>{
  if(!isIsolatedEmulator(process.env)&&!stageActive())throw new HttpsError('failed-precondition','الإصدار السابع غير مفعّل بعد.');
  try{return await action(req.auth,req.data)}catch(e){if(e instanceof DomainError)throw new HttpsError(e.code,e.message);console.error('V7 operation failed',e?.code||'unknown');throw new HttpsError('internal','تعذر تنفيذ العملية. أعد المحاولة.');}

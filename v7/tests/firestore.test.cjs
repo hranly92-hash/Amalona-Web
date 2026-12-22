@@ -3,7 +3,8 @@ const fs=require('node:fs'),path=require('node:path'),assert=require('node:asser
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require('@firebase/rules-unit-testing');
 const {doc,collection,getDoc,getDocs,setDoc,updateDoc,deleteDoc,query,where,orderBy,documentId,limit}=require('firebase/firestore');
 async function main(){
- const env=await initializeTestEnvironment({projectId:'demo-amalona-v7',firestore:{rules:fs.readFileSync(path.join(__dirname,'../firestore.rules'),'utf8')}});
+ const coexist=process.env.AMALONA_COEXISTENCE_TEST==='1';
+ const env=await initializeTestEnvironment({projectId:'demo-amalona-v7',firestore:{rules:fs.readFileSync(path.join(__dirname,coexist?'../generated-coexistence/firestore.rules':'../firestore.rules'),'utf8')}});
  try{
   await env.clearFirestore();
   const a='org_'+'a'.repeat(32),b='org_'+'b'.repeat(32),root=o=>`v7Institutions/${o}`;
@@ -15,7 +16,7 @@ async function main(){
    }
    await put(`${root(a)}/requests/pending`,{status:'pending'});await put(`v7Users/pending/memberships/${a}`,{status:'pending'});
    await put(`${root(a)}/workTasks/area-task`,{areaId:'area-a',assigneeUid:'',title:'Area only'});await put(`${root(a)}/workTasks/staff-task`,{areaId:'',assigneeUid:'cash',title:'Personal task'});await put(`${root(b)}/workTasks/other-task`,{areaId:'area-a',assigneeUid:'cash',title:'Other tenant'});
-   await put(`${root(a)}/families/sensitive`,{name:'Synthetic data',areaId:'area-a'});await put(`${root(a)}/finance/sensitive`,{amount:100});await put('institutionFresh/governance',{ownerUid:'ownerA'});
+   await put(`${root(a)}/families/sensitive`,{name:'Synthetic data',areaId:'area-a'});await put(`${root(a)}/finance/sensitive`,{amount:100});await put('institutionFresh/governance',{ownerUid:coexist?'legacyOwner':'ownerA'});
    await put(`${root(a)}/audit/log`,{actor:'ownerA'});await put(`${root(a)}/migrationJobs/plan/families/staged`,{name:'Staged synthetic record'});
    await put(`${root(a)}/areas/area-a`,{name:'أ'});await put(`${root(a)}/areas/area-other`,{name:'أخرى'});
    await put(`${root(b)}/areas/area-b`,{name:'ب'});
