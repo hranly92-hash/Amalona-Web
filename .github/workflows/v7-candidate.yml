@@ -20,6 +20,7 @@ jobs:
           distribution: temurin
           java-version: '25'
       - run: node --test v7/tests/domain.test.cjs v7/tests/records.test.cjs v7/tests/tenant-session.test.cjs v7/tests/operations.test.cjs v7/tests/messages.test.cjs v7/tests/migration.test.cjs v7/tests/firebase-adapter.test.cjs v7/tests/staging-push.test.cjs v7/tests/native-adapter.test.cjs v7/tests/legacy-backup.test.cjs
+      - run: node --test v7/tests/staging-deploy-guard.test.cjs
       - run: python3 v7/tests/verify-inplace-upgrade.test.py
       - name: Pin candidate test dependency resolution
         run: npm pkg set overrides.ws=8.23.3
@@ -35,3 +36,71 @@ jobs:
       - run: node v7/tests/staging-build.test.cjs
       - run: node v7/build-emulator-candidate.cjs
       - run: npx firebase emulators:exec --only auth,firestore,functions --project demo-amalona-v7 --config v7/firebase.emulator.json "node v7/tests/cloud-emulator.test.cjs"
+
+  deploy-staging:
+    # An owner must explicitly opt in after provisioning the isolated staging project
+    # and confirming its billing plan. Never enable using production credentials.
+    if: github.ref == 'refs/heads/development/v7-multi-institution' && vars.AMALONA_V7_STAGE_DEPLOY_APPROVED == 'true'
+    needs: candidate
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    environment: v7-staging
+    concurrency:
+      group: amalona-v7-staging
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Validate separate staging identity before authentication
+        id: gate
+        env:
+          AMALONA_V7_STAGE_PROJECT: ${{ vars.AMALONA_V7_STAGE_PROJECT }}
+          AMALONA_V7_STAGE_PUBLIC_CONFIG: ${{ vars.AMALONA_V7_STAGE_PUBLIC_CONFIG }}
+          AMALONA_V7_STAGE_WIF_PROVIDER: ${{ vars.AMALONA_V7_STAGE_WIF_PROVIDER }}
+          AMALONA_V7_STAGE_SERVICE_ACCOUNT: ${{ vars.AMALONA_V7_STAGE_SERVICE_ACCOUNT }}
+        run: node v7/staging-deploy-guard.cjs
+      - name: Rebuild reviewed candidate with its separate public configuration
+        env:
+          STAGE_CONFIG: ${{ steps.gate.outputs.config_file }}
+          STAGE_PROJECT: ${{ steps.gate.outputs.project }}
+          STAFF_ROLES_CANDIDATE: '1'
+          REALTIME_CANDIDATE: '1'
+          MESSAGES_CANDIDATE: '1'
+          NOTIFICATIONS_CANDIDATE: '1'
+          PIN_ENTRY_CANDIDATE: '1'
+        run: |
+          set -euo pipefail
+          npm pkg set overrides.ws=8.23.3
+          npm install --save-dev --package-lock=false firebase@13.5.1 firebase-tools@16.0.0 esbuild@0.28.2
+          npm --prefix v7/functions install --ignore-scripts --package-lock=false
+          bash scripts/build-firebase.sh
+          node scripts/build-direct-candidate.cjs
+          node scripts/build-fresh-start.cjs
+          node v7/build-candidate.cjs
+          node v7/build-staging-candidate.cjs "$STAGE_CONFIG"
+          node v7/deploy-preflight.cjs "$STAGE_PROJECT" "$STAGE_CONFIG"
+          printf '%s\n' 'AMALONA_V7_ENABLE=true' 'AMALONA_V7_PUSH_ENABLE=false' > "v7/functions/.env.$STAGE_PROJECT"
+      - uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.AMALONA_V7_STAGE_WIF_PROVIDER }}
+          service_account: ${{ vars.AMALONA_V7_STAGE_SERVICE_ACCOUNT }}
+          project_id: ${{ steps.gate.outputs.project }}
+      - name: Deploy only to the approved isolated project
+        env:
+          STAGE_PROJECT: ${{ steps.gate.outputs.project }}
+          STAGE_CONFIG: ${{ steps.gate.outputs.config_file }}
+        run: |
+          set -euo pipefail
+          node v7/deploy-preflight.cjs "$STAGE_PROJECT" "$STAGE_CONFIG"
+          npx --no-install firebase deploy --non-interactive --config v7/firebase.staging.json --only firestore:rules,firestore:indexes,functions,hosting --project "$STAGE_PROJECT"
+      - name: Verify that the live staging files exactly match the tested build
+        env:
+          STAGE_PROJECT: ${{ steps.gate.outputs.project }}
+        run: node v7/verify-staging-hosting.cjs
