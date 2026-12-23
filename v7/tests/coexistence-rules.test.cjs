@@ -1,7 +1,7 @@
 'use strict';
 const fs=require('node:fs');
 const {initializeTestEnvironment,assertSucceeds,assertFails}=require('@firebase/rules-unit-testing');
-const {doc,getDoc,setDoc,getDocs,collection,serverTimestamp}=require('firebase/firestore');
+const {doc,getDocFromServer,setDoc,getDocsFromServer,collection,serverTimestamp}=require('firebase/firestore');
 async function main(){
  const env=await initializeTestEnvironment({projectId:'demo-amalona-v7',firestore:{rules:fs.readFileSync('v7/generated-coexistence/firestore.rules','utf8')}});
  try{
@@ -22,7 +22,7 @@ async function main(){
   });
   const actor=uid=>env.authenticatedContext(uid,{email:uid+'@example.test',email_verified:true,auth_time:Math.floor(Date.now()/1000),firebase:{sign_in_provider:'google.com'}}).firestore();
   const old=actor('legacyOwner'),fresh=actor('newOwner'),otherOwner=actor('otherOwner'),anon=env.unauthenticatedContext().firestore();
-  const get=(db,p)=>getDoc(doc(db,p));
+  const get=(db,p)=>getDocFromServer(doc(db,p));
   // Missing rollout document must deny even an established V7 owner.
   await assertFails(get(fresh,r(org)));
   const now=Date.now(),endsAt=now+3600000;
@@ -36,7 +36,7 @@ async function main(){
   await assertSucceeds(get(old,'institutionFresh/governance'));
   await assertSucceeds(get(fresh,r(org)));
   await assertSucceeds(get(fresh,r(org)+'/families/f1'));
-  await assertSucceeds(getDocs(collection(fresh,'v7Users/newOwner/memberships')));
+  await assertSucceeds(getDocsFromServer(collection(fresh,'v7Users/newOwner/memberships')));
   for(const o of [org,other]){
    await assertFails(get(old,r(o)));
    await assertFails(get(old,r(o)+'/families/f1'));
@@ -60,12 +60,13 @@ async function main(){
   await assertFails(setDoc(doc(fresh,'v7Release/control/accounts/newOwner'),{active:true,revision:1,endsAt}));
   const permit=async data=>env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'v7Release/control/accounts/newOwner'),data));
   for(const invalid of [{active:false,revision:1,endsAt},{active:true,revision:2,endsAt},{active:true,revision:1,endsAt:now-1},{active:true,revision:1,endsAt:endsAt+1}]){
-    await permit(invalid);await assertFails(get(fresh,r(org)));await assertFails(getDocs(collection(fresh,'v7Users/newOwner/memberships')));
+    await permit(invalid);const newSession=actor('newOwner');console.log('Checking invalid permit:',JSON.stringify(invalid));
+    await assertFails(get(newSession,r(org)));await assertFails(getDocsFromServer(collection(newSession,'v7Users/newOwner/memberships')));
     await assertSucceeds(get(old,'institutionFresh/governance'));
   }
-  await permit({active:true,revision:1,endsAt});await assertSucceeds(get(fresh,r(org)));
+  await permit({active:true,revision:1,endsAt});await assertSucceeds(get(actor('newOwner'),r(org)));
   await env.withSecurityRulesDisabled(c=>setDoc(doc(c.firestore(),'v7Release/control'),{mode:'closed',revision:1,startsAt:now-60000,endsAt}));
-  await assertFails(get(fresh,r(org)));await assertSucceeds(get(old,'institutionFresh/governance'));
+  await assertFails(get(actor('newOwner'),r(org)));await assertSucceeds(get(old,'institutionFresh/governance'));
   console.log('V6/V7 coexistence, missing and revoked pilot access, and independent legacy operation verified.');
  }finally{await env.cleanup()}
 }
