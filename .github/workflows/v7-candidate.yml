@@ -20,7 +20,7 @@ jobs:
           distribution: temurin
           java-version: '25'
       - run: node --test v7/tests/domain.test.cjs v7/tests/records.test.cjs v7/tests/tenant-session.test.cjs v7/tests/operations.test.cjs v7/tests/messages.test.cjs v7/tests/migration.test.cjs v7/tests/firebase-adapter.test.cjs v7/tests/staging-push.test.cjs v7/tests/native-adapter.test.cjs v7/tests/legacy-backup.test.cjs
-      - run: node --test v7/tests/staging-deploy-guard.test.cjs v7/tests/coexistence-build.test.cjs v7/tests/existing-project-release.test.cjs
+      - run: node --test v7/tests/staging-deploy-guard.test.cjs v7/tests/coexistence-build.test.cjs v7/tests/existing-project-release.test.cjs v7/tests/existing-index-plan.test.cjs
       - run: python3 v7/tests/verify-inplace-upgrade.test.py && python3 -B tests/verify-inplace-upgrade.test.py && node tests/backup-crypto.test.cjs
       - name: Pin candidate test dependency resolution
         run: npm pkg set overrides.ws=8.23.3
