@@ -1,0 +1,61 @@
+name: Verify current Amalona cloud readiness (read only)
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/v7-cloud-readiness-readonly.yml', 'scripts/verify-v7-cloud-readiness.cjs', 'tests/verify-v7-cloud-readiness.test.cjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-checks:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: node --test tests/verify-v7-cloud-readiness.test.cjs
+  inspect:
+    if: github.ref == 'refs/heads/main'
+    needs: local-checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - name: Confirm the existing deployment identity is configured
+        env:
+          WIF_PROVIDER: ${{ vars.AMALONA_WIF_PROVIDER }}
+          DEPLOY_ACCOUNT: ${{ vars.AMALONA_DEPLOY_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          [[ "$WIF_PROVIDER" == projects/852339330645/locations/global/workloadIdentityPools/*/providers/* ]]
+          [[ "$DEPLOY_ACCOUNT" == *@amalona-3c58f.iam.gserviceaccount.com ]]
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.AMALONA_WIF_PROVIDER }}
+          service_account: ${{ vars.AMALONA_DEPLOY_SERVICE_ACCOUNT }}
+          project_id: amalona-3c58f
+          token_format: access_token
+          access_token_lifetime: 600s
+          access_token_scopes: https://www.googleapis.com/auth/cloud-platform
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Inspect readiness without modifying Firebase
+        env:
+          AMALONA_READINESS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node scripts/verify-v7-cloud-readiness.cjs
+      # No firebase deploy, gcloud services enable, signing secrets, billing, data, or artifacts.
