@@ -2,7 +2,7 @@
 let v7WelcomeSelection='',v7BoundWorkspace='',v7ClearingCloud=false;
 const v7LegacyAddUser=q89addUser;
 q89addUser=async function(){
- if(!globalThis.AmalonaV7StageMode&&!globalThis.AmalonaV7Cloud&&!globalThis.AmalonaV7TestCloud)return v7LegacyAddUser();
+ if(!globalThis.AmalonaV7StageMode&&(!globalThis.AmalonaV7Cloud||globalThis.AmalonaV7Cloud.pilotMode)&&!globalThis.AmalonaV7TestCloud)return v7LegacyAddUser();
  if(!access705dir||!access705entry||access705fault||access705switching||access701busy||document.querySelector('#dlg')?.open)throw Error('أنهِ العملية المفتوحة قبل إضافة المستخدم.');
  if(!confirm('إضافة مستخدم مستقل على هذا الجهاز؟ تبقى بيانات الحساب الحالي محمية، ويختار المستخدم الجديد رمزًا خاصًا به ثم يربط بريده من الإعدادات.'))return;
  const entry=access705dir.add('local',{});
@@ -37,7 +37,7 @@ access707mount=function(){
  v7OldMount();const host=document.querySelector('#access707settings');
  if(!host||!['active','staff-active'].includes(access701state()))return;
  const cloud=(globalThis.AmalonaV7Cloud||globalThis.AmalonaV7TestCloud)||null,id=access705entry?.id||'';
- if(globalThis.AmalonaV7StageMode||cloud){
+ if(globalThis.AmalonaV7StageMode||(cloud&&!cloud.pilotMode)){
   const legacy=host.querySelector('#access706create > button');if(legacy?.textContent==='العمل المؤسسي'){legacy.textContent='إضافة مستخدم مستقل';legacy.onclick=()=>access701handle(q89addUser);}
  }
  // Cloud authentication is never carried into another local device workspace.

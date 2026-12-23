@@ -10,6 +10,13 @@ async function main(){
   const a='org_'+'a'.repeat(32),b='org_'+'b'.repeat(32),root=o=>`v7Institutions/${o}`;
   await env.withSecurityRulesDisabled(async c=>{
    const db=c.firestore(),put=(p,d)=>setDoc(doc(db,p),d);
+   if(coexist){
+    const now=Date.now(),endsAt=now+3600000;
+    await put('v7Release/control',{mode:'pilot',revision:1,startsAt:now-60000,endsAt});
+    for(const uid of ['ownerA','ownerB','alice','pending','revoked','outsider','assigned','expired','stopped','assistant','cash'])
+     await put('v7Release/control/accounts/'+uid,{active:true,revision:1,endsAt});
+   }
+
    await put(root(a),{name:'أ',ownerUid:'ownerA',active:true});await put(root(b),{name:'ب',ownerUid:'ownerB',active:true});
    for(const [o,u,role,status] of [[a,'ownerA','owner','active'],[b,'ownerB','owner','active'],[a,'alice','delegate','active'],[a,'revoked','delegate','revoked'],[b,'alice','accountant','active']]){
     await put(`${root(o)}/members/${u}`,{role,status});await put(`v7Users/${u}/memberships/${o}`,{institutionId:o,role,status});

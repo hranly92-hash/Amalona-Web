@@ -18,6 +18,7 @@ const server=http.createServer((req,res)=>{
  const identity=await p.evaluate(id=>AmalonaV7EmulatorTest.signInSynthetic(id),owner);assert.equal(identity.emailVerified,true);assert.equal(identity.provider,'google.com');
  await panel.getByText('البريد المؤكد: '+owner+'@example.test').waitFor();
  await panel.locator('input[name=name]').first().fill('مؤسسة اختبار أ');await panel.getByRole('button',{name:'إنشاء مؤسسة',exact:true}).click();await panel.getByText('مؤسسة اختبار أ',{exact:true}).waitFor({timeout:30000});
+ const connection=await p.evaluate(()=>AmalonaV7TestCloud.checkConnection());assert.deepEqual(connection,{available:true,mode:'emulator'});
  const ids=await p.evaluate(async()=>{
   const api=AmalonaV7TestCloud,op=()=>Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('');
   const a=(await api.listMemberships()).find(x=>x.name==='مؤسسة اختبار أ').institutionId,b=(await api.create({name:'مؤسسة اختبار ب',operationId:op()})).institutionId;

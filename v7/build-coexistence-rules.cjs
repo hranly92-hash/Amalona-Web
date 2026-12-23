@@ -57,6 +57,20 @@ function combine(legacy,v7) {
   // V6 helper definitions and rules are never rewritten. Scope V7 helpers by distinct names.
   let scoped=body;
   for(const name of helperNames)scoped=scoped.replace(new RegExp('\\b'+name+'\\s*\\(', 'g'),'v7_'+name+'(');
+  const verified="function v7_verified(){return request.auth != null && request.auth.token.email_verified == true && request.auth.token.firebase.sign_in_provider == 'google.com';}";
+  if(scoped.split(verified).length!==2)throw Error('V7 verified gate changed; explicit review required');
+  const pilotGate=`  function v7_pilotAllowed(){
+    let c = get(/databases/$(database)/documents/v7Release/control).data;
+    let p = get(/databases/$(database)/documents/v7Release/control/accounts/$(request.auth.uid)).data;
+    return c.mode == 'pilot' && c.revision is int && c.revision > 0 &&
+      c.startsAt is int && c.startsAt > 0 && c.endsAt is int && c.endsAt > 0 &&
+      c.startsAt <= request.time.toMillis() && request.time.toMillis() < c.endsAt &&
+      c.endsAt - c.startsAt <= 604800000 &&
+      p.active == true && p.revision is int && p.revision == c.revision &&
+      p.endsAt is int && request.time.toMillis() < p.endsAt && p.endsAt <= c.endsAt;
+  }
+`;
+  scoped=pilotGate+scoped.replace(verified,verified.replace(" == 'google.com';"," == 'google.com' && v7_pilotAllowed();"));
   const addition='    // BEGIN V7 COEXISTENCE — isolated namespaces only\n'+scoped+'    // END V7 COEXISTENCE\n';
   const combined=legacy.slice(0,-legacyEnd.length)+addition+legacyEnd;
   if(combined.replace(addition,'')!==legacy)throw Error('V6 bytes were modified');

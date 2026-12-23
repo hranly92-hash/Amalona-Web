@@ -6,10 +6,17 @@
  function el(tag,text,attrs={}){const n=document.createElement(tag);if(text)n.textContent=text;for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);return n}
  function operationId(){return Array.from(crypto.getRandomValues(new Uint8Array(16)),b=>b.toString(16).padStart(2,'0')).join('')}
  function mount(host,api){
-  if(!host)return;const previous=host.querySelector('[data-v7-institutions]'),binding=api?'connected':'disabled';if(previous){if(previous.dataset.v7Cloud===binding)return;previous.v7CloseWorkspace?.();previous.remove();}
+  if(!host)return;const previous=host.querySelector('[data-v7-institutions]'),binding=api?'connected':typeof root.AmalonaV7PrepareExisting==='function'?'prepare':'disabled';if(previous){if(previous.dataset.v7Cloud===binding)return;previous.v7CloseWorkspace?.();previous.remove();}
   const panel=el('section','',{'data-v7-institutions':'1',class:'panel',dir:'rtl'}),status=el('p','',{role:'status','aria-live':'polite'}),body=el('div'),workspace=el('div');
   panel.dataset.v7Cloud=binding;panel.append(el('h2','المؤسسات'),status,body,workspace);host.append(panel);
-  if(!api){status.textContent='إدارة المؤسسات المتعددة قيد الاختبار. لم تُفعّل الخدمة السحابية الجديدة أو نقل البيانات بعد.';return}
+  if(!api){status.textContent='إدارة المؤسسات المتعددة قيد الاختبار. لم تُفعّل الخدمة السحابية الجديدة أو نقل البيانات بعد.';
+   if(binding==='prepare'){
+    const b=el('button','تهيئة اتصال V7 من الإعدادات',{type:'button'});
+    b.onclick=async()=>{b.disabled=true;status.textContent='جارٍ تهيئة الاتصال…';try{await root.AmalonaV7PrepareExisting()}catch(e){status.textContent=e?.publicMessage||'تعذر تهيئة اتصال V7.';b.disabled=false;}};
+    body.append(b);
+   }
+   return
+  }
   let generation=0,busy=false,unsubscribe=null,closeWorkspace=null;
   function closeActive(){closeWorkspace?.();closeWorkspace=null;workspace.replaceChildren();body.hidden=false;}
   const user=()=>api.currentUser()?.uid||'';
@@ -19,7 +26,13 @@
   function valid(expected,seq){if(!panel.isConnected||!expected||user()!==expected||generation!==seq)throw Error('session changed')}
   async function refresh(){const seq=++generation,uid=user();closeActive();body.replaceChildren();
    if(!uid){status.textContent='اربط حساب Google لتأسيس مؤسسة أو الانضمام إليها.';body.append(button('ربط حساب Google',async()=>{await api.signIn();await refresh()}));return}
-   status.textContent='جارٍ تحديث مؤسساتك…';const list=await api.listMemberships();valid(uid,seq);
+   status.textContent='جارٍ تحديث مؤسساتك…';
+   if(api.pilotMode){
+    try{const r=await api.checkConnection();valid(uid,seq);if(!r.available||r.mode!=='pilot')throw Error('not enabled');}
+    catch(e){valid(uid,seq);status.textContent='خدمة V7 ليست مفعّلة لهذا الحساب. العمل الحالي مستمر دون تغيير.';body.append(button('إعادة التحقق',refresh),button('فصل الحساب السحابي',async()=>{await api.signOut();await refresh()}));return}
+    body.append(el('p','التحقق من V7 على المشروع الحالي — استخدم بيانات تجريبية فقط. نقل البيانات الحقيقية والإشعارات الخارجية غير مفعّلين.'));
+   }
+   const list=await api.listMemberships();valid(uid,seq);
    status.textContent='';body.append(el('p','حساب Google مرتبط. لا تُنقل بيانات العمل المحلي تلقائيًا.'));const email=api.currentUser()?.email;if(email)body.append(el('p','البريد المؤكد: '+email));
    body.append(button('تحديث القائمة',refresh),button('فصل الحساب السحابي',async()=>{await api.signOut();await refresh()}));
    if(typeof api.enablePush==='function'&&typeof api.disablePush==='function')body.append(button('تفعيل إشعارات هذا الجهاز',async()=>{await api.enablePush();valid(uid,seq);status.textContent='تم تسجيل الجهاز للإشعارات.'}),button('إيقاف إشعارات هذا الجهاز',async()=>{await api.disablePush();valid(uid,seq);status.textContent='تم إيقاف إشعارات الجهاز.'}));
