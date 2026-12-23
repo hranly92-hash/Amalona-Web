@@ -70,7 +70,18 @@ function combine(legacy,v7) {
       p.endsAt is int && request.time.toMillis() < p.endsAt && p.endsAt <= c.endsAt;
   }
 `;
-  scoped=pilotGate+scoped.replace(verified,verified.replace(" == 'google.com';"," == 'google.com' && v7_pilotAllowed();"));
+  // Evaluate rollout permission once per positive read rule, not within every
+  // call to active()/owner()/field(). Recursive checks otherwise exceed Firestore's
+  // 1000-expression budget on valid task and finance queries.
+  let positiveReadRules=0;
+  scoped=scoped.replace(/\ballow\s+([a-z,\s]+):\s*if\s*([^;]+);/g,(original,methods,condition)=>{
+    if(condition.trim()==='false')return original;
+    if(!['get','list','get,list'].includes(methods.replace(/\s/g,'')))throw Error('Unexpected positive V7 permission: '+methods);
+    positiveReadRules++;
+    return 'allow '+methods+': if request.auth != null && v7_pilotAllowed() && ('+condition+');';
+  });
+  if(positiveReadRules===0 || (scoped.match(/\ballow\b/g)||[]).length!==(scoped.match(/\ballow\s+[a-z,\s]+:\s*if\s*[^;]+;/g)||[]).length)throw Error('Unrecognized V7 permissions; review gate coverage');
+  scoped=pilotGate+scoped;
   const addition='    // BEGIN V7 COEXISTENCE — isolated namespaces only\n'+scoped+'    // END V7 COEXISTENCE\n';
   const combined=legacy.slice(0,-legacyEnd.length)+addition+legacyEnd;
   if(combined.replace(addition,'')!==legacy)throw Error('V6 bytes were modified');

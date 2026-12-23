@@ -8,6 +8,11 @@ test('combined rules preserve all legacy bytes; V7 helpers cannot shadow legacy 
  assert.equal(combined.replace(/    \/\/ BEGIN V7 COEXISTENCE[\s\S]*?    \/\/ END V7 COEXISTENCE\n/,''),legacy);
  assert.match(combined,/function v7_owner\(org\)/);
  assert.match(combined,/v7_verified\(\).*request.auth.uid == uid/);
+ const scope=combined.split('// BEGIN V7 COEXISTENCE')[1].split('// END V7 COEXISTENCE')[0];
+ const readRules=[...scope.matchAll(/allow\s+[a-z,\s]+:\s*if\s*([^;]+);/g)].map(m=>m[1]).filter(x=>x!=='false');
+ assert.ok(readRules.length>10);
+ for(const condition of readRules)assert.match(condition,/^request.auth != null && v7_pilotAllowed\(\) && \(/);
+ assert.doesNotMatch(scope,/function v7_verified\(\)[^}]*v7_pilotAllowed/);
  assert.notEqual(baselineSha256,candidateSha256);
 });
 test('rejects a namespace escape regardless of indentation and unexpected root allows',()=>{
@@ -16,6 +21,7 @@ test('rejects a namespace escape regardless of indentation and unexpected root a
  }
  assert.throws(()=>combine(legacy,v7.replace('/v7Institutions/{org}','/institutionFresh/{org}')));
  assert.throws(()=>combine(legacy+'\n',v7));
+ assert.throws(()=>combine(legacy,v7.replace('allow write: if false;','allow write: if true;')));
 });
 test('admin facade allows only V7 paths and hides unrestricted APIs',()=>{
  const calls=[],db={
