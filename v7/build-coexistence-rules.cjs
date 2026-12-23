@@ -95,4 +95,4 @@ if(require.main===module){
   fs.writeFileSync(path.join(out,'manifest.json'),JSON.stringify({baselineSha256:result.baselineSha256,v7Sha256:result.v7Sha256,candidateSha256:result.candidateSha256,emulatorOnly:true},null,2)+'\n');
   console.log('Generated emulator-only coexistence rules; V6 rules preserved byte-for-byte.');
 }
-module.exports={combine};
+module.exports={combine,rootDeclarations};
