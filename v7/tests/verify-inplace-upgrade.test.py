@@ -16,8 +16,8 @@ class UpgradeTests(unittest.TestCase):
     def identity(self, **kwargs):
         return m.apk_identity(fake_badging(**kwargs),signer())
     def test_strict_compatible_update(self):
-        old=self.identity()
-        update=self.identity(code=60593,version="6.5.93")
+        old=self.identity(code=60593,version="6.5.93")
+        update=self.identity(code=70000,version="7.0.0")
         self.assertTrue(m.verify_upgrade(old,update)["compatiblePackageAndSignature"])
         self.assertFalse(m.verify_upgrade(old,update)["migrationVerified"])
         self.assertFalse(m.verify_upgrade(old,update)["published"])

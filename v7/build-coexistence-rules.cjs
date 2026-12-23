@@ -4,7 +4,7 @@ const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypt
 const start="rules_version = '2';\nservice cloud.firestore {\n match /databases/{database}/documents {\n";
 const end="  match /{document=**}{allow read,write: if false;}\n }\n}\n";
 const legacyEnd="    // No direct access to family, aid or finance collections.\n    match /{document=**} { allow read, write: if false; }\n  }\n}\n";
-const helperNames=['verified','member','active','owner','manager','ready','finance','field'];
+const helperNames=['verified','member','active','ownerRole','owner','managerRole','manager','ready','financeRole','fieldRole','taskAccess'];
 const topLevelMatches=['/v7Users/{uid}/memberships/{org}','/v7Institutions/{org}'];
 const sha=bytes=>crypto.createHash('sha256').update(bytes).digest('hex');
 // Parse only top-level declarations; braces in path variables, comments or strings

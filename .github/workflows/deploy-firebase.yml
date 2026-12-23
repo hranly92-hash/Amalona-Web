@@ -22,6 +22,10 @@ on:
       - 'src/area-repair.js'
       - 'src/institution-staff-roles.js'
       - 'src/unified-entry-design.js'
+      - 'src/verified-backup.js'
+      - 'tests/backup-crypto.test.cjs'
+      - 'tests/verify-inplace-upgrade.test.py'
+      - 'scripts/verify-inplace-upgrade.py'
       - 'src/settings-layout.js'
       - 'tests/staff-roles-rules.test.cjs'
       - 'src/unified-pin-entry-candidate.js'
@@ -67,6 +71,7 @@ jobs:
           node tests/parcel-crypto.test.cjs
           node tests/direct-outbox.test.cjs
           node tests/backup-crypto.test.cjs
+          python3 -B tests/verify-inplace-upgrade.test.py
           node tests/workspace-registry.test.cjs
           node tests/account-modes.test.cjs
           node tests/access701.test.cjs
@@ -125,12 +130,12 @@ jobs:
           import {readFileSync,writeFileSync} from 'node:fs';
           const html=readFileSync('dist/index.html','utf8');
           const worker=readFileSync('dist/sw.js','utf8');
-          if(!html.includes('<title>آمالنا V6.5.92') || !html.includes("['الإصدار','V6.5.92']") || !html.includes('function direct64inbox') || !html.includes('function n67identity') || !html.includes('function m68compose') || !html.includes('function m69sync') || !html.includes('function m70layout') || !html.includes('function q71open') || !html.includes('function q72validCache') || !html.includes('function q92wireAutoPin') || !html.includes('function q92setHidden') || !html.includes('function q90repairStatus') || !html.includes('function q89addUser') || !html.includes('function q75decoratePin') || !html.includes('function q74ledgerWrite') || !html.includes('function q74memberSave') || !html.includes('function q88aux') || !html.includes('function q86plan') || !html.includes('function q85areaLookup') || !html.includes('function q84checkScope') || !html.includes('function q83settingsLayout') || !html.includes('function q82ledgerBatch') || !html.includes('function q80ledgerTotals') || !worker.includes('amalona-universal-v6592-compact-entry-')) throw Error('Production build is not V6.5.92; deployment blocked');
+          if(!html.includes('<title>آمالنا V6.5.93') || !html.includes("['الإصدار','V6.5.93']") || !html.includes('function direct64inbox') || !html.includes('function n67identity') || !html.includes('function m68compose') || !html.includes('function m69sync') || !html.includes('function m70layout') || !html.includes('function q71open') || !html.includes('function q72validCache') || !html.includes('function q93verifiedSeal') || !html.includes('function q93inspectBackup') || !html.includes('function q92wireAutoPin') || !html.includes('function q92setHidden') || !html.includes('function q90repairStatus') || !html.includes('function q89addUser') || !html.includes('function q75decoratePin') || !html.includes('function q74ledgerWrite') || !html.includes('function q74memberSave') || !html.includes('function q88aux') || !html.includes('function q86plan') || !html.includes('function q85areaLookup') || !html.includes('function q84checkScope') || !html.includes('function q83settingsLayout') || !html.includes('function q82ledgerBatch') || !html.includes('function q80ledgerTotals') || !worker.includes('amalona-universal-v6593-verified-backup-')) throw Error('Production build is not V6.5.93; deployment blocked');
           // Deploy exactly the validated files without a second predeploy build.
           const cfg=JSON.parse(readFileSync('firebase.json','utf8'));
           delete cfg.hosting.predeploy;
           writeFileSync('firebase.production.generated.json',JSON.stringify(cfg));
-          console.log('Production V6.5.92 verified before upload');
+          console.log('Production V6.5.93 verified before upload');
           NODE
       - run: npx --no-install firebase deploy --non-interactive --config firebase.production.generated.json --only firestore:rules,hosting --project amalona-3c58f
       - name: Verify live web release matches deployed build
@@ -142,7 +147,7 @@ jobs:
           const hash = bytes => createHash('sha256').update(bytes).digest('hex');
           for (const name of ['index.html','sw.js','browser.js']) {
             const expected = readFileSync('dist/'+name);
-            if(name==='index.html') assert.ok(expected.toString().includes('<title>آمالنا V6.5.92'),'Wrong production version');
+            if(name==='index.html') assert.ok(expected.toString().includes('<title>آمالنا V6.5.93'),'Wrong production version');
             let actual;
             for(let i=0;i<6;i++){
               const response=await fetch('https://amalona-3c58f.web.app/'+name+'?release='+process.env.GITHUB_SHA+'-'+i,{cache:'no-store'});
