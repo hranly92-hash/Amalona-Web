@@ -1,6 +1,11 @@
 name: Publish tested Amalona release
 on:
   workflow_dispatch:
+    inputs:
+      cloud_audit_only:
+        type: boolean
+        default: false
+        description: 'Read-only cloud readiness check; never deploy'
   push:
     branches: [main]
     paths:
@@ -42,8 +47,86 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  route:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      mode: ${{ steps.mode.outputs.mode }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Keep workflow-only changes read-only
+        id: mode
+        env:
+          BEFORE: ${{ github.event.before }}
+          AUDIT_ONLY: ${{ inputs.cloud_audit_only }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$GITHUB_EVENT_NAME" = workflow_dispatch ]; then
+            if [ "$AUDIT_ONLY" = true ]; then mode=audit; else mode=release; fi
+          else
+            [[ "$BEFORE" =~ ^[a-f0-9]{40}$ ]]
+            git cat-file -e "$BEFORE^{commit}"
+            # The workflow definition itself is never sufficient to trigger a production deployment.
+            if git diff --quiet "$BEFORE" "$GITHUB_SHA" -- . ':(exclude).github/workflows/deploy-firebase.yml' ':(exclude).github/workflows/v7-cloud-readiness-readonly.yml' ':(exclude)scripts/verify-v7-cloud-readiness.cjs' ':(exclude)tests/verify-v7-cloud-readiness.test.cjs'; then
+              mode=audit
+            elif git diff --quiet "$BEFORE" "$GITHUB_SHA" -- .github/workflows/deploy-firebase.yml; then
+              mode=release
+            else
+              # A workflow change mixed with application changes requires an explicit manual release.
+              mode=audit
+            fi
+          fi
+          echo "mode=$mode" >> "$GITHUB_OUTPUT"
+          echo "AMALONA_RELEASE_MODE=$mode"
+  cloud-audit:
+    if: needs.route.outputs.mode == 'audit' && github.ref == 'refs/heads/main'
+    needs: route
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    environment: production
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - run: node --test tests/verify-v7-cloud-readiness.test.cjs
+      - name: Confirm the existing deployment identity is configured
+        env:
+          WIF_PROVIDER: ${{ vars.AMALONA_WIF_PROVIDER }}
+          DEPLOY_ACCOUNT: ${{ vars.AMALONA_DEPLOY_SERVICE_ACCOUNT }}
+        run: |
+          set -euo pipefail
+          [[ "$WIF_PROVIDER" == projects/852339330645/locations/global/workloadIdentityPools/*/providers/* ]]
+          [[ "$DEPLOY_ACCOUNT" == *@amalona-3c58f.iam.gserviceaccount.com ]]
+      - id: auth
+        uses: google-github-actions/auth@v3
+        with:
+          workload_identity_provider: ${{ vars.AMALONA_WIF_PROVIDER }}
+          service_account: ${{ vars.AMALONA_DEPLOY_SERVICE_ACCOUNT }}
+          project_id: amalona-3c58f
+          token_format: access_token
+          access_token_lifetime: 600s
+          access_token_scopes: https://www.googleapis.com/auth/cloud-platform
+          create_credentials_file: false
+          export_environment_variables: false
+      - name: Inspect readiness without modifying Firebase
+        env:
+          AMALONA_READINESS_ACCESS_TOKEN: ${{ steps.auth.outputs.access_token }}
+        run: node scripts/verify-v7-cloud-readiness.cjs
+      # No firebase deploy, gcloud services enable, signing secrets, billing, data, or artifacts.
   verify:
-    if: github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.AMALONA_AUTO_DEPLOY == 'true')
+    needs: route
+    if: needs.route.outputs.mode == 'release' && github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || vars.AMALONA_AUTO_DEPLOY == 'true')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
