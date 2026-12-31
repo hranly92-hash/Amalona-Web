@@ -1,0 +1,148 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  // Only new namespaces; V6 is combined byte-for-byte by build-rules.cjs.
+  function f7verified(){return request.auth != null && request.auth.token.email_verified == true && request.auth.token.firebase.sign_in_provider == 'google.com' && request.auth.uid.matches('^[A-Za-z0-9_-]{1,128}$');}
+  function f7uid(){return request.auth.uid;}
+  function f7name(s){return s is string && s.size() >= 1 && s.size() <= 120;}
+  function f7code(s){return s is string && s.matches('^[a-f0-9]{32}$');}
+  function f7role(s){return s in ['assistant','accountant','researcher','delegate'];}
+  function f7orgPath(o){return /databases/$(database)/documents/freeV7Institutions/$(o);}
+  function f7accountPath(u){return /databases/$(database)/documents/freeV7Accounts/$(u);}
+  function f7memberPath(o,u){return /databases/$(database)/documents/freeV7Institutions/$(o)/members/$(u);}
+  function f7requestPath(o,u){return /databases/$(database)/documents/freeV7Institutions/$(o)/requests/$(u);}
+  function f7indexPath(o,u){return /databases/$(database)/documents/freeV7Users/$(u)/memberships/$(o);}
+  function f7invitePath(c){return /databases/$(database)/documents/freeV7Invites/$(c);}
+  function f7slot(o,u,n){return (n == 1 && o == u+'_1') || (n == 2 && o == u+'_2') || (n == 3 && o == u+'_3');}
+  function f7active(o){return f7verified() && get(f7orgPath(o)).data.active == true && get(f7memberPath(o,f7uid())).data.status == 'active';}
+  function f7owner(o){return f7active(o) && get(f7orgPath(o)).data.ownerUid == f7uid() && get(f7memberPath(o,f7uid())).data.role == 'owner';}
+  function f7sameIndex(o,u,r,s,v){
+    let i=getAfter(f7indexPath(o,u)).data;
+    return i.institutionId == o && i.name == getAfter(f7orgPath(o)).data.name && i.role == r && i.status == s && i.revision == v && i.updatedAt == request.time;
+  }
+  function f7sameMember(o,u,r,s,v){
+    let m=getAfter(f7memberPath(o,u)).data;
+    return m.uid == u && m.role == r && m.status == s && m.revision == v && m.updatedAt == request.time;
+  }
+  function f7newOrg(o,u){
+    let g=getAfter(f7orgPath(o)).data;
+    return !exists(f7orgPath(o)) && g.ownerUid == u && g.active == true && g.createdAt == request.time;
+  }
+  function f7accountShape(d,u){
+    return d.keys().hasOnly(['ownedCount','lastInstitutionId','lastOperationId','updatedAt']) &&
+      d.ownedCount is int && f7slot(d.lastInstitutionId,u,d.ownedCount) && f7code(d.lastOperationId) && d.updatedAt == request.time;
+  }
+  function f7accountPair(d,u){
+    let g=getAfter(f7orgPath(d.lastInstitutionId)).data;
+    return f7newOrg(d.lastInstitutionId,u) && g.slot == d.ownedCount && g.inviteCode == d.lastOperationId;
+  }
+  function f7orgCreate(o,d){
+    let a=getAfter(f7accountPath(f7uid())).data;
+    let v=getAfter(f7invitePath(d.inviteCode)).data;
+    return d.keys().hasOnly(['name','ownerUid','slot','inviteCode','active','createdAt','updatedAt']) &&
+      f7name(d.name) && d.ownerUid == f7uid() && d.active == true && f7slot(o,f7uid(),d.slot) && f7code(d.inviteCode) &&
+      d.createdAt == request.time && d.updatedAt == request.time &&
+      a.ownedCount == d.slot && a.lastInstitutionId == o && a.lastOperationId == d.inviteCode && a.updatedAt == request.time &&
+      f7sameMember(o,f7uid(),'owner','active',1) && f7sameIndex(o,f7uid(),'owner','active',1) &&
+      v.institutionId == o && v.name == d.name && v.createdAt == request.time;
+  }
+  function f7inviteValid(o,c){
+    let g=get(f7orgPath(o)).data;
+    let v=get(f7invitePath(c)).data;
+    return f7code(c) && g.active == true && g.inviteCode == c && v.institutionId == o;
+  }
+  function f7requestShape(d,u){
+    return d.keys().hasOnly(['uid','name','inviteCode','status','role','revision','createdAt','updatedAt']) &&
+      d.uid == u && f7name(d.name) && f7code(d.inviteCode) && d.revision is int && d.revision >= 1 &&
+      d.createdAt is timestamp && d.updatedAt == request.time;
+  }
+  function f7ask(o,u,d,v){
+    return f7verified() && f7uid() == u && f7requestShape(d,u) && d.status == 'pending' && d.role == '' &&
+      d.revision == v && !exists(f7memberPath(o,u)) && f7inviteValid(o,d.inviteCode) && f7sameIndex(o,u,'','pending',v);
+  }
+  function f7decide(o,u,d,old){
+    return f7owner(o) && f7requestShape(d,u) && old.status == 'pending' && d.revision == old.revision+1 &&
+      d.diff(old).affectedKeys().hasOnly(['status','role','revision','updatedAt']) &&
+      ((d.status == 'approved' && f7role(d.role) && f7sameMember(o,u,d.role,'active',d.revision) && f7sameIndex(o,u,d.role,'active',d.revision)) ||
+       (d.status == 'rejected' && d.role == '' && !existsAfter(f7memberPath(o,u)) && f7sameIndex(o,u,'','rejected',d.revision)));
+  }
+  function f7memberShape(d,u){
+    return d.keys().hasOnly(['uid','role','status','revision','updatedAt']) && d.uid == u && d.revision is int && d.revision >= 1 && d.updatedAt == request.time;
+  }
+  function f7approved(o,u,d){
+    let r=getAfter(f7requestPath(o,u)).data;
+    return f7owner(o) && f7role(d.role) && d.status == 'active' && get(f7requestPath(o,u)).data.status == 'pending' &&
+      r.status == 'approved' && r.role == d.role && r.revision == d.revision && r.updatedAt == request.time;
+  }
+  function f7memberChange(o,u,d,old){
+    return f7owner(o) && old.role != 'owner' && f7role(d.role) && f7memberShape(d,u) && d.revision == old.revision+1 &&
+      ((d.role == old.role && ((old.status == 'active' && d.status == 'revoked') || (old.status == 'revoked' && d.status == 'active'))) ||
+       (old.status == 'active' && d.status == 'active' && d.role != old.role)) && f7sameIndex(o,u,d.role,d.status,d.revision);
+  }
+  function f7indexShape(o,d){
+    return d.keys().hasOnly(['institutionId','name','role','status','revision','updatedAt']) &&
+      d.institutionId == o && d.name == getAfter(f7orgPath(o)).data.name && d.revision is int && d.revision >= 1 && d.updatedAt == request.time;
+  }
+  function f7indexByMember(o,u,d){
+    return ((f7uid() == u && d.role == 'owner' && f7newOrg(o,u)) || (f7role(d.role) && f7owner(o))) &&
+      d.status in ['active','revoked'] && f7sameMember(o,u,d.role,d.status,d.revision);
+  }
+  function f7indexByRequest(o,u,d){
+    let r=getAfter(f7requestPath(o,u)).data;
+    return d.role == '' && ((d.status == 'pending' && f7uid() == u) || (d.status == 'rejected' && f7owner(o))) &&
+      r.status == d.status && r.role == '' && r.revision == d.revision && r.updatedAt == request.time;
+  }
+  match /freeV7Accounts/{u}{
+    allow get: if f7verified() && f7uid() == u;
+    allow create: if f7verified() && f7uid() == u && f7accountShape(request.resource.data,u) && request.resource.data.ownedCount == 1 && f7accountPair(request.resource.data,u);
+    allow update: if f7verified() && f7uid() == u && f7accountShape(request.resource.data,u) && request.resource.data.ownedCount == resource.data.ownedCount+1 && f7accountPair(request.resource.data,u);
+    allow list,delete: if false;
+  }
+  match /freeV7Invites/{c}{
+    allow get: if f7verified() && f7code(c) && f7inviteValid(resource.data.institutionId,c);
+    allow create: if f7verified() && f7code(c) && request.resource.data.keys().hasOnly(['institutionId','name','createdAt']) &&
+      request.resource.data.createdAt == request.time &&
+      getAfter(f7orgPath(request.resource.data.institutionId)).data.inviteCode == c &&
+      getAfter(f7orgPath(request.resource.data.institutionId)).data.name == request.resource.data.name &&
+      (f7newOrg(request.resource.data.institutionId,f7uid()) || (f7owner(request.resource.data.institutionId) && get(f7orgPath(request.resource.data.institutionId)).data.inviteCode != c));
+    allow delete: if f7owner(resource.data.institutionId) && getAfter(f7orgPath(resource.data.institutionId)).data.inviteCode != c;
+    allow list,update: if false;
+  }
+  match /freeV7Users/{u}/memberships/{o}{
+    allow get,list: if f7verified() && f7uid() == u;
+    allow create,update: if f7verified() && f7indexShape(o,request.resource.data) &&
+      (f7indexByMember(o,u,request.resource.data) || f7indexByRequest(o,u,request.resource.data));
+    allow delete: if false;
+  }
+  match /freeV7Institutions/{o}{
+    allow get: if f7owner(o);
+    allow create: if f7verified() && f7orgCreate(o,request.resource.data);
+    allow update: if f7owner(o) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['inviteCode','updatedAt']) &&
+      request.resource.data.updatedAt == request.time && f7code(request.resource.data.inviteCode) && request.resource.data.inviteCode != resource.data.inviteCode &&
+      getAfter(f7invitePath(request.resource.data.inviteCode)).data.institutionId == o &&
+      !existsAfter(f7invitePath(resource.data.inviteCode));
+    allow list,delete: if false;
+    match /members/{u}{
+      allow get: if f7owner(o) || (f7active(o) && f7uid() == u);
+      allow list: if f7owner(o);
+      allow create: if f7verified() && f7memberShape(request.resource.data,u) &&
+        ((f7uid() == u && f7newOrg(o,u) && request.resource.data.role == 'owner' && request.resource.data.status == 'active' && request.resource.data.revision == 1) ||
+          f7approved(o,u,request.resource.data)) &&
+        f7sameIndex(o,u,request.resource.data.role,request.resource.data.status,request.resource.data.revision);
+      allow update: if f7memberChange(o,u,request.resource.data,resource.data);
+      allow delete: if false;
+    }
+    match /requests/{u}{
+      allow get: if f7verified() && (f7uid() == u || f7owner(o));
+      allow list: if f7owner(o);
+      allow create: if f7ask(o,u,request.resource.data,1) && request.resource.data.createdAt == request.time;
+      allow update: if (resource.data.status == 'rejected' && request.time >= resource.data.updatedAt + duration.value(1,'m') &&
+        f7ask(o,u,request.resource.data,resource.data.revision+1) && request.resource.data.createdAt == resource.data.createdAt) ||
+        f7decide(o,u,request.resource.data,resource.data);
+      allow delete: if false;
+    }
+    // Operational, family and financial writes remain closed until independently proven.
+  }
+  match /{document=**}{allow read,write: if false;}
+ }
+}

@@ -1,0 +1,11 @@
+'use strict';
+const assert=require('node:assert/strict'),fs=require('node:fs');
+const {combine}=require('./build-rules.cjs');
+const base=fs.readFileSync('firestore.rules','utf8'),free=fs.readFileSync('v7/free/firestore.rules','utf8'),out=combine(base,free);
+const reg=/    \/\/ BEGIN FREE V7[^\n]*\n[\s\S]*?    \/\/ END FREE V7\n/;
+assert.equal(out.replace(reg,''),base);assert.throws(()=>combine(base,free.replace('match /freeV7Accounts/{u}','match /institution/{u}')));
+assert.throws(()=>combine(base,free.replace('function f7verified','function verified')));
+const adapter=fs.readFileSync('v7/free/adapter.mjs','utf8'),boot=fs.readFileSync('v7/free/bootstrap.mjs','utf8');
+assert(!/firebase\/(functions|storage|app-check)|httpsCallable\s*\(/.test(adapter+'\n'+boot));
+assert(boot.includes("location.hostname===EXISTING_HOST")&&boot.includes('memoryLocalCache()')&&boot.includes("currentWorkspace()===workspace"));
+console.log('FREE_V7_BUILD=verified V6 byte preservation, namespace restrictions, no paid SDK imports');

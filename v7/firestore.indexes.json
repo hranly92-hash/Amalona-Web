@@ -1,0 +1,74 @@
+{
+  "indexes": [
+    {
+      "collectionGroup": "messages",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "participants",
+          "arrayConfig": "CONTAINS"
+        },
+        {
+          "fieldPath": "sentAt",
+          "order": "DESCENDING"
+        }
+      ]
+    },
+    {
+      "collectionGroup": "notifications",
+      "queryScope": "COLLECTION",
+      "fields": [
+        {
+          "fieldPath": "recipientUid",
+          "order": "ASCENDING"
+        },
+        {
+          "fieldPath": "createdAt",
+          "order": "DESCENDING"
+        }
+      ]
+    }
+  ],
+  "fieldOverrides": [
+    {
+      "collectionGroup": "families",
+      "fieldPath": "members",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "migrationJobs",
+      "fieldPath": "manifest",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "legacyCashRegisters",
+      "fieldPath": "rows",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "legacyCampaigns",
+      "fieldPath": "quotas",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "legacyCampaigns",
+      "fieldPath": "plans",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "legacyDistributions",
+      "fieldPath": "returns",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "workTasks",
+      "fieldPath": "legacyEvents",
+      "indexes": []
+    },
+    {
+      "collectionGroup": "workTasks",
+      "fieldPath": "recentEvents",
+      "indexes": []
+    }
+  ]
+}

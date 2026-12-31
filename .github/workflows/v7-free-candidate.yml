@@ -1,0 +1,44 @@
+name: V7 existing-project free-service candidate tests
+on:
+  push:
+    branches: [development/v7-free-firestore]
+permissions:
+  contents: read
+jobs:
+  verify:
+    if: github.ref == 'refs/heads/development/v7-free-firestore'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '24'
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - run: npm pkg set overrides.ws=8.23.3
+      - run: npm install --no-save --package-lock=false firebase@13.5.1 @firebase/rules-unit-testing@6.0.0 firebase-tools@16.0.0 playwright@1.62.1 esbuild@0.28.2
+      - name: Verify isolation and build constraints
+        run: node v7/free/test-build.cjs && node v7/free/build-rules.cjs
+      - name: Verify free institutional transactions and attack rejection against Firestore emulator
+        run: npx firebase emulators:exec --only firestore --project demo-amalona-v7 --config v7/free/firebase.emulator.json "node v7/free/test-rules.cjs"
+      - name: Test original staff permissions with exactly the combined rules
+        run: |
+          mkdir -p v7/generated-coexistence
+          cp v7/free/generated/firestore.rules v7/generated-coexistence/firestore.rules
+          npx firebase emulators:exec --only firestore --project demo-amalona-v7 --config v7/free/firebase.emulator.json "AMALONA_COEXISTENCE_TEST=1 node tests/staff-roles-rules.test.cjs && AMALONA_COEXISTENCE_TEST=1 node tests/permissions.test.cjs"
+      - run: npx playwright install --with-deps chromium
+      - name: Settings and original V7 UI tests
+        run: node v7/free/test-ui.cjs && node v7/tests/ui.test.cjs
+      - run: bash scripts/build-firebase.sh && node scripts/build-direct-candidate.cjs
+      - run: STAFF_ROLES_CANDIDATE=1 REALTIME_CANDIDATE=1 MESSAGES_CANDIDATE=1 NOTIFICATIONS_CANDIDATE=1 PIN_ENTRY_CANDIDATE=1 node scripts/build-fresh-start.cjs && node v7/build-candidate.cjs && node v7/free/build-web.cjs
+      - name: Check original local PIN and backup behavior
+        run: FRESH_START=1 STAFF_ROLES_CANDIDATE=1 node tests/pin-entry-browser.test.cjs && node tests/backup-crypto.test.cjs
+      - name: Discard candidate output
+        if: always()
+        run: rm -rf dist-v7-free-candidate dist-v7-candidate v7/free/generated
+      # No production auth, no deployment, no billing, no uploaded APK.

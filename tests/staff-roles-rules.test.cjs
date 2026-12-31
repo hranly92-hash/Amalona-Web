@@ -2,7 +2,8 @@
 const fs=require('node:fs'),assert=require('node:assert/strict'),{initializeTestEnvironment,assertSucceeds,assertFails}=require('@firebase/rules-unit-testing');
 const {doc,getDoc,setDoc,getDocs,collection,serverTimestamp,Timestamp,writeBatch}=require('firebase/firestore');
 async function main(){
- const env=await initializeTestEnvironment({projectId:'demo-amalona',firestore:{rules:fs.readFileSync('firestore.rules','utf8')}});
+ const coexist=process.env.AMALONA_COEXISTENCE_TEST==='1';
+ const env=await initializeTestEnvironment({projectId:coexist?'demo-amalona-v7':'demo-amalona',firestore:{rules:fs.readFileSync(coexist?'v7/generated-coexistence/firestore.rules':'firestore.rules','utf8')}});
  try{
   await env.clearFirestore();
   const now=Date.now(),root=db=>doc(db,'institutionFresh/governance'),member=(db,id)=>doc(root(db),'members',id);

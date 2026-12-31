@@ -1,0 +1,84 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function verified(){return request.auth != null && request.auth.token.email_verified == true && request.auth.token.firebase.sign_in_provider == 'google.com';}
+  function member(org){return get(/databases/$(database)/documents/v7Institutions/$(org)/members/$(request.auth.uid)).data;}
+  function active(org){return verified() && exists(/databases/$(database)/documents/v7Institutions/$(org)/members/$(request.auth.uid)) && member(org).status == 'active' && get(/databases/$(database)/documents/v7Institutions/$(org)).data.active == true;}
+  function ownerRole(org){return member(org).role == 'owner' && get(/databases/$(database)/documents/v7Institutions/$(org)).data.ownerUid == request.auth.uid;}
+  function owner(org){return active(org) && ownerRole(org);}
+  function managerRole(org){return member(org).role == 'assistant' || ownerRole(org);}
+  function manager(org){return active(org) && managerRole(org);}
+  function ready(org){let i = get(/databases/$(database)/documents/v7Institutions/$(org)).data; return active(org) && (!('migrationLock' in i) || i.migrationLock == '');}
+  function financeRole(org){return member(org).role == 'accountant' || managerRole(org);}
+  function fieldRole(org){let m = member(org); return m.role in ['delegate','researcher'] && ('areaId' in m) && m.areaId is string && ('startsAt' in m) && ('endsAt' in m) && m.startsAt is int && m.endsAt is int && m.startsAt <= request.time.toMillis() && request.time.toMillis() < m.endsAt && exists(/databases/$(database)/documents/v7Institutions/$(org)/areas/$(m.areaId));}
+  // Role-only predicates are used exclusively *after* active()/ready().
+  // Evaluate field permission once for tasks; avoid expanding repeated nested permission trees.
+  function taskAccess(org){let m = member(org); return ready(org) && (managerRole(org) || (m.role == 'accountant' && resource.data.assigneeUid == request.auth.uid) || (fieldRole(org) && (resource.data.assigneeUid == request.auth.uid || resource.data.areaId == m.areaId)));}
+  match /v7Users/{uid}/memberships/{org}{
+   allow get,list: if verified() && request.auth.uid == uid;
+   allow write: if false;
+  }
+  match /v7Institutions/{org}{
+   allow get: if active(org);
+   allow list,write: if false;
+   match /members/{uid}{
+    allow get: if active(org) && (request.auth.uid == uid || managerRole(org));
+    allow list: if manager(org);
+    allow write: if false;
+   }
+   match /requests/{uid}{
+    allow get: if verified() && (request.auth.uid == uid || owner(org));
+    allow list: if owner(org);
+    allow write: if false;
+   }
+   match /audit/{event}{
+    allow get,list: if owner(org);
+    allow write: if false;
+   }
+   match /areas/{areaId}{
+    allow get: if ready(org) && (managerRole(org) || (fieldRole(org) && member(org).areaId == areaId));
+    allow list: if ready(org) && managerRole(org);
+    allow write: if false;
+   }
+   match /families/{familyId}{
+    allow get,list: if ready(org) && (managerRole(org) || (fieldRole(org) && resource.data.areaId == member(org).areaId));
+    allow write: if false;
+   }
+   match /research/{id}{
+    allow get,list: if ready(org) && (managerRole(org) || (fieldRole(org) && resource.data.areaId == member(org).areaId));
+    allow write: if false;
+   }
+   match /campaigns/{id}{
+    allow get,list: if ready(org) && (managerRole(org) || (fieldRole(org) && resource.data.areaId == member(org).areaId));
+    allow write: if false;
+   }
+   match /distributions/{id}{
+    allow get,list: if ready(org) && (managerRole(org) || (fieldRole(org) && resource.data.areaId == member(org).areaId));
+    allow write: if false;
+   }
+   match /workTasks/{id}{
+    allow get,list: if taskAccess(org);
+    allow write: if false;
+   }
+   match /taskEvents/{id}{allow read,write: if false;}
+   match /legacyStaff/{id}{allow get,list: if ready(org) && managerRole(org); allow write: if false;}
+   match /legacyCampaigns/{id}{allow get,list: if ready(org) && managerRole(org); allow write: if false;}
+   match /legacyDistributions/{id}{allow get,list: if ready(org) && managerRole(org); allow write: if false;}
+   match /stock/{id}{allow get,list: if ready(org) && managerRole(org); allow write: if false;}
+   match /stockMovements/{id}{allow get,list: if ready(org) && managerRole(org); allow write: if false;}
+   match /vouchers/{id}{allow get,list: if ready(org) && financeRole(org); allow write: if false;}
+   match /legacyCashRegisters/{id}{allow get,list: if ready(org) && financeRole(org); allow write: if false;}
+   match /financialBalances/{id}{allow get,list: if ready(org) && financeRole(org); allow write: if false;}
+   match /messages/{id}{
+    allow get,list: if ready(org) && request.auth.uid in resource.data.participants;
+    allow write: if false;
+   }
+   match /notifications/{id}{
+    allow get,list: if active(org) && resource.data.recipientUid == request.auth.uid;
+    allow write: if false;
+   }
+   // Other sensitive domain records remain closed until their own scoped rules exist.
+  }
+  match /{document=**}{allow read,write: if false;}
+ }
+}
